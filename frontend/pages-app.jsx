@@ -1,4 +1,4 @@
-/* global React, Icon, Logo, Avatar, MatchCol, JobRow, STATUS, STATUS_ORDER, EXP_LEVELS, FORMAT_OPTS, SKILL_CATALOG, relTime, splitSkills, normalizeSalary, formatPln, plural, profileCompleteness */
+/* global React, Icon, Loader, Logo, Avatar, MatchCol, JobRow, STATUS, STATUS_ORDER, EXP_LEVELS, FORMAT_OPTS, SKILL_CATALOG, relTime, splitSkills, normalizeSalary, formatPln, plural, profileCompleteness */
 const { useState: useStateH, useMemo: useMemoH, useEffect: useEffectH, useCallback: useCallbackH, useRef: useRefH } = React;
 
 // ============ local-only stores (backend only knows "saved") ============
@@ -588,14 +588,7 @@ function SearchPage({ user, userId, profile, jobs = [], onOpenJob, savedIds, onS
         )}
 
         {isLiveSearch && searchStatus === 'pending' && (
-          <div className="col gap-8">
-            <div className="pending-banner"><span className="live-dot"></span>
-              {useAI ? 'AI szuka najlepszych dopasowań' : 'Pobieramy świeże oferty'} dla „{searchQuery}”...
-              {pollAttempts > 0 && <span className="muted" style={{ marginLeft: 'auto', fontSize: 12 }}>próba {pollAttempts}/30</span>}
-            </div>
-            <div className="pending-skel"></div>
-            <div className="pending-skel"></div>
-          </div>
+          <Loader text={`${useAI ? 'AI szuka najlepszych dopasowań' : 'Pobieramy świeże oferty'} dla „${searchQuery}”…${pollAttempts > 0 ? ` próba ${pollAttempts}/30` : ''}`} />
         )}
         {isLiveSearch && searchStatus === 'failed' && (
           <div className="auth2-error">Wyszukiwanie nie powiodło się. Spróbuj ponownie.</div>
@@ -719,7 +712,7 @@ function ProfilePage({ user, profile, jobs = [], onSave, fetchWithAuth, onToast 
     if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); const f = el.querySelector('input, button'); if (f) f.focus({ preventScroll: true }); }
   };
 
-  if (!data) return <div className="muted" style={{ padding: 40, textAlign: 'center' }}>Wczytywanie profilu...</div>;
+  if (!data) return <Loader text="Wczytywanie profilu..." />;
 
   const saveLabel = saveState === 'saving' ? 'Zapisuję…' : saveState === 'error' ? 'Błąd zapisu' : 'Zapisano';
   const saveColor = saveState === 'saved' ? 'var(--indic)' : saveState === 'error' ? 'var(--st-rejected)' : 'var(--st-interview)';
@@ -917,7 +910,7 @@ function SavedPage({ user, jobs = [], savedIds, onOpenJob, onSave, fetchWithAuth
       </div>
 
       {loading ? (
-        <div className="muted" style={{ padding: 40, textAlign: 'center' }}>Wczytywanie zapisanych ofert...</div>
+        <Loader text="Wczytywanie zapisanych ofert..." />
       ) : filtered.length === 0 ? (
         <div className="empty-state">
           <span className="empty-state-title">Nic tu jeszcze nie ma</span>
@@ -1212,7 +1205,7 @@ function InvitationsPage({ user, profile, fetchWithAuth, onToast, onChanged, onU
 
       <div className="split" style={{ gap: 24 }}>
         <div className="split-main">
-          {loading && <div className="muted">Wczytywanie zaproszeń…</div>}
+          {loading && <Loader text="Wczytywanie zaproszeń…" />}
           {!loading && items.length === 0 && (
             <div className="empty-state">
               <div className="empty-state-title">Brak zaproszeń</div>

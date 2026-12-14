@@ -100,6 +100,12 @@ Landing: hero `clamp(64px, 9.4vw, 136px)`, section titles `clamp(40px, 5vw, 68px
 - **Toast:** inverted, bottom center, with optional **Cofnij** (undo) action for every destructive or status change.
 - **Toggle:** 40×22, green when on.
 
+### Loading screen
+`Loader({ text, fullscreen })` in `frontend/components.jsx` is the loading state for whole screens and sections; button labels keep plain text. The landing hero shows the same snake (142px) standing on the first step: revealed once from bottom to top, tongue flicks every 4s.
+- Centered column: snake mark `assets/logo-mark.svg` (92px high; white in dark theme via `filter`), 20px gap, three 8px dots 6px apart, 22px gap, muted 14px line (e.g. "Szukamy ofert dla Ciebie…").
+- Motion: the active dot (mint `--accentFill` in dark, `--indic` in light) travels across the three (others `--toggleOff`) in a 1.2s loop; the snake never moves as a whole: a faint silhouette is visible at once, the full colour fills it from bottom to top, the forked red tongue (#F2545B) flicks twice, the fill fades (2.8s loop). Animate only `transform` and `opacity` on HTML elements, so it keeps running while Babel blocks the main thread. With reduced motion: full static snake without tongue, first dot active.
+- `fullscreen` fills the viewport on `--panel`. `frontend/app.html` holds a static copy inside `#root` shown while React and Babel load; the saved theme is applied in `<head>` before first paint. Keep both markups in sync.
+
 ## 6. Information architecture (app v4)
 
 Sidebar: **Home · Oferty · Aplikacje · Profil · Ustawienia** + mint **▶ Rekomendacje** button + profile completeness + user/theme.

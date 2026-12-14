@@ -109,10 +109,13 @@ function initialsOf(user) {
 
 // ============ Logo ============
 function Logo({ size = 28, dark = false }) {
+  // Wordmark "NextStep" with the snake as the S; the snake alone is shown where space is tight (see .logo-mark in styles.css)
+  const v = dark ? '-white' : '';
+  const h = Math.round(size * 0.85);
   return (
     <div className="logo-row">
-      <img src="assets/logo.svg" alt="NextStep" height={size} style={{ height: size, width: 'auto', display: 'block', filter: dark ? 'brightness(0) invert(1)' : undefined }} />
-      <span className="logo-text">NextStep</span>
+      <img className="logo-word" src={`assets/logo-wordmark${v}.svg`} alt="NextStep" style={{ height: h, width: 'auto', display: 'block' }} />
+      <img className="logo-mark" src={`assets/logo-mark${v}.svg`} alt="NextStep" style={{ height: size, width: 'auto' }} />
     </div>
   );
 }
@@ -221,6 +224,34 @@ function EmployerSidebar({ page, onNav, user, company }) {
     </SidebarShell>);
 }
 
+// ============ Company logo tile (rounded square, colour derived from the company name) ============
+const LOGO_TILES = [
+  { bg: '#1F4D3A', fg: '#FFFFFF' }, { bg: '#D92D20', fg: '#FFFFFF' }, { bg: '#1B4F8F', fg: '#FFFFFF' },
+  { bg: '#0B1F12', fg: '#96FF99' }, { bg: '#6941C6', fg: '#FFFFFF' }, { bg: '#B54708', fg: '#FFFFFF' },
+  { bg: '#0E7090', fg: '#FFFFFF' }, { bg: '#C11574', fg: '#FFFFFF' }, { bg: '#344054', fg: '#FFFFFF' }
+];
+
+function CompanyLogo({ name, letter, url, size = 64 }) {
+  const [broken, setBroken] = React.useState(false);
+  React.useEffect(() => { setBroken(false); }, [url]);
+  if (url && !broken) {
+    return (
+      <span className="co-logo co-logo-img" style={{ width: size, height: size }}>
+        <img src={url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+      </span>
+    );
+  }
+
+  const label = (letter || name || '?').trim();
+  const glyph = (label[0] || '?').toUpperCase();
+  const hash = Array.from(name || label).reduce((sum, ch) => (sum * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  const tile = LOGO_TILES[hash % LOGO_TILES.length];
+  return (
+    <span className="co-logo" aria-hidden="true"
+      style={{ width: size, height: size, background: tile.bg, color: tile.fg, fontSize: Math.round(size * 0.5) }}>{glyph}</span>
+  );
+}
+
 // ============ Job Row (DESIGN.md §11 option 2) ============
 function JobRow({ job, mySkills, saved, status, onSave, onOpen, onHide, detailed = true, seen = false }) {
   const st = status ? STATUS[status] : null;
@@ -228,6 +259,7 @@ function JobRow({ job, mySkills, saved, status, onSave, onOpen, onHide, detailed
   return (
     <div className={`job is-click ${seen ? 'is-seen' : ''}`} onClick={onOpen} role="button" tabIndex={0}
       onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onOpen(); } }}>
+      <CompanyLogo name={job.company} letter={job.logo} url={job.logoUrl} />
       <MatchCol value={job.match} />
       <div className="jm">
         <div className="jt-line">
@@ -312,8 +344,13 @@ function JobPage({ job, list = [], jobs = [], backLabel, onBack, onOpen, mySkill
               {job.employerOnSkillproof && <span className="badge badge-outline">Pracodawca na SkillProof</span>}
               <span className="hint">Dodano {job.posted || 'niedawno'} · źródło: {job.sourceName || domain}</span>
             </div>
-            <h1 className="job-page-title">{job.title}</h1>
-            <p className="muted" style={{ fontSize: 15 }}>{[job.company, job.location, job.type].filter(Boolean).join(' · ')}</p>
+            <div className="job-page-headline">
+              <CompanyLogo name={job.company} letter={job.logo} url={job.logoUrl} size={72} />
+              <div className="col gap-6" style={{ minWidth: 0 }}>
+                <h1 className="job-page-title">{job.title}</h1>
+                <p className="muted" style={{ fontSize: 15 }}>{[job.company, job.location, job.type].filter(Boolean).join(' · ')}</p>
+              </div>
+            </div>
             <div className="row gap-6" style={{ flexWrap: 'wrap' }}>
               <span className="tagx" style={{ fontWeight: 600 }}>{job.salary || 'do negocjacji'}</span>
               {job.type && <span className="tagx">{job.type}</span>}
@@ -462,4 +499,20 @@ function Toast({ message, actionLabel, onAction, onDone }) {
   );
 }
 
-Object.assign(window, { useEscape, ErrorState, ErrorBoundary, Icon, Logo, Avatar, MatchCol, Sidebar, EmployerSidebar, EMPLOYER_STATUS, JobRow, JobPage, Toast, STATUS, STATUS_ORDER, relTime, splitSkills, normalizeSalary, formatPln, initialsOf, plural, profileCompleteness });
+// ============ Loader ============
+// The static copy of the fullscreen variant lives in app.html; keep the markup in sync.
+function Loader({ text, fullscreen }) {
+  return (
+    <div className={fullscreen ? 'loader loader-full' : 'loader'} role="status">
+      <div className="loader-snake" aria-hidden="true">
+        <span className="loader-tongue"><svg viewBox="-1 -4 17 11"><path d="M0 0Q4.5 1.8 9 1L14 -2.2M9 1L13.5 5.5" fill="none" stroke="#F2545B" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg></span>
+        <img className="loader-ghost" src="assets/logo-mark.svg" alt="" />
+        <div className="loader-reveal"><div><img src="assets/logo-mark.svg" alt="" /></div></div>
+      </div>
+      <div className="loader-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+      {text && <span className="loader-text">{text}</span>}
+    </div>
+  );
+}
+
+Object.assign(window, { Loader, CompanyLogo, useEscape, ErrorState, ErrorBoundary, Icon, Logo, Avatar, MatchCol, Sidebar, EmployerSidebar, EMPLOYER_STATUS, JobRow, JobPage, Toast, STATUS, STATUS_ORDER, relTime, splitSkills, normalizeSalary, formatPln, initialsOf, plural, profileCompleteness });
