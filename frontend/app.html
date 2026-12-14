@@ -4,18 +4,39 @@
 <meta charset="UTF-8" />
 <title>NextStep</title>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="preload" as="image" href="assets/logo-mark.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script>
+  // Apply the saved theme before first paint; same key and default as app.jsx.
+  (function () {
+    var theme = null;
+    try { theme = localStorage.getItem('theme'); } catch (e) { theme = null; }
+    document.documentElement.setAttribute('data-theme', theme || 'dark');
+  })();
+
   // Bump on every frontend change: the browser then refetches styles and scripts instead of serving stale ones.
-  window.APP_VERSION = '20261214-2';
+  window.APP_VERSION = '20261215-6';
   document.write('<link rel="stylesheet" href="styles.css?v=' + window.APP_VERSION + '" />');
 </script>
 </head>
 <body>
-<div id="root"></div>
+<div id="root">
+  <!-- Shown until React mounts; mirrors <Loader fullscreen> from components.jsx. -->
+  <div class="loader loader-full" role="status">
+    <div class="loader-snake" aria-hidden="true">
+      <span class="loader-tongue"><svg viewBox="-1 -4 17 11"><path d="M0 0Q4.5 1.8 9 1L14 -2.2M9 1L13.5 5.5" fill="none" stroke="#F2545B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <img class="loader-ghost" src="assets/logo-mark.svg" alt="">
+      <div class="loader-reveal"><div><img src="assets/logo-mark.svg" alt=""></div></div>
+    </div>
+    <div class="loader-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+    <span class="loader-text">Wczytywanie…</span>
+  </div>
+</div>
 
 <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>

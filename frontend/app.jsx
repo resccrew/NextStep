@@ -1,4 +1,4 @@
-/* global React, ReactDOM, Icon, LoginPage, OnboardingPage, HomePage, SearchPage, ProfilePage, SavedPage, SettingsPage, InvitationsPage, CompanyProfilePage, CompanyJobsPage, CandidatesPage, RecommendationsFeed, Sidebar, EmployerSidebar, JobPage, Toast, ErrorState, ErrorBoundary, JOBS, STATUS, useJobStatuses, relTime, profileCompleteness */
+/* global React, ReactDOM, Icon, LoginPage, OnboardingPage, HomePage, SearchPage, ProfilePage, SavedPage, SettingsPage, InvitationsPage, CompanyProfilePage, CompanyJobsPage, CandidatesPage, RecommendationsFeed, Sidebar, EmployerSidebar, JobPage, Toast, ErrorState, ErrorBoundary, Loader, JOBS, STATUS, useJobStatuses, relTime, profileCompleteness */
 const { useState, useEffect, useMemo, useCallback, useRef } = React;
 
 const SESSION_EXPIRED = 'Sesja wygasła. Zaloguj się ponownie.';
@@ -275,6 +275,7 @@ function App() {
       title: j.title,
       company: j.company?.name || j.company || 'Nieznana firma',
       logo: j.company?.logo_letter || j.logo || '?',
+        logoUrl: j.company?.logo_url || '',
       location: j.location || '',
       salary: j.salary || 'do negocjacji',
       workMode,
@@ -609,16 +610,7 @@ function App() {
   }
 
   if (authLoading) {
-    return (
-      <div style={{
-        minHeight: '100vh', display: 'flex',
-        alignItems: 'center', justifyContent: 'center',
-        background: 'var(--bg)', color: 'var(--muted)',
-        fontSize: 14
-      }}>
-        Wczytywanie...
-      </div>
-    );
+    return <Loader fullscreen text="Wczytywanie…" />;
   }
 
   if (!user) {
@@ -762,9 +754,7 @@ function App() {
           )}
           <div style={{ display: jobCtx ? 'none' : 'contents' }}>
             {needsJobs && isLoadingJobs ? (
-              <div className="muted" style={{ padding: 40, textAlign: 'center' }} role="status">
-                Wczytywanie ofert...
-              </div>
+              <Loader text="Szukamy ofert dla Ciebie…" />
             ) : needsJobs && jobsError ? (
               <ErrorState title="Nie udało się wczytać ofert"
                 text="Sprawdź połączenie z internetem i spróbuj ponownie."

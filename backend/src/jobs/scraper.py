@@ -104,6 +104,10 @@ class PracaPlScraper(BaseScraper):
 
         # Logo letter
         logo = company[0].upper() if company and company != "Unknown" else "P"
+        logo_img = soup.select_one("img.app-offer__logo-img")
+        logo_url = logo_img.get("src", "") if logo_img else ""
+        if not logo_url.startswith("https://"):
+            logo_url = ""
 
         full_text_el = soup.find("div", attrs={"class": "app-offer__center-block"})
         full_text = full_text_el.get_text(" ", strip=True) if full_text_el else ""
@@ -129,6 +133,7 @@ class PracaPlScraper(BaseScraper):
             "title": title,
             "company": company,
             "logo": logo,
+            "logo_url": logo_url,
             "location": location_display,
             "salary": salary,
             "type": work_time if work_time else "Full-time",

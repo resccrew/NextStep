@@ -1,4 +1,4 @@
-/* global React, Icon, EMPLOYER_STATUS, PageHead, MatchCol, plural */
+/* global React, Icon, Loader, EMPLOYER_STATUS, PageHead, MatchCol, plural */
 const { useState: useStateE, useEffect: useEffectE, useRef: useRefE, useCallback: useCallbackE } = React;
 
 const AI_DISCLAIMER_FALLBACK = 'AI tylko rekomenduje — decyzję podejmuje człowiek.';
@@ -65,7 +65,7 @@ function CompanyProfilePage({ company, loading, fetchWithAuth, onCreated, onToas
     }
   };
 
-  if (loading) return <div className="muted" style={{ padding: 24 }}>Wczytywanie profilu firmy…</div>;
+  if (loading) return <Loader text="Wczytywanie profilu firmy…" />;
 
   if (!company) {
     return (
@@ -173,7 +173,7 @@ function CompanyJobsPage({ company, fetchWithAuth, onToast, onOpenCandidates }) 
           <span className="muted">Do tego czasu nie możesz powiązać ofert ani przeglądać kandydatów.</span>
         </div>
       )}
-      {verified && loading && <div className="muted" style={{ padding: 24 }}>Wczytywanie ofert…</div>}
+      {verified && loading && <Loader text="Wczytywanie ofert…" />}
       {verified && !loading && jobs.length === 0 && (
         <div className="empty-state">
           <div className="empty-state-title">Brak ofert firmy {company.company}</div>
@@ -344,7 +344,7 @@ function FullProfileModal({ card, jobId, fetchWithAuth, onClose }) {
           <h2 style={{ fontSize: 22 }}>Pełny profil kandydata</h2>
           <button type="button" onClick={onClose} className="ico plain" aria-label="Zamknij"><Icon.X /></button>
         </div>
-        {state.loading && <p className="muted">Wczytywanie…</p>}
+        {state.loading && <Loader text="Wczytywanie…" />}
         {state.error && <div className="auth2-error" style={{ marginTop: 14 }}>{state.error}</div>}
         {d && (
           <div className="col gap-16" style={{ marginTop: 16 }}>
@@ -464,10 +464,7 @@ function CandidatesPage({ job, fetchWithAuth, onToast, onBack }) {
       </PageHead>
 
       {(status === 'loading' || status === 'computing') && (
-        <div className="pending-banner" role="status">
-          <span className="live-dot"></span>
-          {status === 'computing' ? 'Szukamy kandydatów…' : 'Wczytywanie…'}
-        </div>
+        <Loader text={status === 'computing' ? 'Szukamy kandydatów…' : 'Wczytywanie…'} />
       )}
       {status === 'stalled' && (
         <div className="empty-state">

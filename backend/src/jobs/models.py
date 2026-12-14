@@ -8,6 +8,7 @@ class Company(models.Model):
     name = models.CharField(max_length=255)
     domain = models.CharField(max_length=255, blank=True)
     logo_letter = models.CharField(max_length=1, blank=True)
+    logo_url = models.URLField(max_length=500, blank=True)
 
     class Meta:
         unique_together = ('name',)

@@ -51,7 +51,7 @@ Frontend: `cd frontend; python -m http.server 5500` (CORS allows localhost:5500)
 `get_verified_skills(profile) -> {skill: {'grade', 'score'}}` returns `{}` for now; the verified-skills score component (10) and `certificate_grade` are ready on top of it.
 
 ## Статус
-- Done (branch feat/employer-foundation, not committed): skill dictionary, salary parsing, employers app, matching, rerank, invitations, privacy tests, migrations.
+- Done (branch feat/employer-foundation): skill dictionary, salary parsing, employers app, matching, rerank, invitations, privacy tests, migrations; company logos; new snake logo, snake loading animation (`Loader`, see DESIGN.md) and animated snake on the landing hero.
 - Tests: `DB_ENGINE=sqlite python -m pytest -c ../pytest.ini` from `backend/src` (sqlite switch for machines without Postgres).
 - Frontend for employers and candidate invitations: done (no build step; syntax checked with Babel, not browser-tested by the implementer).
 - Not done: SkillProof itself.

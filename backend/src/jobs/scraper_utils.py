@@ -165,6 +165,16 @@ def _extract_work_mode(location_string: str) -> str:
         return 'office'
     return ''
 
+def _fill_company_logos(jobs_data: list) -> None:
+    """Store the scraped logo URL on companies that do not have one yet (also backfills old rows)."""
+    logos = {d['company']: d['logo_url'] for d in jobs_data if d.get('logo_url')}
+    if not logos:
+        return
+    for company in Company.objects.filter(name__in=logos.keys(), logo_url=''):
+        company.logo_url = logos[company.name]
+        company.save(update_fields=['logo_url'])
+
+
 def save_to_db(jobs_data: list, source_name: str, base_url: str) -> int:
     source, _ = ScrapingSource.objects.get_or_create(
         name=source_name,
@@ -175,6 +185,8 @@ def save_to_db(jobs_data: list, source_name: str, base_url: str) -> int:
     existing_hashes = set(Job.objects.filter(url_hash__in=hashes.keys()).values_list('url_hash', flat=True))
     new_data = {h: d for h, d in hashes.items() if h not in existing_hashes}
 
+    _fill_company_logos(jobs_data)
+
     if not new_data:
         logging.info(f"[THEPROTOCOL] No new jobs to save.")
         return 0
@@ -183,7 +195,8 @@ def save_to_db(jobs_data: list, source_name: str, base_url: str) -> int:
     existing_companies = {c.name: c for c in Company.objects.filter(name__in=company_names)}
     for name in company_names - existing_companies.keys():
         logo = next(d.get('logo', '?') for d in new_data.values() if d['company'] == name)
-        existing_companies[name] = Company.objects.create(name=name, logo_letter=logo)
+        logo_url = next((d.get('logo_url', '') for d in new_data.values() if d['company'] == name), '')
+        existing_companies[name] = Company.objects.create(name=name, logo_letter=logo, logo_url=logo_url)
 
     new_jobs = [
         Job(
