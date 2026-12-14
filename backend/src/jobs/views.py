@@ -5,6 +5,8 @@ from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.filters import SearchFilter
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
+import logging
+
 from django.db.models import Q
 from jobs.tasks import scrape_all_sources_parallel_task
 from .pagination import JobPagination
@@ -14,6 +16,8 @@ from .services.tag_matcher import fallback_tag_match
 from jobs.services.ai_matcher import get_ai_match
 from jobs.services.query_expander import expand_search_query
 from jobs.services.matching import annotate_match_data
+
+logger = logging.getLogger(__name__)
 
 QUERY_MAP = {
         'frontend': ['frontend', 'react', 'vue', 'angular', 'javascript'],
@@ -34,7 +38,7 @@ class JobListView(generics.ListAPIView):
     search_fields = ['title', 'company__name', 'tags']
 
     def get_queryset(self):
-        return Job.objects.filter(is_active=True).select_related('company', 'source')
+        return Job.objects.filter(is_active=True).select_related('company', 'source', 'employer')
 
     def list(self, request, *args, **kwargs):
         response = super().list(request, *args, **kwargs)
@@ -47,7 +51,7 @@ class JobListView(generics.ListAPIView):
 class JobDetailView(generics.RetrieveAPIView):
     serializer_class = JobSerializer
     permission_classes = [AllowAny]
-    queryset = Job.objects.filter(is_active=True).select_related('company')
+    queryset = Job.objects.filter(is_active=True).select_related('company', 'employer')
 
 def _build_jobs_response(query, work_mode, request, status, source=None):
     jobs_qs = _get_jobs_for_query(query, work_mode)
@@ -86,12 +90,12 @@ def _get_jobs_for_query(query, work_mode=''):
     for term in search_terms:
         title_filter |= Q(title__icontains=term)
 
-    jobs_qs = Job.objects.filter(is_active = True).filter(title_filter)
+    jobs_qs = Job.objects.filter(is_active = True).filter(title_filter).select_related('company', 'source', 'employer')
     if not jobs_qs.exists():
         broad_filter = Q()
         for term in search_terms:
-            broad_filter |= Q(tags_icontains=term) | Q(description_icontains=term)
-        jobs_qs = Job.objects.filter(broad_filter)
+            broad_filter |= Q(tags__icontains=term) | Q(description__icontains=term)
+        jobs_qs = Job.objects.filter(is_active=True).filter(broad_filter).select_related('company', 'source', 'employer')
 
     if work_mode:
         jobs_qs = jobs_qs.filter(work_mode=work_mode)
@@ -120,16 +124,19 @@ def search_jobs(request):
         if not stuck:
             return Response({'status': 'pending', 'message': 'Scraping in progress.'})
 
-    from .tasks import scrape_praca_pl
-
     search_terms = _resolve_search_terms(query, mode)
-    
+
     SearchQueryCache.objects.update_or_create(
         query_text=query,
         defaults={'status': 'pending'}
     )
-    task = scrape_all_sources_parallel_task.delay(search_terms)
-    print(f"[SEARCH] Task sent: {task.id} for query='{query}', terms={search_terms}, mode={mode}")
+    try:
+        task = scrape_all_sources_parallel_task.apply_async(args=[search_terms], retry=False, ignore_result=True)
+    except Exception as exc:  # broker errors differ by transport; the search must still answer
+        logger.warning('Could not queue the scraper for %r: %s', query, exc)
+        SearchQueryCache.objects.filter(query_text=query).update(status='failed')
+        return _build_jobs_response(query=query, work_mode=work_mode, request=request,
+                                    status='completed', source='database')
 
     return Response({
         'status': 'pending',

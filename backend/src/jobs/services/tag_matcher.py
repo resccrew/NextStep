@@ -1,3 +1,6 @@
+from jobs.services.skills import normalize_skills, skill_key
+
+
 def fallback_tag_match(user_profile, job) -> dict:
     def get_field(obj, field_name):
         return obj.get(field_name) if isinstance(obj, dict) else getattr(obj, field_name, None)
@@ -5,8 +8,8 @@ def fallback_tag_match(user_profile, job) -> dict:
     user_skills_raw = get_field(user_profile, 'skills') or []
     job_tags_raw = get_field(job, 'tags') or []
 
-    user_skills = {s.lower().strip() for s in user_skills_raw}
-    job_tags = {t.lower().strip() for t in job_tags_raw}
+    user_skills = {skill_key(s) for s in normalize_skills(user_skills_raw)}
+    job_tags = {skill_key(t) for t in normalize_skills(job_tags_raw)}
 
     if not user_skills or not job_tags:
         return {

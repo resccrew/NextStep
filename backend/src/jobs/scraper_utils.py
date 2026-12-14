@@ -205,6 +205,8 @@ def save_to_db(jobs_data: list, source_name: str, base_url: str) -> int:
         )
         for url_hash, data in new_data.items()
     ]
+    for new_job in new_jobs:
+        new_job.normalize_derived_fields()
     Job.objects.bulk_create(new_jobs)
 
     source.last_scraped_at = timezone.now()

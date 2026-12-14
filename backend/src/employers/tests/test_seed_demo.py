@@ -1,0 +1,70 @@
+import io
+import pytest
+from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.core.management.base import CommandError
+
+from employers.management.commands import seed_demo
+from employers.models import CandidateMatch, EmployerProfile, Invitation
+from jobs.models import Job
+from users.models import UserProfile
+
+pytestmark = pytest.mark.django_db
+
+
+def run(settings):
+    settings.DEBUG = True
+    call_command('seed_demo', stdout=io.StringIO())
+
+
+def snapshot():
+    return {
+        'users': get_user_model().objects.count(),
+        'profiles': UserProfile.objects.count(),
+        'jobs': Job.objects.count(),
+        'employers': EmployerProfile.objects.count(),
+        'matches': CandidateMatch.objects.count(),
+        'invitations': Invitation.objects.count(),
+    }
+
+
+def test_seed_creates_expected_data(settings):
+    run(settings)
+    data = snapshot()
+    assert data['profiles'] == 12
+    assert data['employers'] == 2
+    assert EmployerProfile.objects.get(user__email=seed_demo.EMPLOYER_EMAIL).status == 'verified'
+    assert EmployerProfile.objects.get(user__email=seed_demo.PENDING_EMAIL).status == 'pending'
+    assert Job.objects.filter(employer__isnull=False).count() == 2
+    assert UserProfile.objects.filter(visible_to_employers=False).count() == 3
+    assert data['matches'] > 0
+    assert data['invitations'] == 1
+    assert Job.objects.exclude(company__name='Acme Software').count() >= 4
+
+
+def test_seed_is_idempotent(settings):
+    run(settings)
+    first = snapshot()
+    run(settings)
+    assert snapshot() == first
+
+
+def test_seed_refuses_when_debug_false(settings):
+    settings.DEBUG = False
+    with pytest.raises(CommandError):
+        call_command('seed_demo')
+    assert UserProfile.objects.count() == 0
+
+
+def test_seed_does_not_print_password(settings, capsys):
+    settings.DEBUG = True
+    call_command('seed_demo')
+    assert seed_demo.DEMO_PASSWORD not in capsys.readouterr().out
+
+
+def test_seeded_accounts_can_log_in(settings, client):
+    from django.urls import reverse
+    run(settings)
+    resp = client.post(reverse('login'), {'email': seed_demo.EMPLOYER_EMAIL, 'password': seed_demo.DEMO_PASSWORD})
+    assert resp.status_code == 200
+    assert resp.json()['user']['account_type'] == 'employer'

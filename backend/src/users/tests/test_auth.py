@@ -46,3 +46,17 @@ def test_protected_endpoint_requires_token(client):
     
     
 
+
+
+def test_login_wrong_password_message_is_polish(client):
+    UserFactory(email="user@example.com")
+    resp = client.post(reverse('login'), {"email": "user@example.com", "password": "wrong"})
+    assert resp.json()['detail'] == 'Nieprawidłowy e-mail lub hasło.'
+
+
+def test_register_validation_messages_are_polish(client):
+    resp = client.post(reverse('register'), {"username": "ok", "email": "bad", "password": "short"})
+    body = resp.json()
+    assert resp.status_code == 400
+    assert 'Podaj poprawny adres e-mail' in body['email'][0]
+    assert 'co najmniej 8 znaków' in body['password'][0]

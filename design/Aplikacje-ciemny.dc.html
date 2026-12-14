@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Ciemny — Aplikacje</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&amp;family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:var(--bg)}
+a{color:var(--accent)}a:hover{color:var(--ink)}
+.ns{font-family:'Geist',ui-sans-serif,system-ui,sans-serif;font-size:14px;line-height:1.5;color:var(--ink);-webkit-font-smoothing:antialiased}
+.ns *{box-sizing:border-box}
+.ns h1,.ns h2,.ns h3{font-family:'Bricolage Grotesque',ui-sans-serif,sans-serif;letter-spacing:-0.025em;margin:0}
+.ns button{font-family:inherit;cursor:pointer}
+.ns p{margin:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.side{flex:1 1 232px;background:var(--side);border-right:1px solid var(--line);padding:20px 12px;display:flex;flex-direction:column;gap:2px}
+.nav{display:flex;align-items:center;gap:10px;padding:9px 10px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:14px;font-weight:500;text-align:left;width:100%}
+.nav:hover{background:var(--surface2)}
+.nav.on{background:var(--surface2);color:var(--ink);font-weight:600}
+.cnt{margin-left:auto;min-width:20px;padding:1px 6px;border-radius:999px;background:#2DBE49;color:#0B1F12;font-size:11px;font-weight:700;text-align:center}
+.recs{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;height:40px;border:0;border-radius:10px;background:#96FF99;color:#0B1F12;font-size:14px;font-weight:700}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 20px;border-radius:10px;border:1px solid transparent;font-size:14px;font-weight:600;white-space:nowrap;text-decoration:none}
+.btn-primary{background:var(--invert);color:var(--onInvert)}
+.btn-ghost{background:var(--surface);border-color:var(--line);color:var(--ink)}
+.btn-mint{background:#96FF99;color:#0B1F12}
+.dd{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font-size:13px;font-weight:500}
+.dd.on{background:var(--mintSoft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.tab{display:flex;align-items:center;gap:8px;padding:10px 12px;margin-bottom:-1px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted);font-size:14px;font-weight:600}
+.tab.on{border-bottom-color:var(--ink);color:var(--ink)}
+.tab .n{font-size:12px;font-weight:500;color:var(--muted)}
+.panel{border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}
+.card{display:flex;flex-direction:column;gap:14px;padding:20px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line);font-weight:600}
+.job{display:flex;align-items:center;gap:16px;padding:16px 18px;border-bottom:1px solid var(--line)}
+.job:last-child{border-bottom:0}
+.job:hover{background:var(--bg)}
+.pill{flex-shrink:0;width:52px;padding:6px 0;border-radius:8px;text-align:center;font-weight:700;font-size:14px}
+.hi{background:var(--mintSoft);color:var(--accent)}
+.lo{background:var(--surface2);color:var(--muted)}
+.jm{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.jt{font-size:15px;font-weight:600}
+.badge{padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700;background:#2DBE49;color:#0B1F12}
+.meta{font-size:13px;color:var(--muted)}
+.sk{font-size:12px}
+.have{color:var(--accent);font-weight:500}
+.miss{color:var(--muted)}
+.sal{font-weight:600;font-size:14px;white-space:nowrap}
+.posted{font-size:12px;color:var(--muted);white-space:nowrap}
+.ico{width:36px;height:36px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);flex-shrink:0}
+.ico.plain{border-color:transparent;color:var(--muted)}
+.seg{display:inline-flex;padding:3px;border:1px solid var(--line);border-radius:8px;background:var(--bg);gap:2px}
+.seg button{padding:5px 12px;border:0;border-radius:6px;background:transparent;color:var(--muted);font-size:12px;font-weight:600}
+.seg button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.tcard{display:flex;flex-direction:column;gap:12px;padding:20px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.tcard:first-child{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.big{font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:40px;line-height:1;letter-spacing:-0.03em;color:var(--accent)}
+.why{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:10px;background:var(--bg);font-size:13px}
+.pct{font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:22px;line-height:1;letter-spacing:-0.02em}
+.pct.hi{background:transparent;color:var(--accent)}
+.pct.lo{background:transparent;color:var(--muted)}
+.mcol{display:flex;flex-direction:column;align-items:center;gap:6px;width:56px;flex-shrink:0}
+.bar{display:block;width:44px;height:4px;border-radius:999px;background:var(--line)}
+.bar-in{display:block;height:100%;border-radius:999px;background:#2DBE49}
+.rcol{display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:999px;flex-shrink:0}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500}
+.toggle{position:relative;width:40px;height:22px;border:0;border-radius:999px;background:var(--toggleOff);padding:0;flex-shrink:0}
+.toggle.on{background:#2DBE49}
+.toggle .knob{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:999px;background:#FFFFFF}
+.toggle.on .knob{left:21px}
+.chip-on{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border:1px solid var(--accent);border-radius:999px;background:var(--mintSoft);color:var(--accent);font-size:13px;font-weight:500}
+.chip-off{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border:1px dashed var(--dash);border-radius:999px;background:transparent;color:var(--ink);font-size:13px}
+.input{height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-size:14px;font-family:inherit;width:100%}
+.flabel{font-weight:600;font-size:14px}
+.hint{font-size:12px;color:var(--muted)}
+.mono{font-family:'Geist Mono',ui-monospace,monospace}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;font-size:14px}
+.t th{padding:10px 18px;border-bottom:1px solid var(--line);text-align:left;font-size:12px;font-weight:600;color:var(--muted);background:var(--bg)}
+.t td{padding:14px 18px;border-bottom:1px solid var(--line);vertical-align:middle}
+.t tbody tr:last-child td{border-bottom:0}
+.cell{display:flex;flex-direction:column}
+.tt{color:var(--ink);font-weight:600;text-decoration:none}
+.stbtn{display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-size:13px;font-weight:500;text-align:left}
+.ns{--bg:#F1F1F0;--panel:#FFFFFF;--surface:#F7F7F6;--surface2:#EDEDEB;--raised:#E4E4E2;--ink:#111412;--ink2:#353A37;--muted:#5C625E;--line:rgba(17,20,18,0.08);--hair:rgba(17,20,18,0.07);--ghostLine:rgba(17,20,18,0.18);--dashLine:rgba(17,20,18,0.3);--mintSoft:#E3FAE4;--mintTint:#F1FBF2;--mintLine:rgba(21,122,46,0.3);--accent:#157A2E;--accentFill:#96FF99;--onAccent:#0B1F12;--invert:#96FF99;--onInvert:#0B1F12;--segOn:#111412;--onSegOn:#FFFFFF;--side:#FFFFFF;--toggleOff:#CDCDCA;--danger:#B3322E;--dash:#9A9E9B;--indic:#2DBE49;color-scheme:light}
+.ns.dark{--bg:#000000;--panel:#121413;--surface:#1A1D1B;--surface2:#262A28;--raised:#2E3330;--ink:#FFFFFF;--ink2:#D5DBD7;--muted:#A7AFA9;--line:rgba(255,255,255,0.07);--hair:rgba(255,255,255,0.06);--ghostLine:rgba(255,255,255,0.22);--dashLine:rgba(255,255,255,0.28);--mintSoft:rgba(150,255,153,0.12);--mintTint:rgba(150,255,153,0.07);--mintLine:rgba(150,255,153,0.35);--accent:#96FF99;--accentFill:#96FF99;--onAccent:#0B1F12;--invert:#96FF99;--onInvert:#0B1F12;--segOn:#FFFFFF;--onSegOn:#0B0D0C;--side:#121413;--toggleOff:#3E4441;--danger:#FF8A85;--dash:#6E7872;--indic:#5BD66A;color-scheme:dark}
+.ns > .side{margin:8px 0 8px 8px;border-radius:16px;border:0;background:var(--panel)}
+.ns > main{margin:8px;border-radius:16px;background:var(--panel)}
+.ns .card,.ns .tcard,.ns .panel{background:var(--surface);border-color:transparent;border-radius:16px;box-shadow:none}
+.ns .tcard:first-child{background:var(--mintTint);border-color:var(--mintLine);box-shadow:none}
+.ns .panel .job,.ns .ph,.ns .srow2,.ns .frow,.ns .srow,.ns .t td,.ns .t th{border-color:var(--hair)}
+.ns .job:hover{background:var(--surface2)}
+.ns .hi{background:var(--mintSoft);color:var(--accent)}
+.ns .big,.ns .pct.hi{color:var(--accent)}
+.ns .pct.hi,.ns .pct.lo{background:transparent}
+.ns .btn{border-radius:999px}
+.ns .btn-ghost{background:transparent;border-color:var(--ghostLine)}
+.ns .btn-sec,.ns .btn-sec:hover{background:var(--surface2);border-color:transparent;color:var(--ink)}
+.ns .dd{background:var(--surface2);border-color:transparent}
+.ns .chip-off{border-color:var(--dashLine)}
+.ns .nav{border-radius:10px}
+.ns .nav:hover{background:var(--surface)}
+.ns .nav.on{background:var(--surface2);color:var(--ink)}
+.ns .why,.ns .tagx{background:var(--surface2);border:0}
+.ns .seg{background:var(--surface2);border-color:transparent;border-radius:999px}
+.ns .seg button{border-radius:999px}
+.ns .seg button.on{background:var(--segOn);color:var(--onSegOn);box-shadow:none}
+.ns .bar{background:var(--surface2)}
+.ns .stage{background:transparent;border-color:var(--hair)}
+.ns .stage.on{background:var(--mintSoft);border-color:var(--mintLine);color:var(--accent)}
+.ns .stbtn{background:var(--surface2);border-color:transparent;border-radius:999px}
+.ns .input{background:var(--surface2);border-color:transparent}
+.ns .t th{background:transparent}
+.ns .ico{background:var(--surface2);border-color:transparent}
+.ns .ico.plain{background:transparent}
+.ns .themeb{background:var(--surface2);border-color:transparent}
+.ns .kind{border-color:var(--ghostLine)}
+.ns .dd.on{background:var(--segOn);border-color:var(--segOn);color:var(--onSegOn)}
+.ns .chip-on{background:var(--segOn);border-color:var(--segOn);color:var(--onSegOn)}
+.ns .chip-n{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:var(--surface2);color:var(--ink);font-size:13px;font-weight:500}
+.ns .recs{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--ghostLine);border-radius:999px}
+.ns .recs svg{color:var(--indic)}
+.ns .badge{background:var(--mintSoft);color:var(--accent)}
+.ns .okm{background:var(--indic);color:#0B1F12}
+.ns .bar-in{background:var(--indic)}
+.ns .toggle.on{background:var(--indic)}
+.ns .toggle.on .knob{background:#FFFFFF}
+.ns .rcol{flex-direction:row;align-items:center;gap:12px}
+.ns .rcol .sal{min-width:150px;text-align:right}
+.ns .tcard .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btn-sec{background:var(--surface2);color:var(--ink);border-color:var(--line)}
+.ns.dark .side img,.ns.dark img.logo{filter:invert(1)}
+.ns .i-sun{display:none}.ns.dark .i-sun{display:inline}.ns.dark .i-moon{display:none}
+.themeb{width:30px;height:30px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+</style>
+</helmet>
+<div class="ns dark" style="display: flex; flex-wrap: wrap; min-height: 100vh; background: var(--bg)">
+<aside class="side" aria-label="Menu główne">
+<div style="display: flex; align-items: center; gap: 10px; padding: 2px 8px 20px"><img src="../frontend/assets/logo.svg" alt="" style="height: 24px; width: auto; display: block"><span style="font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 18px; letter-spacing: -0.02em">NextStep</span></div>
+<nav style="display: flex; flex-direction: column; gap: 4px">
+<button class="nav" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"></path><path d="M5 10v10h14V10"></path></svg>Home</button>
+<button class="nav" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"></rect><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>Oferty</button>
+<button class="nav on" type="button" aria-current="page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4z"></path></svg>Aplikacje</button>
+<button class="nav" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m3 7 9 6 9-6"></path></svg>Zaproszenia<span class="cnt">1</span></button>
+<button class="nav" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c.8-4.4 4.1-7 8-7s7.2 2.6 8 7"></path></svg>Profil</button>
+<button class="nav" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"></path></svg>Ustawienia</button>
+<button class="recs" type="button"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z"></path></svg>Rekomendacje</button>
+</nav>
+<div style="flex: 1; min-height: 40px"></div>
+<button type="button" style="display: flex; flex-direction: column; gap: 8px; padding: 12px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); text-align: left; width: 100%"><span style="display: flex; justify-content: space-between; width: 100%; font-size: 12px"><span style="font-weight: 600">Profil uzupełniony</span><span style="color: var(--muted)">72%</span></span><span style="display: block; width: 100%; height: 4px; border-radius: 999px; background: var(--surface2)"><span style="display: block; width: 72%; height: 100%; border-radius: 999px; background: #2DBE49"></span></span></button>
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px 8px 0; border-top: 1px solid var(--line)"><span style="width: 32px; height: 32px; border-radius: 999px; background: var(--mintSoft); color: var(--accent); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px">AK</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25"><span style="font-size: 13px; font-weight: 600">Anna Kowalska</span><span style="font-size: 12px; color: var(--muted)">anna@example.com</span></span></div>
+</aside>
+<main style="flex: 999 1 560px; min-width: 0">
+<div style="max-width: 1200px; margin: 0; padding: 32px 40px 80px; display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h1 style="font-size: 30px; font-weight: 700; line-height: 1.15">Aplikacje</h1>
+<p style="font-size: 15px"><strong>5 ofert w toku</strong><span style="color: var(--muted)"> · 1 oferta czeka na Twoją odpowiedź</span></p>
+</div>
+
+</div>
+<div role="note" style="display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 14px; background: var(--mintSoft); border: 1px solid var(--mintLine)"><span class="dot" style="background: #2DBE49; width: 10px; height: 10px"></span><span style="flex: 1"><strong>Kodo Software złożyło ofertę.</strong> <span style="color: var(--accent)">React Native Developer · odpowiedz do piątku.</span></span><button type="button" class="btn btn-primary" style="height: 38px">Zobacz ofertę</button></div>
+<div style="display: flex; gap: 6px; flex-wrap: wrap">
+<button type="button" class="dd on">Wszystkie · 6</button>
+<button type="button" class="dd"><span class="dot" style="background: #9AA59E"></span>Zapisane · 1</button>
+<button type="button" class="dd"><span class="dot" style="background: #7AA2F7"></span>Wysłane · 2</button>
+<button type="button" class="dd"><span class="dot" style="background: #F0B954"></span>Rozmowa · 1</button>
+<button type="button" class="dd"><span class="dot" style="background: #2DBE49"></span>Oferta · 1</button>
+<button type="button" class="dd"><span class="dot" style="background: #F07A75"></span>Odrzucone · 1</button>
+</div>
+<div style="overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--surface)">
+<table class="t" style="width: 100%; min-width: 820px">
+<thead><tr><th scope="col" style="width: 36%">Oferta</th><th scope="col" style="width: 10%">Dopas.</th><th scope="col" style="width: 17%">Status</th><th scope="col" style="width: 25%">Następny krok</th><th scope="col" style="width: 12%">Zmiana</th></tr></thead>
+<tbody>
+<tr>
+<td><span class="cell"><a href="#" class="tt">Frontend Developer (React)</a><span class="meta">Lumen Labs · Warszawa</span></span></td>
+<td><span style="font-weight: 700; color: var(--accent)">92%</span></td>
+<td><button type="button" class="stbtn"><span class="dot" style="background: #F0B954"></span><span style="flex: 1">Rozmowa</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button></td>
+<td><span style="font-size: 13px">czw., 10:00 — rozmowa techniczna</span></td>
+<td><span class="hint" style="font-size: 13px">dziś</span></td>
+</tr>
+<tr>
+<td><span class="cell"><a href="#" class="tt">React Native Developer</a><span class="meta">Kodo Software · Zdalnie</span></span></td>
+<td><span style="font-weight: 700; color: var(--accent)">88%</span></td>
+<td><button type="button" class="stbtn"><span class="dot" style="background: #2DBE49"></span><span style="flex: 1">Oferta</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button></td>
+<td><span style="font-size: 13px">Odpowiedz do piątku</span></td>
+<td><span class="hint" style="font-size: 13px">wczoraj</span></td>
+</tr>
+<tr>
+<td><span class="cell"><a href="#" class="tt">Fullstack Developer (Node / React)</a><span class="meta">Brightbyte · Kraków</span></span></td>
+<td><span style="font-weight: 700; color: var(--accent)">81%</span></td>
+<td><button type="button" class="stbtn"><span class="dot" style="background: #7AA2F7"></span><span style="flex: 1">Wysłana</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button></td>
+<td><span style="font-size: 13px">Brak odpowiedzi od 6 dni</span></td>
+<td><span class="hint" style="font-size: 13px">6 dni temu</span></td>
+</tr>
+<tr>
+<td><span class="cell"><a href="#" class="tt">Frontend Developer</a><span class="meta">Polar Systems · Zdalnie</span></span></td>
+<td><span style="font-weight: 700; color: var(--muted)">78%</span></td>
+<td><button type="button" class="stbtn"><span class="dot" style="background: #7AA2F7"></span><span style="flex: 1">Wysłana</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button></td>
+<td><span style="font-size: 13px">Wysłano przez praca.pl</span></td>
+<td><span class="hint" style="font-size: 13px">8 dni temu</span></td>
+</tr>
+<tr>
+<td><span class="cell"><a href="#" class="tt">Frontend Developer (Next.js)</a><span class="meta">Brightbyte · Kraków</span></span></td>
+<td><span style="font-weight: 700; color: var(--accent)">85%</span></td>
+<td><button type="button" class="stbtn"><span class="dot" style="background: #9AA59E"></span><span style="flex: 1">Zapisana</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button></td>
+<td><span style="font-size: 13px">Zapisana — jeszcze nie aplikujesz</span></td>
+<td><span class="hint" style="font-size: 13px">5 dni temu</span></td>
+</tr>
+<tr>
+<td><span class="cell"><a href="#" class="tt">JavaScript Developer</a><span class="meta">Kodo Software · Poznań</span></span></td>
+<td><span style="font-weight: 700; color: var(--muted)">64%</span></td>
+<td><button type="button" class="stbtn"><span class="dot" style="background: #F07A75"></span><span style="flex: 1">Odrzucona</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button></td>
+<td><span style="font-size: 13px">Pracodawca zamknął rekrutację</span></td>
+<td><span class="hint" style="font-size: 13px">2 tyg. temu</span></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="hint" style="text-align: center; font-size: 13px">Status zmieniasz tutaj albo na stronie oferty. Każdą zmianę można cofnąć.</p>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
