@@ -1,10 +1,20 @@
 from django.contrib.auth.models import AbstractUser
+import copy
+
 from django.db import models
+from django.utils import timezone
 from jobs.models import Job
+from jobs.services.skills import normalize_skills
 
 class User(AbstractUser):
+    ACCOUNT_TYPES = [
+        ('candidate', 'Candidate'),
+        ('employer', 'Employer'),
+    ]
+
     email = models.EmailField(unique=True)
     onboarding_done = models.BooleanField(default=False)
+    account_type = models.CharField(max_length=20, choices=ACCOUNT_TYPES, default='candidate')
     
     USERNAME_FIELD = 'email'
     REQUIRED_FIELDS = ['username']
@@ -38,9 +48,45 @@ class UserProfile(models.Model):
     formats = models.JSONField(default=list, blank=True)
 
     theme = models.CharField(max_length=20, choices=THEME_CHOICES, default='dark')
+    visible_to_employers = models.BooleanField(default=False)
+    matching_updated_at = models.DateTimeField(null=True, blank=True)
     
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    MATCHING_FIELDS = ('skills', 'formats', 'salary', 'experience', 'role', 'visible_to_employers')
+
+    @classmethod
+    def from_db(cls, db, field_names, values):
+        instance = super().from_db(db, field_names, values)
+        instance._matching_snapshot = {
+            f: copy.deepcopy(instance.__dict__[f]) for f in cls.MATCHING_FIELDS if f in instance.__dict__
+        }
+        return instance
+
+    def save(self, *args, **kwargs):
+        normalized = normalize_skills(self.skills or [])
+        skills_changed = normalized != (self.skills or [])
+        if skills_changed:
+            self.skills = normalized
+        update_fields = kwargs.get('update_fields')
+
+        watched = [f for f in self.MATCHING_FIELDS if update_fields is None or f in update_fields]
+        snapshot = getattr(self, '_matching_snapshot', None)
+        matching_changed = snapshot is None or any(
+            f in self.__dict__ and snapshot.get(f) != self.__dict__[f] for f in watched
+        )
+        if matching_changed:
+            self.matching_updated_at = timezone.now()
+        self._matching_changed = matching_changed
+
+        if update_fields is not None:
+            extra = (['skills'] if skills_changed else []) + (['matching_updated_at'] if matching_changed else [])
+            kwargs['update_fields'] = list({*update_fields, *extra})
+        super().save(*args, **kwargs)
+        self._matching_snapshot = {**(snapshot or {}), **{
+            f: copy.deepcopy(self.__dict__[f]) for f in watched if f in self.__dict__
+        }}
 
     def __str__(self):
         return f"Profile of {self.user.email}"

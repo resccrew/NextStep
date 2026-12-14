@@ -1,18 +1,28 @@
-/* global React, ReactDOM, LoginPage, OnboardingPage, HomePage, SearchPage, ProfilePage, SavedPage, SettingsPage, RecommendationsFeed, Sidebar, JobDetail, Toast, JOBS, STATUS, useJobStatuses */
-const { useState, useEffect, useMemo, useCallback } = React;
+/* global React, ReactDOM, Icon, LoginPage, OnboardingPage, HomePage, SearchPage, ProfilePage, SavedPage, SettingsPage, InvitationsPage, CompanyProfilePage, CompanyJobsPage, CandidatesPage, RecommendationsFeed, Sidebar, EmployerSidebar, JobPage, Toast, ErrorState, ErrorBoundary, JOBS, STATUS, useJobStatuses, relTime, profileCompleteness */
+const { useState, useEffect, useMemo, useCallback, useRef } = React;
+
+const SESSION_EXPIRED = 'Sesja wygasła. Zaloguj się ponownie.';
+const SHOW_DEV_TOOLS = new URLSearchParams(window.location.search).has('dev');
+const PAGE_TITLES = {
+  home: 'Home', search: 'Oferty', saved: 'Aplikacje', invitations: 'Zaproszenia', profile: 'Profil',
+  settings: 'Ustawienia', jobs: 'Oferty firmy', company: 'Profil firmy'
+};
+
+const WORK_MODE_LABEL = { remote: 'Zdalnie', hybrid: 'Hybrydowo', office: 'Biuro' };
+const LEVEL_LABEL_APP = { junior: 'Junior', middle: 'Mid', senior: 'Senior', lead: 'Lead' };
 
 function DevJump({ onLogin, onJump }) {
   const [open, setOpen] = useState(false);
   if (!open) {
-    return <button className="dev-jump-trigger" title="Dev shortcuts" onClick={() => setOpen(true)}>⚡</button>;
+    return <button className="dev-jump-trigger" title="Dev shortcuts" aria-label="Dev shortcuts" onClick={() => setOpen(true)}><Icon.Bolt /></button>;
   }
   return (
     <div className="dev-jump-panel">
       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
         <span className="eyebrow">Dev preview</span>
-        <button onClick={() => setOpen(false)} style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--muted)', fontSize: 14 }}>×</button>
+        <button onClick={() => setOpen(false)} aria-label="Zamknij" style={{ padding: 4 }}><Icon.X width={14} height={14} /></button>
       </div>
-      <button onClick={onLogin}>→ Onboarding</button>
+      <button onClick={onLogin}>Onboarding</button>
       <div className="dev-jump-grid">
         <button onClick={() => onJump('home')}>Home</button>
         <button onClick={() => onJump('search')}>Oferty</button>
@@ -35,15 +45,24 @@ function App() {
     onboardingDone: false
   });
   const [authLoading, setAuthLoading] = useState(true);
+  const [authError, setAuthError] = useState(false);
+  const [authNotice, setAuthNotice] = useState('');
+  const [authAttempt, setAuthAttempt] = useState(0);
   const [page, setPage] = useState('search');
-  const [openJob, setOpenJob] = useState(null);
   const [feedOpen, setFeedOpen] = useState(false);
   const [toast, setToast] = useState({ msg: '', actionLabel: '', action: null });
   const [searchMeta, setSearchMeta] = useState({ count: 0, next: null, previous: null });
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
+  const [employerProfile, setEmployerProfile] = useState(null);
+  const [employerLoading, setEmployerLoading] = useState(false);
+  const [candidateJob, setCandidateJob] = useState(null);
+  const [jobCtx, setJobCtx] = useState(null);
+  const [pendingInvitations, setPendingInvitations] = useState(0);
 
   const [jobs, setJobs] = useState([]);
   const [isLoadingJobs, setIsLoadingJobs] = useState(false);
+  const [jobsError, setJobsError] = useState(false);
+  const [jobsAttempt, setJobsAttempt] = useState(0);
 
   const [savedVacancies, setSavedVacancies] = useState([]);
   const [statuses, setJobStatus] = useJobStatuses();
@@ -65,59 +84,56 @@ function App() {
       return;
     }
 
-    fetch('http://127.0.0.1:8000/api/users/onboarding/', {
-      headers: { 'Authorization': `Bearer ${token}` }
-    })
-    .then(async res => {
-      if (res.ok) return res.json();
-
-      // Токен протух — спробувати refresh
-      if (res.status === 401 && refresh) {
-        const refreshRes = await fetch('http://localhost:8000/api/users/token/refresh/', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ refresh })
-        });
-
-        if (refreshRes.ok) {
-          const refreshData = await refreshRes.json();
-          localStorage.setItem('access_token', refreshData.access);
-
-          return fetch('http://127.0.0.1:8000/api/users/onboarding/', {
-            headers: { 'Authorization': `Bearer ${refreshData.access}` }
-          }).then(r => r.ok ? r.json() : Promise.reject('failed'));
-        }
-      }
-      return Promise.reject('no valid token');
-    })
-    .then(profileData => {
-      const savedUser = JSON.parse(localStorage.getItem('nextstep_user') || 'null');
-
-      if (!savedUser) {
-        localStorage.removeItem('access_token');
-        localStorage.removeItem('refresh_token');
-        return;
-      }
-      setUser(savedUser);
-      setProfile(prev => ({ ...prev, ...profileData }));
-
-      if (savedUser.theme) setTheme(savedUser.theme);
-
-      if (savedUser.search_preference) {
-        const pref = savedUser.search_preference;
-        setSearchQuery(pref.query || '');
-        setProfile(prev => ({ ...prev, searchPreference: pref }));
-      }
-
-      setNeedsOnboarding(!savedUser.onboarding_done);
-    })
-    .catch(() => {
+    const clearSession = (notice) => {
       localStorage.removeItem('access_token');
       localStorage.removeItem('refresh_token');
       localStorage.removeItem('nextstep_user');
-    })
-    .finally(() => setAuthLoading(false));
-  }, []);
+      if (notice) setAuthNotice(notice);
+    };
+    const loadProfile = (accessToken) => fetch(`${window.API_BASE}/api/users/onboarding/`, {
+      headers: accessToken ? { 'Authorization': `Bearer ${accessToken}` } : {}
+    });
+
+    (async () => {
+      setAuthLoading(true);
+      setAuthError(false);
+      try {
+        let res = await loadProfile(token);
+        if (res.status === 401 && refresh) {
+          const refreshRes = await fetch(`${window.API_BASE}/api/users/token/refresh/`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ refresh })
+          });
+          if (!refreshRes.ok) { clearSession(SESSION_EXPIRED); return; }
+          const refreshData = await refreshRes.json();
+          localStorage.setItem('access_token', refreshData.access);
+          res = await loadProfile(refreshData.access);
+        }
+        if (res.status === 401) { clearSession(SESSION_EXPIRED); return; }
+        if (!res.ok) { setAuthError(true); return; }
+
+        const profileData = await res.json();
+        const savedUser = JSON.parse(localStorage.getItem('nextstep_user') || 'null');
+        if (!savedUser) { clearSession(); return; }
+
+        setUser(savedUser);
+        if (savedUser.account_type === 'employer') setPage('jobs');
+        setProfile(prev => ({ ...prev, ...profileData }));
+        if (savedUser.theme) setTheme(savedUser.theme);
+        if (savedUser.search_preference) {
+          const pref = savedUser.search_preference;
+          setSearchQuery(pref.query || '');
+          setProfile(prev => ({ ...prev, searchPreference: pref }));
+        }
+        setNeedsOnboarding(savedUser.account_type !== 'employer' && !savedUser.onboarding_done);
+      } catch (err) {
+        setAuthError(true);
+      } finally {
+        setAuthLoading(false);
+      }
+    })();
+  }, [authAttempt]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -125,100 +141,123 @@ function App() {
 
     if (user && !user.isDevMock) {
       const token = localStorage.getItem('access_token') || user.access;
-      fetch('http://127.0.0.1:8000/api/users/settings/', {
+      fetch(`${window.API_BASE}/api/users/settings/`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify({ theme: theme })
-      }).catch(err => console.error("Failed to save theme to server:", err));
+      }).catch(() => {});
     }
-  }, [theme, user]);
+  }, [theme, user?.id]);
 
   const [searchStatus, setSearchStatus] = useState('idle'); // 'idle' | 'pending' | 'completed' | 'failed'
+  const [searchNotice, setSearchNotice] = useState(''); // 'network' | 'timeout' | 'error' | 'cancelled'
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
+  const [searchMoreBusy, setSearchMoreBusy] = useState(false);
   const [pollAttempts, setPollAttempts] = useState(0);
+  const searchRun = useRef(0);
+  const lastSearch = useRef({ workMode: '', mode: 'classic' });
 
-  const POLL_INTERVAL_MS = 4000;
-  const MAX_POLLS = 30;
+  const POLL_INTERVAL_MS = 3000;
+  const MAX_POLLS = 20;
+  const SEARCH_PAGE_SIZE = 50;
 
   const [lastSearchMode, setLastSearchMode] = useState('classic');
+
+  const applySearchData = (data, page) => {
+    const mapped = (data.results || []).map(formatJob);
+    setSearchResults(prev => page > 1 ? [...prev, ...mapped.filter(m => !prev.some(p => p.id === m.id))] : mapped);
+    setSearchMeta({ count: data.count || 0, next: data.next || null, previous: data.previous || null, page, source: data.source || '' });
+    setSearchStatus('completed');
+    setSearchMoreBusy(false);
+    setPollAttempts(0);
+  };
+
+  const searchUrl = (q, workMode, page, mode) => {
+    const params = new URLSearchParams({ q, page, mode, page_size: SEARCH_PAGE_SIZE });
+    if (workMode) params.append('work_mode', workMode);
+    return `${window.API_BASE}/api/jobs/search/?${params}`;
+  };
+
+  // Polls the scraper status with a hard limit, so the "AI szuka" banner can never hang forever.
+  const waitForSearch = async (q, workMode, mode, run) => {
+    for (let attempt = 1; attempt <= MAX_POLLS; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, POLL_INTERVAL_MS));
+      if (run !== searchRun.current) return 'stale';
+      setPollAttempts(attempt);
+      try {
+        const res = await fetchWithAuth(`${window.API_BASE}/api/jobs/search/status/?q=${encodeURIComponent(q)}&mode=${mode}`);
+        const data = await res.json().catch(() => ({}));
+        if (run !== searchRun.current) return 'stale';
+        if (res.ok && data.status === 'completed') {
+          const jobsRes = await fetchWithAuth(searchUrl(q, workMode, 1, mode));
+          const jobsData = await jobsRes.json().catch(() => ({}));
+          if (run !== searchRun.current) return 'stale';
+          if (!jobsRes.ok) return 'error';
+          applySearchData(jobsData, 1);
+          return 'done';
+        }
+        if (res.status === 404 || data.status === 'failed' || data.status === 'not_found') return 'error';
+      } catch (err) {
+        // transient network error: keep polling until the limit
+      }
+    }
+    return 'timeout';
+  };
 
   const searchJobs = async ({ query, workMode = '', page = 1, mode = 'classic' } = {}) => {
     const q = (query || '').trim().toLowerCase();
     if (!q) return;
 
-    setSearchQuery(q);
-    setSearchStatus('pending');
-    setLastSearchMode(mode);
-    if (page === 1) setSearchResults([]);
+    const run = ++searchRun.current;
+    const more = page > 1;
+    lastSearch.current = { workMode, mode };
+    if (more) {
+      setSearchMoreBusy(true);
+    } else {
+      setSearchQuery(q);
+      setSearchStatus('pending');
+      setSearchNotice('');
+      setLastSearchMode(mode);
+      setSearchResults([]);
+      setPollAttempts(0);
+    }
 
-    const params = new URLSearchParams({ q, page, mode });
-    if (workMode) params.append('work_mode', workMode);
+    const fail = (notice) => {
+      if (run !== searchRun.current) return;
+      setSearchMoreBusy(false);
+      if (!more) {
+        setSearchStatus('failed');
+        setSearchNotice(notice);
+      }
+      showToast(more ? 'Nie udało się wczytać kolejnych ofert.' : 'Wyszukiwanie nie powiodło się. Spróbuj ponownie.');
+    };
 
     try {
-      const res = await fetchWithAuth(`http://localhost:8000/api/jobs/search/?${params}`);
-      const data = await res.json();
-
-      if (data.status === 'completed') {
-        setSearchResults(data.results.map(formatJob));
-        setSearchMeta({ count: data.count || 0, next: data.next, previous: data.previous });
-        setSearchStatus('completed');
-      } else if (data.status === 'pending') {
-        pollSearchStatus(q, workMode, 0, mode);
+      const res = await fetchWithAuth(searchUrl(q, workMode, page, mode));
+      if (run !== searchRun.current) return;
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.status === 'completed') {
+        applySearchData(data, page);
+      } else if (res.ok && data.status === 'pending' && !more) {
+        const outcome = await waitForSearch(q, workMode, mode, run);
+        if (outcome === 'timeout' || outcome === 'error') fail(outcome);
       } else {
-        setSearchStatus('failed');
+        fail('error');
       }
     } catch (err) {
-      console.error('Search error:', err);
-      setSearchStatus('failed');
-      showToast('Wyszukiwanie nie powiodło się. Spróbuj ponownie.');
+      fail('network');
     }
   };
 
-  const pollSearchStatus = (query, workMode, attempts, mode = 'classic') => {
-    if (attempts >= MAX_POLLS) {
-      setSearchStatus('failed');
-      showToast('Wyszukiwanie trwa zbyt długo. Spróbuj później.');
-      return;
-    }
-
-    setTimeout(async () => {
-      try {
-        const res = await fetchWithAuth(
-          `http://localhost:8000/api/jobs/search/status/?q=${encodeURIComponent(query)}&mode=${mode}`
-        );
-        const data = await res.json();
-
-        if (data.status === 'completed') {
-          const params = new URLSearchParams({ q: query, mode });
-          if (workMode) params.append('work_mode', workMode);
-
-          const jobsRes = await fetchWithAuth(`http://localhost:8000/api/jobs/search/?${params}`);
-          const jobsData = await jobsRes.json();
-
-          setSearchResults((jobsData.results || []).map(formatJob));
-          setSearchMeta({
-            count: jobsData.count || 0,
-            next: jobsData.next || null,
-            previous: jobsData.previous || null,
-          });
-          setSearchStatus('completed');
-          setPollAttempts(0);
-        } else if (data.status === 'failed') {
-          setSearchStatus('failed');
-          showToast('Pobieranie ofert nie powiodło się. Spróbuj ponownie.');
-        } else {
-          setPollAttempts(attempts + 1);
-          pollSearchStatus(query, workMode, attempts + 1, mode);
-        }
-      } catch (err) {
-        console.error('Poll error:', err);
-        pollSearchStatus(query, workMode, attempts + 1, mode);
-      }
-    }, POLL_INTERVAL_MS);
+  const cancelSearch = () => {
+    searchRun.current += 1;
+    setSearchStatus('failed');
+    setSearchNotice('cancelled');
+    setSearchMoreBusy(false);
   };
 
   const formatJob = (j) => {
@@ -226,32 +265,42 @@ function App() {
     const matchScore = j.match_percent || 0;
     const sourceName = j.source_name || 'praca.pl';
 
-    const why = j.reasoning || (tags.length
+    const why = (tags.length
       ? `Dopasowano z ofert ${sourceName}. Wspólne tagi z Twoim profilem: ${tags.slice(0, 3).join(', ')}.`
       : 'Silne dopasowanie na podstawie Twojego profilu i poziomu doświadczenia.');
 
+    const workMode = j.work_mode || '';
     return {
       id: j.id,
       title: j.title,
       company: j.company?.name || j.company || 'Nieznana firma',
       logo: j.company?.logo_letter || j.logo || '?',
-      location: j.location,
+      location: j.location || '',
       salary: j.salary || 'do negocjacji',
-      type: j.work_mode || j.employment_type || 'pełny etat',
+      workMode,
+      type: WORK_MODE_LABEL[workMode] || workMode || j.employment_type || 'pełny etat',
+      level: LEVEL_LABEL_APP[j.experience_level] || '',
       tags,
       description: j.description || '',
       url: j.original_url || j.url,
       sourceName: sourceName,
-      posted: j.published_at || 'Niedawno',
+      posted: relTime(j.published_at || j.scraped_at) || 'Niedawno',
       match: matchScore,
       why,
-      featured: matchScore >= 85
+      featured: matchScore >= 85,
+      employerOnSkillproof: !!j.employer_on_skillproof
     };
   };
 
-  const handleLogout = () => {
+  const handleLogout = (notice) => {
+    searchRun.current += 1;
+    setAuthNotice(typeof notice === 'string' ? notice : 'Wylogowano.');
     setUser(null);
     setPage('search');
+    setEmployerProfile(null);
+    setCandidateJob(null);
+    setJobCtx(null);
+    setPendingInvitations(0);
     localStorage.removeItem('access_token');
     localStorage.removeItem('refresh_token');
     localStorage.removeItem('nextstep_user');
@@ -261,6 +310,9 @@ function App() {
     setSearchResults([]);
     setSearchMeta({ count: 0, next: null, previous: null });
     setPollAttempts(0);
+    setSearchNotice('');
+    setSavedVacancies([]);
+    setJobs([]);
 
     setProfile({
       role: '',
@@ -270,97 +322,123 @@ function App() {
       salary: 200,
       onboardingDone: false
     });
-
-    showToast('Wylogowano.');
   };
 
   const fetchWithAuth = async (url, options = {}) => {
-    let accessToken = localStorage.getItem('access_token') || (user && (user.access_token || user.access));
+    const accessToken = localStorage.getItem('access_token') || (user && (user.access_token || user.access));
     const headers = {
       'Content-Type': 'application/json',
       ...options.headers,
       ...(accessToken ? { 'Authorization': `Bearer ${accessToken}` } : {})
     };
 
-    let response = await fetch(url, { ...options, headers });
+    const response = await fetch(url, { ...options, headers });
+    if (response.status !== 401) return response;
 
-    if (response.status === 401) {
-      const refreshToken = localStorage.getItem('refresh_token');
-      if (refreshToken) {
-        try {
-          const refreshRes = await fetch('http://localhost:8000/api/users/token/refresh/', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ refresh: refreshToken })
-          });
-
-          if (refreshRes.ok) {
-            const data = await refreshRes.json();
-            localStorage.setItem('access_token', data.access);
-            const savedUser = JSON.parse(localStorage.getItem('nextstep_user') || '{}');
-            localStorage.setItem('nextstep_user', JSON.stringify({ ...savedUser, access: data.access }));
-
-            headers['Authorization'] = `Bearer ${data.access}`;
-            response = await fetch(url, { ...options, headers });
-          } else {
-            handleLogout();
-          }
-        } catch (error) {
-          console.error('Token refresh failed:', error);
-        }
-      }
-      else {
-        handleLogout();
-      }
+    const refreshToken = localStorage.getItem('refresh_token');
+    if (!refreshToken) {
+      handleLogout(SESSION_EXPIRED);
+      return response;
     }
-    return response;
+
+    let refreshRes;
+    try {
+      refreshRes = await fetch(`${window.API_BASE}/api/users/token/refresh/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh: refreshToken })
+      });
+    } catch (error) {
+      return response; // server unreachable: keep the session, the caller shows a network message
+    }
+    if (!refreshRes.ok) {
+      handleLogout(SESSION_EXPIRED);
+      return response;
+    }
+
+    const data = await refreshRes.json();
+    localStorage.setItem('access_token', data.access);
+    const savedUser = JSON.parse(localStorage.getItem('nextstep_user') || '{}');
+    localStorage.setItem('nextstep_user', JSON.stringify({ ...savedUser, access: data.access }));
+    return fetch(url, { ...options, headers: { ...headers, 'Authorization': `Bearer ${data.access}` } });
+  };
+
+  const fetchAllJobs = async () => {
+    let url = `${window.API_BASE}/api/jobs/?page_size=100`;
+    let allJobs = [];
+    while (url) {
+      const res = await fetchWithAuth(url);
+      if (!res.ok) throw new Error('Network response was not ok');
+      const data = await res.json();
+      const items = Array.isArray(data) ? data : (data.results || []);
+      allJobs = [...allJobs, ...items.map(formatJob)];
+      url = Array.isArray(data) ? null : data.next;
+    }
+    return allJobs;
+  };
+
+  // Re-reads jobs without the loading screen, so match percentages follow profile changes.
+  const refreshJobs = () => {
+    if (!user || user.isDevMock) return;
+    fetchAllJobs().then(setJobs).catch(() => {});
   };
 
   const savedIds = useMemo(() => savedVacancies.map(sv => sv.job), [savedVacancies]);
+
+  const isEmployer = user?.account_type === 'employer';
+
+  const handleUserPatch = (patch) => {
+    setUser(prev => ({ ...prev, ...patch }));
+    const saved = JSON.parse(localStorage.getItem('nextstep_user') || 'null');
+    if (saved) localStorage.setItem('nextstep_user', JSON.stringify({ ...saved, ...patch }));
+  };
+
+  const countPending = (list) => (Array.isArray(list) ? list.filter(i => i.status === 'pending').length : 0);
+
+  useEffect(() => {
+    if (!user || user.isDevMock || isEmployer) return;
+    fetchWithAuth(`${window.API_BASE}/api/users/invitations/`)
+      .then(res => res.ok ? res.json() : [])
+      .then(data => setPendingInvitations(countPending(data)))
+      .catch(() => {});
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!user || user.isDevMock || !isEmployer) return;
+    setEmployerLoading(true);
+    fetchWithAuth(`${window.API_BASE}/api/employers/profile/`)
+      .then(res => {
+        if (res.status === 404) return null;
+        if (!res.ok) throw new Error('profile');
+        return res.json();
+      })
+      .then(data => setEmployerProfile(data))
+      .catch(() => showToast('Nie udało się wczytać profilu firmy. Odśwież stronę.'))
+      .finally(() => setEmployerLoading(false));
+  }, [user?.id]);
 
   useEffect(() => {
     if (!user) return;
 
     if (user.isDevMock) return;
 
-    setIsLoadingJobs(true);
-
-    const fetchAllJobs = async () => {
-      let url = 'http://localhost:8000/api/jobs/?page_size=100';
-      let allJobs = [];
-      while (url) {
-        const res = await fetchWithAuth(url);
-        if (!res.ok) throw new Error('Network response was not ok');
-        const data = await res.json();
-        const items = Array.isArray(data) ? data : (data.results || []);
-        allJobs = [...allJobs, ...items.map(formatJob)];
-        url = Array.isArray(data) ? null : data.next;
-      }
-      return allJobs;
-    };
+    if (isEmployer) return;
 
     setIsLoadingJobs(true);
+    setJobsError(false);
     fetchAllJobs()
       .then(allJobs => setJobs(allJobs))
-      .catch(err => {
-        console.error('Failed to fetch jobs:', err);
-        showToast('Nie udało się wczytać ofert z bazy danych.');
-      })
+      .catch(() => setJobsError(true))
       .finally(() => setIsLoadingJobs(false));
 
-
-    const token = localStorage.getItem('access_token') || user.access_token || user.access;
-
-    if (user && !user.isDevMock) {
-      fetchWithAuth('http://localhost:8000/api/users/saved-vacancies/?page_size=100')
-        .then(res => res.ok ? res.json() : Promise.reject('Failed to fetch saved vacancies'))
-        .then(data => {
-          const items = Array.isArray(data) ? data : (data.results || []);
-          setSavedVacancies(items);
-        })
-        .catch(err => console.error("Error loading saved vacancies:", err));
-    }
-  }, [user]);
+    fetchWithAuth(`${window.API_BASE}/api/users/saved-vacancies/?page_size=100`)
+      .then(res => res.ok ? res.json() : Promise.reject())
+      .then(data => {
+        const items = Array.isArray(data) ? data : (data.results || []);
+        setSavedVacancies(items);
+      })
+      .catch(() => {});
+  }, [user?.id, jobsAttempt]);
 
   const handleLogin = (u) => {
     const userData = u.user ? { ...u.user, access: u.access } : u;
@@ -371,6 +449,19 @@ function App() {
     localStorage.setItem('nextstep_user', JSON.stringify(userData));
 
     setUser({ ...userData, title: userData.role || userData.title || '' });
+    setPage(userData.account_type === 'employer' ? 'jobs' : 'search');
+    setCandidateJob(null);
+
+    if (userData.account_type !== 'employer' && !userData.isDevMock) {
+      setProfile(prev => ({
+        ...prev,
+        role: userData.role || prev.role,
+        skills: userData.skills || prev.skills,
+        experience: userData.experience || prev.experience,
+        formats: userData.formats || prev.formats,
+        salary: userData.salary || prev.salary
+      }));
+    }
 
     if (userData.saved_vacancies) setSavedVacancies(userData.saved_vacancies);
     if (userData.theme) setTheme(userData.theme);
@@ -381,7 +472,7 @@ function App() {
       setProfile(prev => ({ ...prev, searchPreference: pref }));
     }
 
-    setNeedsOnboarding(!userData.onboarding_done && !userData.isDevMock);
+    setNeedsOnboarding(userData.account_type !== 'employer' && !userData.onboarding_done && !userData.isDevMock);
   };
 
   const handleSaveOnboarding = (p) => {
@@ -403,61 +494,93 @@ function App() {
 
     clearTimeout(saveSearchPreference._timer);
     saveSearchPreference._timer = setTimeout(() => {
-      fetchWithAuth('http://localhost:8000/api/users/search-preference/', {
+      fetchWithAuth(`${window.API_BASE}/api/users/search-preference/`, {
         method: 'PATCH',
         body: JSON.stringify(data)
       }).catch(err => console.error('Failed to save search preference:', err));
     }, 1000);
   }, [user]);
 
-  const toggleSave = (jobId) => {
-    const existingSave = savedVacancies.find(sv => sv.job === jobId);
-    const token = localStorage.getItem('access_token') || (user && (user.access_token || user.access));
+  const savingIds = useRef(new Set());
 
-    if (!token && user?.isDevMock) {
-      if (existingSave) {
-        setSavedVacancies(prev => prev.filter(sv => sv.job !== jobId));
-      } else {
-        setSavedVacancies(prev => [...prev, { id: Date.now(), job: jobId }]);
-      }
+  const toggleSave = async (jobId) => {
+    if (savingIds.current.has(jobId)) return;
+    const existingSave = savedVacancies.find(sv => sv.job === jobId);
+
+    if (user?.isDevMock) {
+      setSavedVacancies(prev => existingSave
+        ? prev.filter(sv => sv.job !== jobId)
+        : [...prev, { id: Date.now(), job: jobId }]);
       return;
     }
 
-    if (existingSave) {
-      fetchWithAuth(`http://localhost:8000/api/users/saved-vacancies/${existingSave.id}/`, {
-        method: 'DELETE'
-      })
-      .then(res => {
-        if (res.ok) {
-          setSavedVacancies(prev => prev.filter(sv => sv.id !== existingSave.id));
-          showToast('Usunięto z zapisanych.', 'Cofnij', () => toggleSave(jobId));
-        } else {
-          showToast('Nie udało się usunąć oferty.');
-        }
-      })
-      .catch(err => console.error("Помилка видалення:", err));
-    } else {
+    savingIds.current.add(jobId);
+    try {
+      if (existingSave) {
+        const res = await fetchWithAuth(`${window.API_BASE}/api/users/saved-vacancies/${existingSave.id}/`, { method: 'DELETE' });
+        if (!res.ok) { showToast('Nie udało się usunąć oferty z zapisanych.'); return; }
+        setSavedVacancies(prev => prev.filter(sv => sv.id !== existingSave.id));
+        showToast('Usunięto z zapisanych.', 'Cofnij', () => toggleSave(jobId));
+        return;
+      }
       const jobData = jobs.find(j => j.id === jobId);
-      fetchWithAuth(`http://localhost:8000/api/users/saved-vacancies/`, {
+      const res = await fetchWithAuth(`${window.API_BASE}/api/users/saved-vacancies/`, {
         method: 'POST',
-        body: JSON.stringify({
-          job: jobId,
-          title: jobData ? jobData.title : 'Zapisana oferta'
-        })
-      })
-      .then(res => {
-        if (!res.ok) throw new Error('Failed to save');
-        return res.json();
-      })
-      .then(newSavedVacancy => {
-        setSavedVacancies(prev => [...prev, newSavedVacancy]);
-        showToast('Oferta zapisana!', 'Cofnij', () => toggleSave(jobId));
-      })
-      .catch(err => {
-        console.error("Помилка збереження:", err);
-        showToast('Nie udało się zapisać oferty.');
+        body: JSON.stringify({ job: jobId, title: jobData ? jobData.title : 'Zapisana oferta' })
       });
+      if (!res.ok) { showToast('Nie udało się zapisać oferty.'); return; }
+      const created = await res.json();
+      setSavedVacancies(prev => [...prev, created]);
+      showToast('Oferta zapisana!', 'Cofnij', () => toggleSave(jobId));
+    } catch (err) {
+      showToast('Brak połączenia z serwerem. Spróbuj ponownie.');
+    } finally {
+      savingIds.current.delete(jobId);
     }
+  };
+
+  const goPage = (p) => { setJobCtx(null); setPage(p); window.scrollTo(0, 0); };
+
+  const openJobPage = (job, list = [], from = 'Oferty') => {
+    setJobCtx({ job, list, from });
+    window.scrollTo(0, 0);
+  };
+
+  const changeJobStatus = (jobId, status) => {
+    const previous = statuses[jobId];
+    setJobStatus(jobId, status);
+    showToast(`Status zmieniony na „${STATUS[status].label}”.`, 'Cofnij', () => setJobStatus(jobId, previous || null));
+  };
+
+  const saveSkills = async (list) => {
+    if (user.isDevMock) return true;
+    try {
+      const res = await fetchWithAuth(`${window.API_BASE}/api/users/onboarding/`, {
+        method: 'PATCH',
+        body: JSON.stringify({ skills: list })
+      });
+      return res.ok;
+    } catch (err) {
+      return false;
+    }
+  };
+
+  const addSkillToProfile = async (skill) => {
+    const current = profile.skills || [];
+    if (current.some(s => String(s).toLowerCase() === skill.toLowerCase())) return;
+    const next = [...current, skill];
+    setProfile(prev => ({ ...prev, skills: next }));
+    if (!(await saveSkills(next))) {
+      setProfile(prev => ({ ...prev, skills: current }));
+      showToast('Nie udało się dodać umiejętności. Spróbuj ponownie.');
+      return;
+    }
+    refreshJobs();
+    showToast(`Dodano ${skill} do profilu.`, 'Cofnij', async () => {
+      setProfile(prev => ({ ...prev, skills: current }));
+      await saveSkills(current);
+      refreshJobs();
+    });
   };
 
   const devJump = (target) => {
@@ -469,6 +592,21 @@ function App() {
     }
     setPage(target);
   };
+
+  useEffect(() => {
+    const base = isEmployer ? `${PAGE_TITLES[page] || 'Pracodawca'}` : (jobCtx ? jobCtx.job.title : (PAGE_TITLES[page] || 'NextStep'));
+    document.title = user ? `${base} — NextStep` : 'Logowanie — NextStep';
+  }, [user, page, jobCtx, isEmployer]);
+
+  if (authError) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, background: 'var(--bg)', color: 'var(--ink)' }}>
+        <ErrorState title="Nie można połączyć się z serwerem"
+          text="Sprawdź połączenie z internetem. Twoja sesja jest bezpieczna — spróbuj ponownie za chwilę."
+          onRetry={() => setAuthAttempt(n => n + 1)} />
+      </div>
+    );
+  }
 
   if (authLoading) {
     return (
@@ -486,58 +624,87 @@ function App() {
   if (!user) {
     return (
       <>
-        <LoginPage onLogin={handleLogin} />
-        <DevJump
-          onLogin={() => handleLogin({ name: 'Dev User', email: 'dev@nextstep.local', isDevMock: true })}
-          onJump={devJump}
-        />
+        <LoginPage onLogin={handleLogin} notice={authNotice} onNoticeSeen={() => setAuthNotice('')} />
+        {SHOW_DEV_TOOLS && (
+          <DevJump
+            onLogin={() => handleLogin({ name: 'Dev User', email: 'dev@nextstep.local', isDevMock: true })}
+            onJump={devJump}
+          />
+        )}
       </>
     );
   }
 
   if (needsOnboarding) {
     return (
-      <div style={{ minHeight: '100vh', background: 'var(--bg)' }}>
-        <OnboardingPage
-          profile={profile}
-          onSave={handleSaveOnboarding}
-          onSkip={() => { setNeedsOnboarding(false); setPage('search'); }}
-        />
+      <OnboardingPage
+        profile={profile}
+        fetchWithAuth={fetchWithAuth}
+        onSave={handleSaveOnboarding}
+        onSkip={() => { setNeedsOnboarding(false); setPage('search'); }}
+      />
+    );
+  }
+
+  const completeness = profileCompleteness(profile);
+
+
+  if (isEmployer) {
+    const employerToast = (
+      <Toast message={toast.msg} actionLabel={toast.actionLabel} onAction={toast.action}
+        onDone={() => setToast({ msg: '', actionLabel: '', action: null })} />
+    );
+    let employerContent;
+    if (page === 'company') {
+      employerContent = <CompanyProfilePage company={employerProfile} loading={employerLoading}
+        fetchWithAuth={fetchWithAuth} onCreated={setEmployerProfile} onToast={showToast} />;
+    } else if (page === 'settings') {
+      employerContent = <SettingsPage user={user} theme={theme} onThemeChange={setTheme}
+        onLogout={handleLogout} onToast={showToast} fetchWithAuth={fetchWithAuth} isEmployer />;
+    } else if (candidateJob) {
+      employerContent = <CandidatesPage job={candidateJob} fetchWithAuth={fetchWithAuth}
+        onToast={showToast} onBack={() => { setCandidateJob(null); window.scrollTo(0, 0); }} />;
+    } else {
+      employerContent = <CompanyJobsPage company={employerProfile} fetchWithAuth={fetchWithAuth}
+        onToast={showToast} onOpenCandidates={(j) => { setCandidateJob(j); window.scrollTo(0, 0); }} />;
+    }
+    return (
+      <div className="shell" data-screen-label={`NextStep — pracodawca — ${page}`}>
+        <EmployerSidebar page={page} onNav={(p) => { setCandidateJob(null); setPage(p); window.scrollTo(0, 0); }} user={user}
+          company={employerProfile} />
+        <main className="main">
+          <div key={`${page}-${candidateJob ? 'c' : 'l'}`} className={`main-inner ${page === 'settings' ? 'is-narrow' : ''}`}>{employerContent}</div>
+        </main>
+        {employerToast}
       </div>
     );
   }
 
-  const completeness = (() => {
-    let pct = 20;
-    if (profile.role) pct += 20;
-    if (profile.skills?.length) pct += Math.min(30, profile.skills.length * 6);
-    if (profile.experience) pct += 10;
-    if (profile.formats?.length) pct += 10;
-    if (profile.salary) pct += 10;
-    return Math.min(100, pct);
-  })();
-
   let content;
   if (page === 'home') {
     content = <HomePage user={user} profile={profile} jobs={jobs}
-      onOpenJob={setOpenJob} savedIds={savedIds} onSave={toggleSave} onNav={setPage}
-      onOpenRecs={() => setFeedOpen(true)} />;
+      onOpenJob={openJobPage} savedIds={savedIds} onSave={toggleSave} onNav={goPage}
+      onOpenRecs={() => setFeedOpen(true)} onToast={showToast} pendingInvitations={pendingInvitations} />;
   } else if (page === 'search') {
     content = <SearchPage
       user={user}
       userId={user?.id}
       profile={profile}
       jobs={jobs}
-      onOpenJob={setOpenJob}
+      onOpenJob={openJobPage}
       savedIds={savedIds}
       onSave={toggleSave}
       onSearch={searchJobs}
       searchStatus={searchStatus}
       searchResults={searchResults}
       searchQuery={searchQuery}
+      searchNotice={searchNotice}
+      searchMoreBusy={searchMoreBusy}
+      maxPolls={MAX_POLLS}
       pollAttempts={pollAttempts}
       searchMeta={searchMeta}
-      onSearchPage={(page) => searchJobs({ query: searchQuery, page, mode: lastSearchMode })}
+      onCancelSearch={cancelSearch}
+      onSearchMore={() => searchJobs({ query: searchQuery, page: (searchMeta.page || 1) + 1, workMode: lastSearch.current.workMode, mode: lastSearchMode })}
       profileFilters={{ ...profile }}
       onSavePreference={saveSearchPreference}
       onToast={showToast}
@@ -548,8 +715,8 @@ function App() {
       user={user}
       profile={profile}
       jobs={jobs}
-      onSave={(p) => { setProfile(prev => ({ ...prev, ...p })); showToast('Profil zaktualizowany.'); }}
-      onNav={setPage}
+      onSave={(p) => { setProfile(prev => ({ ...prev, ...p })); refreshJobs(); }}
+      onToast={showToast}
       fetchWithAuth={fetchWithAuth}
     />;
   } else if (page === 'saved') {
@@ -557,44 +724,64 @@ function App() {
       user={user}
       jobs={jobs}
       savedIds={savedIds}
-      onOpenJob={setOpenJob}
+      onOpenJob={openJobPage}
       onSave={toggleSave}
       fetchWithAuth={fetchWithAuth}
       onToast={showToast}
     />;
   } else if (page === 'settings') {
     content = <SettingsPage user={user} theme={theme} onThemeChange={setTheme}
-      onLogout={handleLogout} onToast={showToast} />;
+      onLogout={handleLogout} onToast={showToast} fetchWithAuth={fetchWithAuth}
+      onUserPatch={handleUserPatch} />;
+  } else if (page === 'invitations') {
+    content = <InvitationsPage user={user} profile={profile} fetchWithAuth={fetchWithAuth}
+      onToast={showToast} onUserPatch={handleUserPatch} onChanged={(list) => setPendingInvitations(countPending(list))} />;
+  } else {
+    content = <ErrorState title="Nie znaleziono strony" text="Ta podstrona nie istnieje albo została przeniesiona."
+      onRetry={() => goPage('home')} retryLabel="Wróć do Home" />;
   }
+
+  const needsJobs = ['home', 'search', 'saved'].includes(page);
 
   return (
     <div className="shell" data-screen-label={`NextStep — ${page}`}>
-      <Sidebar page={page} onNav={setPage} user={user} completeness={completeness}
-        theme={theme} onToggleTheme={() => setTheme(t => t === 'dark' ? 'light' : 'dark')}
-        onOpenRecs={() => setFeedOpen(true)} />
+      <Sidebar page={page} onNav={goPage} user={user} completeness={completeness}
+        onOpenRecs={() => setFeedOpen(true)} pendingInvitations={pendingInvitations} />
       <main className="main">
-        <div className="main-inner">
-          {isLoadingJobs && page !== 'profile' ? (
-            <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>
-              Wczytywanie ofert z bazy danych...
-            </div>
-          ) : (
-            content
+        <div key={page} className={`main-inner ${page === 'settings' && !jobCtx ? 'is-narrow' : ''}`}>
+          {jobCtx && (
+            <JobPage job={jobCtx.job} list={jobCtx.list} jobs={jobs} backLabel={jobCtx.from}
+              onBack={() => setJobCtx(null)}
+              onOpen={(j) => openJobPage(j, jobCtx.list, jobCtx.from)}
+              mySkills={profile.skills}
+              saved={savedIds.includes(jobCtx.job.id)}
+              onSave={() => toggleSave(jobCtx.job.id)}
+              status={statuses[jobCtx.job.id]}
+              onStatusChange={(st) => changeJobStatus(jobCtx.job.id, st)}
+              onAddSkill={addSkillToProfile} />
           )}
+          <div style={{ display: jobCtx ? 'none' : 'contents' }}>
+            {needsJobs && isLoadingJobs ? (
+              <div className="muted" style={{ padding: 40, textAlign: 'center' }} role="status">
+                Wczytywanie ofert...
+              </div>
+            ) : needsJobs && jobsError ? (
+              <ErrorState title="Nie udało się wczytać ofert"
+                text="Sprawdź połączenie z internetem i spróbuj ponownie."
+                onRetry={() => setJobsAttempt(n => n + 1)} />
+            ) : (
+              content
+            )}
+          </div>
         </div>
       </main>
-      <JobDetail job={openJob}
-        saved={openJob ? savedIds.includes(openJob.id) : false}
-        status={openJob ? statuses[openJob.id] : null}
-        onStatusChange={openJob ? (s) => setJobStatus(openJob.id, s) : null}
-        onSave={() => openJob && toggleSave(openJob.id)}
-        onClose={() => setOpenJob(null)} />
       {feedOpen && (
         <RecommendationsFeed
           jobs={jobs}
+          mySkills={profile.skills}
           savedIds={savedIds}
           onSave={toggleSave}
-          onOpenJob={(j) => { setOpenJob(j); }}
+          onOpenJob={(j) => { setFeedOpen(false); openJobPage(j, [], 'Oferty'); }}
           onClose={() => setFeedOpen(false)}
         />
       )}
@@ -604,4 +791,4 @@ function App() {
   );
 }
 
-ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+ReactDOM.createRoot(document.getElementById('root')).render(<ErrorBoundary><App /></ErrorBoundary>);

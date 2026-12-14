@@ -2,13 +2,17 @@
 <html lang="pl">
 <head>
 <meta charset="UTF-8" />
-<title>NextStep — aplikacja</title>
+<title>NextStep</title>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css" />
+<script>
+  // Bump on every frontend change: the browser then refetches styles and scripts instead of serving stale ones.
+  window.APP_VERSION = '20261214-2';
+  document.write('<link rel="stylesheet" href="styles.css?v=' + window.APP_VERSION + '" />');
+</script>
 </head>
 <body>
 <div id="root"></div>
@@ -17,11 +21,14 @@
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
 
-<script src="data.js"></script>
-<script type="text/babel" src="components.jsx"></script>
-<script type="text/babel" src="pages-auth.jsx"></script>
-<script type="text/babel" src="pages-app.jsx"></script>
-<script type="text/babel" src="app.jsx"></script>
+<script>
+  ['config.js', 'data.js'].forEach(function (f) {
+    document.write('<script src="' + f + '?v=' + window.APP_VERSION + '"><\/script>');
+  });
+  ['components.jsx', 'pages-auth.jsx', 'pages-app.jsx', 'pages-employer.jsx', 'app.jsx'].forEach(function (f) {
+    document.write('<script type="text/babel" src="' + f + '?v=' + window.APP_VERSION + '"><\/script>');
+  });
+</script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </body>
 </html>

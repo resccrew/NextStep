@@ -8,6 +8,7 @@ Files in this package:
 |---|---|
 | `NextStep Landing v3.dc.html` | Marketing landing page (bold "Steps" style) |
 | `NextStep App v4.dc.html` | Clickable app prototype (calm product UI, light + dark) |
+| `design/*.dc.html` | **App v5** screens (Dec 2026): light `X.dc.html` + dark `X-ciemny.dc.html`. Supersedes v4 where they differ — see §11 |
 | `frontend/assets/logo.svg` | Logo |
 | `support.js` | Runtime needed to open the `.dc.html` files in a browser |
 
@@ -32,33 +33,35 @@ Open the `.dc.html` files directly in a browser. Keep `support.js` and `frontend
 | Ink | `#0B1F12` | Text and borders on mint, dark sections, step 4 tile |
 | Off-white | `#F7FAF5` | Landing section background |
 
-### Product UI — light theme
-| Token | Hex |
-|---|---|
-| `--bg` | `#F6F8F6` |
-| `--surface` | `#FFFFFF` |
-| `--surface2` | `#F1F5F2` (hover, subtle fills) |
-| `--ink` | `#0F1A13` |
-| `--muted` | `#5B6B60` |
-| `--line` | `#E1E7E2` |
-| `--mintSoft` | `#E3FAE4` (selected chip, match pill bg) |
-| `--accentInk` | `#157A2E` (green text: match %, links) |
-| `--invert` / `--onInvert` | `#0F1A13` / `#FFFFFF` (primary buttons) |
+### Product UI — light theme (v5)
+| Token | Hex | Use |
+|---|---|---|
+| `--bg` | `#F1F1F0` | Page base, neutral grey, visible between the "islands" |
+| `--panel` | `#FFFFFF` | Sidebar and main content panels |
+| `--surface` | `#F7F7F6` | Cards, list panels (filled, no border) |
+| `--surface2` | `#EDEDEB` | Nested fills, inputs, chips, secondary buttons, hover |
+| `--ink` | `#111412` | Text |
+| `--muted` | `#5C625E` | Secondary text |
+| `--hair` | `rgba(17,20,18,.07)` | Dividers inside cards |
+| `--accent` | `#157A2E` | Green **text** (match %, links) |
+| `--accentFill` / `--onAccent` | `#96FF99` / `#0B1F12` | Mint **fills**: primary button, selected chip, badge, progress |
+| `--mintSoft` / `--mintTint` / `--mintLine` | `#E3FAE4` / `#F1FBF2` / `rgba(21,122,46,.3)` | Selected status, top card tint and border |
+| `--segOn` / `--onSegOn` | `#111412` / `#FFFFFF` | Active segmented item |
 
-### Product UI — dark theme
+### Product UI — dark theme (v5, "Spotify / Raycast")
 | Token | Hex |
 |---|---|
-| `--bg` | `#121413` |
+| `--bg` | `#000000` |
+| `--panel` | `#121413` |
 | `--surface` | `#1A1D1B` |
-| `--surface2` | `#232725` |
-| `--ink` | `#F3F5F4` |
-| `--muted` | `#B7BFBA` |
-| `--line` | `#343A37` |
-| `--mintSoft` | `rgba(150,255,153,0.13)` |
-| `--accentInk` | `#8EF293` |
-| `--invert` / `--onInvert` | `#F3F5F4` / `#121413` |
+| `--surface2` | `#262A28` |
+| `--ink` / `--muted` | `#FFFFFF` / `#A7AFA9` |
+| `--hair` | `rgba(255,255,255,.06)` |
+| `--accent` = `--accentFill` | `#96FF99` (text on dark and fills) |
+| `--mintSoft` / `--mintTint` / `--mintLine` | `rgba(150,255,153,.12)` / `.07` / `.35` |
+| `--segOn` / `--onSegOn` | `#FFFFFF` / `#0B0D0C` |
 
-Dark theme uses neutral graphite (not green-black) for readability. Mint is only an accent, never a large fill.
+The two themes differ **only in palette**: shapes, spacing and components are identical. Dark is black with graphite panels and a vivid mint accent; status dots use lighter tints on dark (`#7AA2F7`, `#F0B954`, `#F07A75`).
 
 ### Application status colors
 | Status | Color |
@@ -85,7 +88,7 @@ Landing: hero `clamp(64px, 9.4vw, 136px)`, section titles `clamp(40px, 5vw, 68px
 ## 4. Shape & elevation
 
 - **Landing:** 2px ink borders, square-ish tiles, radius 12–16px, hard offset shadow `10px 10px 0 #0B1F12` on featured cards, 64px grid lines on mint backgrounds.
-- **App:** 1px `--line` borders, radius 8–14px, no hard shadows. Hover = `--surface2` background or subtle `0 4px 16px rgba(0,0,0,.08)`. Menus/popovers: `0 12px 32px rgba(0,0,0,.14)`.
+- **App (v5):** "islands" layout — sidebar and content sit on rounded panels (radius 16, 8px gap) over `--bg`. Cards are **filled** (`--surface`), radius 16, no borders, no shadows, no highlights. Buttons, chips, filters and segmented controls are **pills** (radius 999). Hover = `--surface2`. Menus/popovers: `0 12px 32px rgba(0,0,0,.14)`.
 
 ## 5. Components (app)
 
@@ -166,5 +169,53 @@ The app lives in `frontend/app.html`; the landing is the site root `frontend/ind
 | Landing | `frontend/index.html` (dc runtime `frontend/support.js`) |
 | Logowanie, Onboarding | `frontend/pages-auth.jsx` |
 | Home, Oferty, Aplikacje (Saved), Profil, Ustawienia | `frontend/pages-app.jsx`, `frontend/app.jsx` |
-| Job page, Sidebar, Toast | `frontend/components.jsx` |
-| Tokens | replace `frontend/styles.css` `:root` / `[data-theme="dark"]` with section 2 |
+| Job page (`JobPage`, a page with prev/next, not a modal), Sidebar, EmployerSidebar, JobRow, Toast | `frontend/components.jsx` |
+| Zaproszenia (candidate), Ustawienia | `frontend/pages-app.jsx` |
+| Employer screens | `frontend/pages-employer.jsx` |
+| API base URL | `frontend/config.js` (`window.API_BASE`) |
+| Tokens | `frontend/styles.css` `:root` (light) / `[data-theme="dark"]`, section 2 (v5, done) |
+
+
+## 10. Employer screens
+
+Employer mode is chosen at registration (segmented control **Szukam pracy / Jestem pracodawcą**, `account_type`). Employers skip the candidate onboarding and get their own sidebar: **Oferty firmy · Profil firmy · Ustawienia** (company name + verification status as dot + text at the bottom).
+
+### Profil firmy
+- No profile yet: single form (nazwa firmy) -> `POST /api/employers/profile/`.
+- Status is always dot + text: Oczekuje na weryfikację (amber), Zweryfikowane (green), Odrzucone (red).
+- `pending`: banner "Konto czeka na weryfikację. Zwykle potwierdzamy ręcznie w ciągu 1 dnia roboczego."; offers and candidates are locked. `rejected`: red-dot banner.
+
+### Oferty firmy
+Panel of the company's jobs. Row: title, linked badge, meta line, required skills. Actions: **Powiąż / Odepnij** (toast with **Cofnij**) and, for linked jobs, mint **Kandydaci dla Ciebie**.
+
+### Kandydaci dla Ciebie
+- Anonymous cards only: match pill (%, mint-soft at 80%+), level badge, skill line "✓ React, TypeScript · brak: GraphQL", one-line `ai_summary`, invitation status (dot + text). `certificate_grade` is shown only when not null (SkillProof is not live yet).
+- Actions: **Zaproś na rozmowę** (small modal with an optional message, disabled while an invitation is pending/accepted), **Zaproś do testu** (disabled, title "Wkrótce — testy SkillProof"), **Zobacz pełny profil** (only after the candidate accepted).
+- States: `computing` -> "Szukamy kandydatów…", auto-retry every 3 s, at most 10 times, then **Odśwież**; empty -> "Brak kandydatów spełniających kryteria — poziom ±1, format pracy, widełki +20%"; **Załaduj więcej** pages by 50.
+- Full profile modal: imię, e-mail, stanowisko, poziom, formaty, oczekiwania, umiejętności, CV. A 403 shows "Kandydat wycofał zgodę lub ukrył profil."
+
+### Privacy and AI rules
+- A fixed line under every candidate list and in the full profile: "AI tylko rekomenduje — decyzję podejmuje człowiek." (text comes from the API `ai_disclaimer`).
+- Never show name, e-mail, CV, user id or salary on a card. Identity appears only in the full profile after explicit acceptance and while the candidate stays visible.
+- No emoji; icons are inline SVG. The match is explained by the formula (skill line), AI only adjusts the order.
+
+### Candidate side
+- **Ustawienia:** toggle **Widoczny dla pracodawców** (40x22) with the privacy explanation and the AI sentence.
+- **Zaproszenia** (sidebar item with a green count badge for pending): list with company, job, kind (Rozmowa / Test), message, status; **Przyjmij** opens a confirmation modal listing exactly what the employer will see; **Odrzuć** answers at once. Responses are final on the backend, so these toasts have no **Cofnij**.
+- Job rows and the job modal show the badge **Pracodawca na SkillProof** when `employer_on_skillproof` is true (mint-soft badge, accent-ink border).
+
+## 11. App v5 (December 2026) — decisions
+
+Screens: `design/` (light + `-ciemny` dark). Open them next to `frontend/support.js` (copied into `design/`).
+
+- **Oferty = "Dla Ciebie first" (variant C):** header with today's counts → "Najlepsze dla Ciebie dziś" (3 big cards: match %, title, company/city/format, salary, "Masz / Brakuje", Zapisz + Zobacz ofertę) → "Wszystkie oferty": search with AI/Słowa kluczowe inside the field + Filtry button with count, collection pills with counts, sort, then the list.
+- **Job row (Option 2):** big match % in display font + small coverage bar; title + NOWA; meta `company · city · format · posted`; skill line `✓ React, TypeScript · brak: GraphQL`; right column: salary, × hide, Zapisz pill.
+- **One bright action per screen** (mint pill). Repeated card CTAs use the secondary fill button.
+- **Colour roles (one green per job):** mint `#96FF99` fill = only the one primary button per screen; selected filters/chips/segments = ink pill (`--segOn`, white text; inverted in dark); indicators (progress, toggles, check marks) = `--indic` `#2DBE49` (dark `#5BD66A`); green text = `--accent` `#157A2E` (dark `#96FF99`). "Rekomendacje" in the sidebar is an outlined pill with a green play icon. Read-only skill lists use neutral `--surface2` pills.
+- **Alignment:** content column is left-aligned in the panel (max 1200px, 40px padding). Job rows centre everything vertically; the right side is one line: salary · × · Zapisz.
+- **Home:** "Twój następny krok" (concrete actions with a button each) replaces the generic to-do list.
+- **Oferta page:** per-skill rows with "Mam to — dodaj do profilu" for missing skills; sticky side card with match, Aplikuj, Zapisz, status list.
+- **Aplikacje:** table (Oferta · Dopas. · Status · Następny krok · Zmiana) + banner when an offer arrives.
+- **Zaproszenia:** each card says what the company sees after acceptance; side card with the visibility toggle and the AI sentence.
+- No emoji anywhere (replace `🔔` / `▶` glyphs in the current code with inline SVG).
+- **Light background = neutral grey** (no green tint), so the mint accent never fights the base. Mint lives only in accents.

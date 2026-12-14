@@ -11,6 +11,7 @@ class CompanySerializer(serializers.ModelSerializer):
 class JobSerializer(serializers.ModelSerializer):
     company = CompanySerializer(read_only=True)
     source_name = serializers.CharField(source='source.name', read_only=True)
+    employer_on_skillproof = serializers.SerializerMethodField()
 
     class Meta:
         model = Job
@@ -18,7 +19,14 @@ class JobSerializer(serializers.ModelSerializer):
             'id', 'title', 'company', 'location', 'salary',
             'employment_type', 'work_mode', 'experience_level', 'tags', 'description',
             'original_url', 'is_active', 'scraped_at', 'source_name',
+            'required_skills', 'nice_skills', 'salary_min', 'salary_max', 'salary_currency',
+            'employer_on_skillproof',
         ]
+
+    def get_employer_on_skillproof(self, obj) -> bool:
+        if obj.employer_id is None:
+            return False
+        return obj.employer.status == 'verified'
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
@@ -27,7 +35,7 @@ class JobSerializer(serializers.ModelSerializer):
         
         profile = {}
         if request and hasattr(request, 'user') and request.user.is_authenticated:
-            user_profile = request.user.profile
+            user_profile = getattr(request.user, 'profile', None)
             profile = {
                 'skills': getattr(user_profile, 'skills', []),
                 'work_format': getattr(user_profile, 'work_format', ''),
