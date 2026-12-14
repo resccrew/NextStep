@@ -6,7 +6,7 @@ from .models import Job, Company, SearchQueryCache
 class CompanySerializer(serializers.ModelSerializer):
     class Meta:
         model = Company
-        fields = ['id', 'name', 'logo_letter']
+        fields = ['id', 'name', 'logo_letter', 'logo_url']
 
 class JobSerializer(serializers.ModelSerializer):
     company = CompanySerializer(read_only=True)
