@@ -71,6 +71,14 @@ function App() {
     return user?.theme || localStorage.getItem('theme') || 'dark';
   });
 
+  // Keeps the local snapshot from drifting after the initial login/reload hydration;
+  // /me/ stays the single source of truth whenever the page is reloaded.
+  const handleUserPatch = (patch) => {
+    setUser(prev => ({ ...prev, ...patch }));
+    const saved = JSON.parse(localStorage.getItem('nextstep_user') || 'null');
+    if (saved) localStorage.setItem('nextstep_user', JSON.stringify({ ...saved, ...patch }));
+  };
+
   const showToast = useCallback((msg, actionLabel, action) => {
     setToast({ msg, actionLabel: actionLabel || '', action: action || null });
   }, []);
@@ -90,7 +98,11 @@ function App() {
       localStorage.removeItem('nextstep_user');
       if (notice) setAuthNotice(notice);
     };
-    const loadProfile = (accessToken) => fetch(`${window.API_BASE}/api/users/onboarding/`, {
+    // /me/ returns the same fresh snapshot as login (theme, search_preference, saved_vacancies,
+    // profile fields). We rehydrate from it on every reload instead of trusting the
+    // localStorage copy, which only ever reflects whatever was true at the last login and
+    // goes stale the moment the user changes theme or search without logging in again.
+    const loadMe = (accessToken) => fetch(`${window.API_BASE}/api/users/me/`, {
       headers: accessToken ? { 'Authorization': `Bearer ${accessToken}` } : {}
     });
 
@@ -98,7 +110,7 @@ function App() {
       setAuthLoading(true);
       setAuthError(false);
       try {
-        let res = await loadProfile(token);
+        let res = await loadMe(token);
         if (res.status === 401 && refresh) {
           const refreshRes = await fetch(`${window.API_BASE}/api/users/token/refresh/`, {
             method: 'POST',
@@ -108,25 +120,25 @@ function App() {
           if (!refreshRes.ok) { clearSession(SESSION_EXPIRED); return; }
           const refreshData = await refreshRes.json();
           localStorage.setItem('access_token', refreshData.access);
-          res = await loadProfile(refreshData.access);
+          res = await loadMe(refreshData.access);
         }
         if (res.status === 401) { clearSession(SESSION_EXPIRED); return; }
         if (!res.ok) { setAuthError(true); return; }
 
-        const profileData = await res.json();
-        const savedUser = JSON.parse(localStorage.getItem('nextstep_user') || 'null');
-        if (!savedUser) { clearSession(); return; }
+        const meData = await res.json();
+        localStorage.setItem('nextstep_user', JSON.stringify(meData));
 
-        setUser(savedUser);
-        if (savedUser.account_type === 'employer') setPage('jobs');
-        setProfile(prev => ({ ...prev, ...profileData }));
-        if (savedUser.theme) setTheme(savedUser.theme);
-        if (savedUser.search_preference) {
-          const pref = savedUser.search_preference;
+        setUser(meData);
+        if (meData.account_type === 'employer') setPage('jobs');
+        setProfile(prev => ({ ...prev, ...meData }));
+        if (meData.saved_vacancies) setSavedVacancies(meData.saved_vacancies);
+        if (meData.theme) setTheme(meData.theme);
+        if (meData.search_preference) {
+          const pref = meData.search_preference;
           setSearchQuery(pref.query || '');
           setProfile(prev => ({ ...prev, searchPreference: pref }));
         }
-        setNeedsOnboarding(savedUser.account_type !== 'employer' && !savedUser.onboarding_done);
+        setNeedsOnboarding(meData.account_type !== 'employer' && !meData.onboarding_done);
       } catch (err) {
         setAuthError(true);
       } finally {
@@ -149,6 +161,9 @@ function App() {
         },
         body: JSON.stringify({ theme: theme })
       }).catch(() => {});
+      // Keep the local snapshot in sync too: /me/ is the source of truth on reload, but
+      // nothing else should be left holding a theme that no longer matches the backend.
+      handleUserPatch({ theme });
     }
   }, [theme, user?.id]);
 
@@ -388,12 +403,6 @@ function App() {
 
   const isEmployer = user?.account_type === 'employer';
 
-  const handleUserPatch = (patch) => {
-    setUser(prev => ({ ...prev, ...patch }));
-    const saved = JSON.parse(localStorage.getItem('nextstep_user') || 'null');
-    if (saved) localStorage.setItem('nextstep_user', JSON.stringify({ ...saved, ...patch }));
-  };
-
   const countPending = (list) => (Array.isArray(list) ? list.filter(i => i.status === 'pending').length : 0);
 
   useEffect(() => {
@@ -498,7 +507,12 @@ function App() {
       fetchWithAuth(`${window.API_BASE}/api/users/search-preference/`, {
         method: 'PATCH',
         body: JSON.stringify(data)
-      }).catch(err => console.error('Failed to save search preference:', err));
+      })
+        // Same reasoning as the theme effect: the backend is the source of truth on reload
+        // (via /me/), but keep the local snapshot from drifting in the meantime too.
+        .then(res => res.ok ? res.json() : null)
+        .then(saved => saved && handleUserPatch({ search_preference: saved }))
+        .catch(err => console.error('Failed to save search preference:', err));
     }, 1000);
   }, [user]);
 
