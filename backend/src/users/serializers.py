@@ -60,6 +60,38 @@ class OnboardingSerializer(serializers.ModelSerializer):
     def validate_formats(self, value):
         return _validate_string_list(value, 'formats')
 
+class SearchPreferenceSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SearchPreference
+        fields = ['query', 'active_tags', 'format', 'min_match', 'updated_at']
+        read_only_fields = ['updated_at']
+
+
+def build_user_payload(user):
+    """Full, always-fresh user snapshot: login and /me/ return this same shape so the
+    frontend never has to fall back to a stale localStorage copy for theme/search/saves."""
+    profile = getattr(user, 'profile', None)
+    saved_vacancies = SavedVacancySerializer(user.saved_vacancies.all(), many=True).data
+    search_pref = getattr(user, 'search_preference', None)
+
+    return {
+        'id': user.id,
+        'username': user.username,
+        'email': user.email,
+        'onboarding_done': user.onboarding_done,
+        'account_type': user.account_type,
+        'visible_to_employers': profile.visible_to_employers if profile else False,
+        'role': profile.role if profile else None,
+        'experience': profile.experience if profile else None,
+        'skills': profile.skills if profile else [],
+        'formats': profile.formats if profile else [],
+        'salary': profile.salary if profile else None,
+        'theme': profile.theme if profile else 'dark',
+        'saved_vacancies': saved_vacancies,
+        'search_preference': SearchPreferenceSerializer(search_pref).data if search_pref else None,
+    }
+
+
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
     default_error_messages = {
         'no_active_account': 'Nieprawidłowy e-mail lub hasło.',
@@ -67,36 +99,8 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
 
     def validate(self, attrs):
         data = super().validate(attrs)
-        user = self.user
-        
-        profile = getattr(user, 'profile', None)
-        saved_vacancies = SavedVacancySerializer(user.saved_vacancies.all(), many=True).data
-
-        search_pref = getattr(user, 'search_preference', None)
-
-        data['user'] = {
-            'id': user.id,
-            'username': user.username,
-            'email': user.email,
-            'onboarding_done': user.onboarding_done,
-            'account_type': user.account_type,
-            'visible_to_employers': profile.visible_to_employers if profile else False,
-            'role': profile.role if profile else None,
-            'experience': profile.experience if profile else None,
-            'skills': profile.skills if profile else [],
-            'formats': profile.formats if profile else [],
-            'salary': profile.salary if profile else None,
-            'theme': profile.theme if profile else 'dark',
-            'saved_vacancies': saved_vacancies,
-            'search_preference': SearchPreferenceSerializer(search_pref).data if search_pref else None,
-        }
+        data['user'] = build_user_payload(self.user)
         return data
-
-class SearchPreferenceSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = SearchPreference
-        fields = ['query', 'active_tags', 'format', 'min_match', 'updated_at']
-        read_only_fields = ['updated_at']
 
 class CVSerializer(serializers.ModelSerializer):
     class Meta:

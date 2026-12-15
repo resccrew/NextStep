@@ -27,6 +27,10 @@ Frontend: `cd frontend; python -m http.server 5500` (CORS allows localhost:5500)
 ## Frontend notes
 - API base URL lives only in `frontend/config.js` (`window.API_BASE`); never hardcode hosts in components.
 - Employer screens: `frontend/pages-employer.jsx`; candidate invitations and the visibility toggle: `frontend/pages-app.jsx`. UI rules: DESIGN.md section 10.
+- Session restore (page reload) calls `GET /api/users/me/`, not a cached `localStorage` snapshot — theme, search_preference and saved_vacancies must always come from there, otherwise a reload silently reverts them to whatever was true at the last login. `handleUserPatch` keeps the `nextstep_user` localStorage copy in sync as a convenience for other reads, but it is never the source of truth on reload.
+
+## Backend (users)
+- `GET /api/users/me/`: fresh user snapshot (same shape `/login/` returns): profile fields, theme, search_preference, saved_vacancies. Built by `users.serializers.build_user_payload(user)`, shared with `CustomTokenObtainPairSerializer` so login and reload never drift apart.
 
 ## Backend (employers)
 - Django app `employers` (`/api/employers/`): `EmployerProfile` (pending/verified/rejected, verified via admin actions), `CandidateMatch` (cached score per job+candidate; its `id` is the opaque candidate id), `Invitation` (test/interview, pending/accepted/declined/withdrawn).

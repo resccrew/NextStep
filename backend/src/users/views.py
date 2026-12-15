@@ -14,11 +14,21 @@ from users.pagination import SavedVacancyPagination
 from users.models import SavedVacancy, SearchPreference, UserProfile
 from .serializers import (
     OnboardingSerializer, RegisterSerializer, CustomTokenObtainPairSerializer,
-    CVSerializer, SavedVacancySerializer, SearchPreferenceSerializer, SettingsSerializer, ChangePasswordSerializer
+    CVSerializer, SavedVacancySerializer, SearchPreferenceSerializer, SettingsSerializer, ChangePasswordSerializer,
+    build_user_payload
 )
 
 load_dotenv()
 User = get_user_model()
+
+class MeView(APIView):
+    """Always-fresh user snapshot (theme, search_preference, saved_vacancies, profile fields).
+    The frontend reads this on every page load instead of trusting its own localStorage
+    copy, which otherwise only reflects whatever was true at the last login."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        return Response(build_user_payload(request.user))
 
 class GoogleLoginView(APIView):
     permission_classes = [AllowAny]
