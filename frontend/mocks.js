@@ -1,0 +1,590 @@
+/* global window, document */
+// NextStep mock backend (Milestone 1, F1). Active only when NSApi.isMock (?mock=1).
+// Intercepts window.fetch for every request under window.API_BASE and answers from
+// a small stateful DB kept in memory and in sessionStorage (survives reloads in one tab).
+//
+// Response shapes the backend does not define yet are ASSUMPTIONS of the frontend;
+// they are listed in docs of the report (see "Kontrakt — założenia frontu").
+//
+// Demo accounts (password for all: nextstep123):
+//   anna.kowalska@nordwave.pl   rekruter firmowy (Nordwave Software), oferty firmy znalezione
+//   piotr.zielinski@gmail.com   rekruter niezależny
+//   kasia.wojcik@gmail.com      kandydat
+//   marek.lis@pustkowo.pl       rekruter firmowy, 0 ofert firmy (has_vacancies=false)
+// E-mail / reset code: 123456 (000000 = kod wygasł).
+// Company name with "pustk" or "brak" → 0 offers found; with "błąd"/"blad" → scraping fails.
+(function () {
+  if (!window.NSApi || !window.NSApi.isMock) return;
+
+  const STORE_KEY = 'nextstep_mock_db';
+  const PASSWORD = 'nextstep123';
+  const CODE = '123456';
+  const EXPIRED_CODE = '000000';
+  const CODE_TTL_MS = 15 * 60 * 1000;
+  const MAX_ATTEMPTS = 5;
+  const RESEND_COOLDOWN_S = 60;
+  const REFRESH_COOLDOWN_S = 30;
+  const ACCESS_TTL_MS = 30 * 60 * 1000;
+  const SCRAPE_PENDING_MS = 2500;
+  const SCRAPE_DONE_MS = 6000;
+  const PUBLIC_DOMAINS = window.NSApi.PUBLIC_EMAIL_DOMAINS;
+
+  const hoursAgo = (h) => new Date(Date.now() - h * 3600 * 1000).toISOString();
+
+  const COMPANY_TEMPLATES = [
+    { title: 'Senior Frontend Developer (React)', location: 'Warszawa', work_mode: 'hybrid', experience_level: 'senior', salary_min: 18000, salary_max: 24000, tags: ['React', 'TypeScript', 'Next.js', 'GraphQL'], source_name: 'theprotocol.it' },
+    { title: 'Java Developer (Spring Boot)', location: 'Kraków', work_mode: 'office', experience_level: 'middle', salary_min: 14000, salary_max: 19000, tags: ['Java', 'Spring Boot', 'PostgreSQL', 'Kafka'], source_name: 'praca.pl' },
+    { title: 'DevOps Engineer', location: 'Polska', work_mode: 'remote', experience_level: 'senior', salary_min: 20000, salary_max: 26000, tags: ['Kubernetes', 'AWS', 'Terraform', 'CI/CD'], source_name: 'theprotocol.it' },
+    { title: 'QA Automation Engineer', location: 'Wrocław', work_mode: 'hybrid', experience_level: 'middle', salary_min: 11000, salary_max: 15000, tags: ['Playwright', 'TypeScript', 'REST API'], source_name: 'praca.pl' },
+    { title: 'Data Engineer', location: 'Gdańsk', work_mode: 'remote', experience_level: 'middle', salary_min: 15000, salary_max: 21000, tags: ['Python', 'Spark', 'Airflow', 'SQL'], source_name: 'theprotocol.it' },
+    { title: 'Junior PHP Developer', location: 'Poznań', work_mode: 'office', experience_level: 'junior', salary_min: 6500, salary_max: 8500, tags: ['PHP', 'Symfony', 'MySQL'], source_name: 'praca.pl' }
+  ];
+  const REFRESH_TEMPLATES = [
+    { title: 'Product Designer (UI/UX)', location: 'Warszawa', work_mode: 'hybrid', experience_level: 'middle', salary_min: 12000, salary_max: 16000, tags: ['Figma', 'UI/UX', 'Prototyping'], source_name: 'praca.pl' },
+    { title: 'Mobile Developer (Flutter)', location: 'Polska', work_mode: 'remote', experience_level: 'senior', salary_min: 17000, salary_max: 23000, tags: ['Flutter', 'Dart', 'Firebase'], source_name: 'theprotocol.it' },
+    { title: 'Scrum Master', location: 'Łódź', work_mode: 'hybrid', experience_level: 'senior', salary_min: 15000, salary_max: 19000, tags: ['Scrum', 'Jira', 'Agile'], source_name: 'praca.pl' },
+    { title: 'Backend Developer (Go)', location: 'Kraków', work_mode: 'remote', experience_level: 'middle', salary_min: 16000, salary_max: 22000, tags: ['Go', 'gRPC', 'PostgreSQL', 'Docker'], source_name: 'theprotocol.it' }
+  ];
+
+  const describe = (t, company) =>
+    `${company} szuka osoby na stanowisko ${t.title}. Dołączysz do zespołu, który rozwija produkty dla klientów z Polski i Europy. ` +
+    `Wymagamy praktycznej znajomości: ${t.tags.join(', ')}. Oferujemy umowę o pracę lub B2B, prywatną opiekę medyczną, budżet szkoleniowy i elastyczne godziny pracy.`;
+
+  // ---------- DB ----------
+  function seed() {
+    const db = {
+      seq: 1000,
+      users: [
+        { id: 1, email: 'anna.kowalska@nordwave.pl', password: PASSWORD, name: 'Anna Kowalska', account_type: 'recruiter',
+          recruiter: { kind: 'company', company_name: 'Nordwave Software', email_domain: 'nordwave.pl', email_verified: true, company_scrape_status: 'completed' } },
+        { id: 2, email: 'piotr.zielinski@gmail.com', password: PASSWORD, name: 'Piotr Zieliński', account_type: 'recruiter',
+          recruiter: { kind: 'independent', company_name: '', email_domain: 'gmail.com', email_verified: true, company_scrape_status: 'idle' } },
+        { id: 3, email: 'kasia.wojcik@gmail.com', password: PASSWORD, name: 'Katarzyna Wójcik', account_type: 'candidate',
+          profile: { role: 'Frontend Developer', experience: 'middle', skills: ['React', 'TypeScript', 'CSS', 'Next.js'], formats: ['remote', 'hybrid'], salary: 14000, onboarding_done: true } },
+        { id: 4, email: 'marek.lis@pustkowo.pl', password: PASSWORD, name: 'Marek Lis', account_type: 'recruiter',
+          recruiter: { kind: 'company', company_name: 'Pustkowo Tech', email_domain: 'pustkowo.pl', email_verified: true, company_scrape_status: 'completed' } }
+      ],
+      jobs: [],
+      claims: [],
+      codes: {},
+      resets: {},
+      scrape: {},
+      saved: [],
+      theme: {}
+    };
+    COMPANY_TEMPLATES.slice(0, 5).forEach((t, i) => {
+      const job = makeJob(db, t, 'Nordwave Software', 20 + i * 9);
+      db.claims.push({ id: ++db.seq, recruiter_id: 1, job_id: job.id, status: i < 3 ? 'confirmed' : 'pending', is_new: false, created_at: hoursAgo(30) });
+    });
+    db.scrape[1] = { status: 'completed', started_at: Date.now() - 86400000, finished_at: Date.now() - 86400000, last_refresh_at: 0, generation: 0, pending: false };
+    db.scrape[4] = { status: 'completed', started_at: Date.now() - 86400000, finished_at: Date.now() - 86400000, last_refresh_at: 0, generation: 0, pending: false };
+    makeJob(db, { title: 'Rekruter IT — współpraca B2B', location: 'Polska', work_mode: 'remote', experience_level: 'middle', salary_min: 9000, salary_max: 13000, tags: ['Rekrutacja IT', 'Sourcing', 'LinkedIn'], source_name: 'NextStep' }, 'Zieliński Talent', 50, 2);
+    return db;
+  }
+
+  function makeJob(db, t, company, ageHours, postedBy) {
+    const job = {
+      id: ++db.seq,
+      title: t.title,
+      company,
+      location: t.location,
+      work_mode: t.work_mode,
+      experience_level: t.experience_level,
+      salary_min: t.salary_min || null,
+      salary_max: t.salary_max || null,
+      tags: t.tags.slice(),
+      description: t.description || describe(t, company),
+      source_name: postedBy ? 'NextStep' : t.source_name,
+      original_url: postedBy ? '' : `https://www.${t.source_name}/oferta/${slug(t.title)}-${db.seq}`,
+      published_at: hoursAgo(ageHours || 1),
+      posted_by: postedBy || null,
+      status: 'active'
+    };
+    db.jobs.push(job);
+    return job;
+  }
+
+  function slug(s) {
+    return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+  }
+
+  let db;
+  try { db = JSON.parse(sessionStorage.getItem(STORE_KEY) || 'null'); } catch (e) { db = null; }
+  if (!db || !Array.isArray(db.users)) db = seed();
+  const save = () => sessionStorage.setItem(STORE_KEY, JSON.stringify(db));
+  save();
+
+  // ---------- helpers ----------
+  const fmtPln = (n) => Number(n).toLocaleString('pl-PL').replace(/\s/g, ' ');
+  const salaryText = (j) => (j.salary_min && j.salary_max ? `${fmtPln(j.salary_min)} – ${fmtPln(j.salary_max)} zł brutto/mies.`
+    : j.salary_min ? `od ${fmtPln(j.salary_min)} zł brutto/mies.` : j.salary_max ? `do ${fmtPln(j.salary_max)} zł brutto/mies.` : 'do negocjacji');
+
+  function jobPayload(j) {
+    return {
+      id: j.id,
+      title: j.title,
+      company: { name: j.company, logo_letter: j.company[0] },
+      location: j.location,
+      work_mode: j.work_mode,
+      experience_level: j.experience_level,
+      salary: salaryText(j),
+      salary_min: j.salary_min,
+      salary_max: j.salary_max,
+      tags: j.tags,
+      required_skills: j.tags,
+      description: j.description,
+      source_name: j.source_name,
+      original_url: j.original_url,
+      published_at: j.published_at,
+      status: j.status,
+      posted_by: j.posted_by,
+      can_apply_direct: !!j.posted_by
+    };
+  }
+
+  const domainOf = (email) => String(email || '').split('@')[1]?.toLowerCase() || '';
+  const isPublicDomain = (d) => PUBLIC_DOMAINS.includes(d);
+  const claimsOf = (uid) => db.claims.filter((c) => c.recruiter_id === uid);
+  const hasVacancies = (uid) => claimsOf(uid).some((c) => c.status !== 'rejected');
+
+  function userPayload(u) {
+    const p = u.profile || {};
+    const base = {
+      id: u.id, username: u.email.split('@')[0], email: u.email, name: u.name,
+      account_type: u.account_type, theme: db.theme[u.id] || null,
+      onboarding_done: u.account_type === 'candidate' ? !!p.onboarding_done : true,
+      role: p.role || '', experience: p.experience || 'middle', skills: p.skills || [], formats: p.formats || ['remote'],
+      salary: p.salary || 0, visible_to_employers: !!p.visible_to_employers, open_to_offers: !!p.open_to_offers,
+      saved_vacancies: db.saved.filter((s) => s.user === u.id).map(({ id, job, title }) => ({ id, job, title })),
+      search_preference: null
+    };
+    if (u.account_type === 'recruiter') {
+      tickScrape(u);
+      base.recruiter = { ...u.recruiter, has_vacancies: u.recruiter.kind === 'company' ? hasVacancies(u.id) : false };
+    }
+    return base;
+  }
+
+  function issueTokens(u) {
+    return { access: `mock.${u.id}.${Date.now() + ACCESS_TTL_MS}`, refresh: `mockr.${u.id}` };
+  }
+
+  function authUser(headers) {
+    const h = headers || {};
+    const raw = h.Authorization || h.authorization || '';
+    const m = /^Bearer mock\.(\d+)\.(\d+)$/.exec(raw);
+    if (!m) return { error: 'missing' };
+    if (Number(m[2]) < Date.now()) return { error: 'expired' };
+    const u = db.users.find((x) => x.id === Number(m[1]));
+    return u ? { user: u } : { error: 'missing' };
+  }
+
+  // Moves a running scrape forward in time: pending → in_progress → completed / failed.
+  function tickScrape(u) {
+    const s = db.scrape[u.id];
+    if (!s || !s.pending) return s;
+    const elapsed = Date.now() - s.started_at;
+    if (elapsed < SCRAPE_PENDING_MS) s.status = 'pending';
+    else if (elapsed < SCRAPE_DONE_MS) s.status = 'in_progress';
+    else {
+      const name = (u.recruiter.company_name || '').toLowerCase();
+      s.pending = false;
+      s.finished_at = Date.now();
+      if (/b[łl][ąa]d/.test(name)) {
+        s.status = 'failed';
+      } else {
+        s.status = 'completed';
+        if (!/pustk|brak/.test(name)) {
+          const known = new Set(claimsOf(u.id).map((c) => db.jobs.find((j) => j.id === c.job_id)?.title));
+          const pool = s.generation === 0 ? COMPANY_TEMPLATES : REFRESH_TEMPLATES.slice((s.generation - 1) * 2, (s.generation - 1) * 2 + 2);
+          pool.filter((t) => !known.has(t.title)).forEach((t, i) => {
+            const job = makeJob(db, t, u.recruiter.company_name, s.generation === 0 ? 5 + i * 7 : 0.2 + i * 0.1);
+            db.claims.push({ id: ++db.seq, recruiter_id: u.id, job_id: job.id, status: 'pending', is_new: s.generation > 0, created_at: new Date().toISOString() });
+          });
+        }
+      }
+      s.last_found = claimsOf(u.id).filter((c) => c.status === 'pending').length;
+    }
+    u.recruiter.company_scrape_status = s.status;
+    save();
+    return s;
+  }
+
+  function startScrape(u, isRefresh) {
+    const prev = db.scrape[u.id] || { generation: -1, last_refresh_at: 0 };
+    db.scrape[u.id] = { ...prev, status: 'pending', pending: true, started_at: Date.now(), generation: (prev.generation ?? -1) + 1, last_refresh_at: isRefresh ? Date.now() : prev.last_refresh_at };
+    u.recruiter.company_scrape_status = 'pending';
+    save();
+  }
+
+  // ---------- routing ----------
+  const ok = (body, status = 200, headers) => ({ status, body, headers });
+  const err = (status, body, headers) => ({ status, body, headers });
+  const required = (msg) => [msg || 'To pole jest wymagane.'];
+
+  function validateJob(b, partial) {
+    const e = {};
+    const has = (k) => b[k] !== undefined;
+    if (!partial || has('title')) {
+      const t = String(b.title || '').trim();
+      if (t.length < 5) e.title = ['Tytuł musi mieć co najmniej 5 znaków.'];
+    }
+    if (!partial || has('description')) {
+      if (String(b.description || '').trim().length < 50) e.description = ['Opis musi mieć co najmniej 50 znaków.'];
+    }
+    if (!partial || has('tags')) {
+      if (!Array.isArray(b.tags) || b.tags.length === 0) e.tags = ['Dodaj co najmniej jedną umiejętność.'];
+    }
+    if (!partial || has('experience_level')) {
+      if (!['junior', 'middle', 'senior', 'lead'].includes(b.experience_level)) e.experience_level = required('Wybierz poziom.');
+    }
+    if (!partial || has('work_mode')) {
+      if (!['remote', 'hybrid', 'office'].includes(b.work_mode)) e.work_mode = required('Wybierz format pracy.');
+    }
+    if (b.salary_min && b.salary_max && Number(b.salary_min) > Number(b.salary_max)) e.salary_max = ['Kwota „do” nie może być mniejsza niż „od”.'];
+    return e;
+  }
+
+  function route(method, path, query, body, headers) {
+    const me = () => authUser(headers);
+    const needAuth = () => {
+      const a = me();
+      if (a.error) return { fail: err(401, { detail: 'Token wygasł lub jest nieprawidłowy.', code: 'token_not_valid' }) };
+      return { user: a.user };
+    };
+    const recruiterOnly = (u) => (u.account_type !== 'recruiter' ? err(403, { detail: 'Ta funkcja jest dostępna tylko dla rekruterów.' }) : null);
+
+    // ----- auth (users) -----
+    if (method === 'POST' && path === '/api/users/login/') {
+      const u = db.users.find((x) => x.email === String(body.email || '').toLowerCase());
+      if (!u || u.password !== body.password) return err(401, { detail: 'Nieprawidłowy e-mail lub hasło.' });
+      return ok({ ...issueTokens(u), user: userPayload(u) });
+    }
+    if (method === 'POST' && path === '/api/users/token/refresh/') {
+      const m = /^mockr\.(\d+)$/.exec(String(body.refresh || ''));
+      const u = m && db.users.find((x) => x.id === Number(m[1]));
+      if (!u) return err(401, { detail: 'Token is invalid or expired', code: 'token_not_valid' });
+      return ok({ access: issueTokens(u).access });
+    }
+    if (method === 'POST' && path === '/api/users/google/') {
+      return err(400, { error: 'Logowanie przez Google nie działa w trybie demo.' });
+    }
+    if (method === 'POST' && path === '/api/users/register/') {
+      const email = String(body.email || '').trim().toLowerCase();
+      if (db.users.some((x) => x.email === email)) return err(400, { email: ['Użytkownik z tym adresem e-mail już istnieje.'] });
+      if (String(body.password || '').length < 8) return err(400, { password: ['Hasło musi mieć co najmniej 8 znaków.'] });
+      const u = { id: ++db.seq, email, password: body.password, name: body.name || body.username || email.split('@')[0], account_type: 'candidate', profile: { onboarding_done: false } };
+      db.users.push(u); save();
+      return ok({ ...issueTokens(u), user: userPayload(u) }, 201);
+    }
+    if (method === 'POST' && path === '/api/users/password-reset/') {
+      const email = String(body.email || '').trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return err(400, { email: ['Podaj poprawny adres e-mail.'] });
+      db.resets[email] = { expires: Date.now() + CODE_TTL_MS, attempts: 0 }; save();
+      return ok({ detail: 'Jeśli konto istnieje, wysłaliśmy kod na podany adres.' });
+    }
+    if (method === 'POST' && path === '/api/users/password-reset/confirm/') {
+      const email = String(body.email || '').trim().toLowerCase();
+      const r = db.resets[email];
+      if (String(body.new_password || '').length < 8) return err(400, { new_password: ['Hasło musi mieć co najmniej 8 znaków.'] });
+      if (!r) return err(400, { code: 'invalid_code', detail: 'Nieprawidłowy kod.' });
+      if (r.attempts >= MAX_ATTEMPTS) return err(429, { code: 'too_many_attempts', detail: 'Przekroczono limit prób. Wyślij nowy kod.' });
+      if (body.code === EXPIRED_CODE || r.expires < Date.now()) return err(400, { code: 'code_expired', detail: 'Kod wygasł. Wyślij nowy kod.' });
+      if (body.code !== CODE) { r.attempts += 1; save(); return err(400, { code: 'invalid_code', detail: `Nieprawidłowy kod. Pozostało prób: ${MAX_ATTEMPTS - r.attempts}.`, attempts_left: MAX_ATTEMPTS - r.attempts }); }
+      const u = db.users.find((x) => x.email === email);
+      if (u) u.password = body.new_password;
+      delete db.resets[email]; save();
+      return ok({ detail: 'Hasło zostało zmienione.' });
+    }
+
+    // ----- recruiting: registration & e-mail code -----
+    if (method === 'POST' && path === '/api/recruiting/register/') {
+      const email = String(body.email || '').trim().toLowerCase();
+      const domain = domainOf(email);
+      const e = {};
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) e.email = ['Podaj poprawny adres e-mail.'];
+      else if (db.users.some((x) => x.email === email)) e.email = ['Konto z tym adresem e-mail już istnieje.'];
+      if (String(body.password || '').length < 8) e.password = ['Hasło musi mieć co najmniej 8 znaków.'];
+      if (!String(body.name || '').trim()) e.name = required();
+      const corporate = domain && !isPublicDomain(domain);
+      if (corporate && !String(body.company_name || '').trim()) e.company_name = ['Podaj nazwę firmy.'];
+      if (Object.keys(e).length) return err(400, e);
+      const u = {
+        id: ++db.seq, email, password: body.password, name: body.name.trim(), account_type: 'recruiter',
+        recruiter: { kind: corporate ? 'company' : 'independent', company_name: corporate ? body.company_name.trim() : '', email_domain: domain, email_verified: !corporate, company_scrape_status: 'idle' }
+      };
+      db.users.push(u);
+      if (corporate) db.codes[u.id] = { expires: Date.now() + CODE_TTL_MS, attempts: 0, sent_at: Date.now() };
+      save();
+      return ok({ ...issueTokens(u), user: userPayload(u) }, 201);
+    }
+    if (method === 'POST' && path === '/api/recruiting/verify-email/') {
+      const a = needAuth(); if (a.fail) return a.fail;
+      const u = a.user; const deny = recruiterOnly(u); if (deny) return deny;
+      if (u.recruiter.email_verified) return ok({ detail: 'Adres e-mail jest już potwierdzony.', user: userPayload(u) });
+      const c = db.codes[u.id];
+      if (!c) return err(400, { code: 'code_expired', detail: 'Kod wygasł. Wyślij nowy kod.' });
+      if (c.attempts >= MAX_ATTEMPTS) return err(429, { code: 'too_many_attempts', detail: 'Przekroczono limit 5 prób. Wyślij nowy kod.' });
+      if (!/^\d{6}$/.test(String(body.code || ''))) return err(400, { code: ['Kod składa się z 6 cyfr.'] });
+      if (body.code === EXPIRED_CODE || c.expires < Date.now()) return err(400, { code: 'code_expired', detail: 'Kod wygasł. Wyślij nowy kod.' });
+      if (body.code !== CODE) {
+        c.attempts += 1; save();
+        const left = MAX_ATTEMPTS - c.attempts;
+        if (left <= 0) return err(429, { code: 'too_many_attempts', detail: 'Przekroczono limit 5 prób. Wyślij nowy kod.' });
+        return err(400, { code: 'invalid_code', detail: `Nieprawidłowy kod. Pozostało prób: ${left}.`, attempts_left: left });
+      }
+      u.recruiter.email_verified = true;
+      delete db.codes[u.id];
+      startScrape(u, false);
+      return ok({ detail: 'Adres e-mail potwierdzony.', user: userPayload(u) });
+    }
+    if (method === 'POST' && path === '/api/recruiting/resend-code/') {
+      const a = needAuth(); if (a.fail) return a.fail;
+      const u = a.user; const deny = recruiterOnly(u); if (deny) return deny;
+      if (u.recruiter.email_verified) return err(400, { detail: 'Adres e-mail jest już potwierdzony.' });
+      const c = db.codes[u.id];
+      const wait = c ? Math.ceil((c.sent_at + RESEND_COOLDOWN_S * 1000 - Date.now()) / 1000) : 0;
+      if (wait > 0) return err(429, { code: 'resend_cooldown', detail: `Nowy kod możesz wysłać za ${wait} s.`, retry_after: wait }, { 'Retry-After': String(wait) });
+      db.codes[u.id] = { expires: Date.now() + CODE_TTL_MS, attempts: 0, sent_at: Date.now() };
+      save();
+      return ok({ detail: 'Wysłaliśmy nowy kod.', resend_available_in: RESEND_COOLDOWN_S });
+    }
+
+    // ----- recruiting: company jobs -----
+    if (path === '/api/recruiting/company-jobs/status/' && method === 'GET') {
+      const a = needAuth(); if (a.fail) return a.fail;
+      const u = a.user; const deny = recruiterOnly(u); if (deny) return deny;
+      const s = tickScrape(u) || { status: 'idle' };
+      const cl = claimsOf(u.id);
+      const cooldown = s.last_refresh_at ? Math.max(0, Math.ceil((s.last_refresh_at + REFRESH_COOLDOWN_S * 1000 - Date.now()) / 1000)) : 0;
+      return ok({
+        status: s.status, has_vacancies: hasVacancies(u.id),
+        pending_claims: cl.filter((c) => c.status === 'pending').length,
+        confirmed_claims: cl.filter((c) => c.status === 'confirmed').length,
+        started_at: s.started_at ? new Date(s.started_at).toISOString() : null,
+        finished_at: s.finished_at ? new Date(s.finished_at).toISOString() : null,
+        refresh_available_in: cooldown
+      });
+    }
+    if (path === '/api/recruiting/company-jobs/refresh/' && method === 'POST') {
+      const a = needAuth(); if (a.fail) return a.fail;
+      const u = a.user; const deny = recruiterOnly(u); if (deny) return deny;
+      if (u.recruiter.kind !== 'company') return err(403, { detail: 'Pobieranie ofert firmy jest dostępne tylko dla kont firmowych.' });
+      if (!u.recruiter.email_verified) return err(403, { code: 'email_not_verified', detail: 'Najpierw potwierdź adres e-mail.' });
+      const s = tickScrape(u);
+      if (s && s.pending) return ok({ status: s.status }, 202);
+      const wait = s && s.last_refresh_at ? Math.ceil((s.last_refresh_at + REFRESH_COOLDOWN_S * 1000 - Date.now()) / 1000) : 0;
+      if (wait > 0) return err(429, { code: 'refresh_cooldown', detail: `Nowe oferty możesz pobrać za ${wait} s.`, retry_after: wait }, { 'Retry-After': String(wait) });
+      startScrape(u, true);
+      return ok({ status: 'pending' }, 202);
+    }
+    if (path === '/api/recruiting/claims/' && method === 'GET') {
+      const a = needAuth(); if (a.fail) return a.fail;
+      const u = a.user; const deny = recruiterOnly(u); if (deny) return deny;
+      tickScrape(u);
+      const st = query.get('status');
+      const list = claimsOf(u.id).filter((c) => !st || c.status === st)
+        .map((c) => ({ id: c.id, status: c.status, is_new: !!c.is_new, created_at: c.created_at, job: jobPayload(db.jobs.find((j) => j.id === c.job_id)) }))
+        .sort((x, y) => Date.parse(y.job.published_at) - Date.parse(x.job.published_at));
+      return ok({ count: list.length, next: null, previous: null, results: list });
+    }
+    let m = /^\/api\/recruiting\/claims\/(\d+)\/$/.exec(path);
+    if (m && method === 'PATCH') {
+      const a = needAuth(); if (a.fail) return a.fail;
+      const c = db.claims.find((x) => x.id === Number(m[1]) && x.recruiter_id === a.user.id);
+      if (!c) return err(404, { detail: 'Nie znaleziono.' });
+      if (!['pending', 'confirmed', 'rejected'].includes(body.status)) return err(400, { status: ['Nieprawidłowy status.'] });
+      c.status = body.status; save();
+      return ok({ id: c.id, status: c.status, is_new: !!c.is_new, created_at: c.created_at, job: jobPayload(db.jobs.find((j) => j.id === c.job_id)) });
+    }
+
+    // ----- recruiting: own jobs (F18) -----
+    if (path === '/api/recruiting/my-jobs/') {
+      const a = needAuth(); if (a.fail) return a.fail;
+      const u = a.user; const deny = recruiterOnly(u); if (deny) return deny;
+      if (method === 'GET') {
+        const list = db.jobs.filter((j) => j.posted_by === u.id).sort((x, y) => Date.parse(y.published_at) - Date.parse(x.published_at)).map(jobPayload);
+        return ok({ count: list.length, next: null, previous: null, results: list });
+      }
+      if (method === 'POST') {
+        const e = validateJob(body, false);
+        if (Object.keys(e).length) return err(400, e);
+        const company = u.recruiter.company_name || u.name;
+        const job = makeJob(db, { ...body, tags: body.tags, source_name: 'NextStep', salary_min: Number(body.salary_min) || null, salary_max: Number(body.salary_max) || null }, company, 0, u.id);
+        job.description = String(body.description).trim();
+        job.location = String(body.location || '').trim() || (body.work_mode === 'remote' ? 'Zdalnie' : '');
+        job.status = body.status === 'closed' ? 'closed' : 'active';
+        save();
+        return ok(jobPayload(job), 201);
+      }
+    }
+    m = /^\/api\/recruiting\/my-jobs\/(\d+)\/$/.exec(path);
+    if (m) {
+      const a = needAuth(); if (a.fail) return a.fail;
+      const job = db.jobs.find((j) => j.id === Number(m[1]) && j.posted_by === a.user.id);
+      if (!job) return err(404, { detail: 'Nie znaleziono oferty.' });
+      if (method === 'GET') return ok(jobPayload(job));
+      if (method === 'PATCH' || method === 'PUT') {
+        const e = validateJob(body, method === 'PATCH');
+        if (Object.keys(e).length) return err(400, e);
+        ['title', 'description', 'tags', 'experience_level', 'work_mode', 'location', 'status'].forEach((k) => { if (body[k] !== undefined) job[k] = body[k]; });
+        ['salary_min', 'salary_max'].forEach((k) => { if (body[k] !== undefined) job[k] = Number(body[k]) || null; });
+        save();
+        return ok(jobPayload(job));
+      }
+      if (method === 'DELETE') {
+        db.jobs = db.jobs.filter((j) => j !== job); save();
+        return ok(null, 204);
+      }
+    }
+    if (/^\/api\/(recruiting|chat)\//.test(path)) return err(501, { detail: 'Etap 2 — endpoint nie jest jeszcze zamockowany.' });
+
+    // ----- candidate side (existing screens) -----
+    if (path === '/api/users/me/' && method === 'GET') {
+      const a = needAuth(); if (a.fail) return a.fail;
+      return ok(userPayload(a.user));
+    }
+    if (path === '/api/jobs/' && method === 'GET') {
+      const a = needAuth(); if (a.fail) return a.fail;
+      return ok({ count: candidateJobs().length, next: null, previous: null, results: candidateJobs() });
+    }
+    if (path === '/api/jobs/search/' && method === 'GET') {
+      const a = needAuth(); if (a.fail) return a.fail;
+      const q = (query.get('q') || '').toLowerCase();
+      const res = candidateJobs().filter((j) => !q || j.title.toLowerCase().includes(q) || j.tags.some((t) => t.toLowerCase().includes(q)));
+      return ok({ status: 'completed', count: res.length, next: null, previous: null, source: 'mock', results: res });
+    }
+    if (path === '/api/jobs/search/status/') return ok({ status: 'completed' });
+    if (path === '/api/users/saved-vacancies/') {
+      const a = needAuth(); if (a.fail) return a.fail;
+      if (method === 'GET') {
+        const list = db.saved.filter((s) => s.user === a.user.id).map(({ id, job, title }) => ({ id, job, title }));
+        return ok({ count: list.length, next: null, previous: null, results: list });
+      }
+      if (method === 'POST') {
+        const s = { id: ++db.seq, user: a.user.id, job: body.job, title: body.title || '' };
+        db.saved.push(s); save();
+        return ok({ id: s.id, job: s.job, title: s.title }, 201);
+      }
+    }
+    m = /^\/api\/users\/saved-vacancies\/(\d+)\/$/.exec(path);
+    if (m && method === 'DELETE') { db.saved = db.saved.filter((s) => s.id !== Number(m[1])); save(); return ok(null, 204); }
+    if (path === '/api/users/settings/' && method === 'PATCH') {
+      const a = needAuth(); if (a.fail) return a.fail;
+      if (body.theme) db.theme[a.user.id] = body.theme;
+      if (a.user.profile && body.visible_to_employers !== undefined) a.user.profile.visible_to_employers = !!body.visible_to_employers;
+      save();
+      return ok({ theme: db.theme[a.user.id] || null, visible_to_employers: !!(a.user.profile && a.user.profile.visible_to_employers) });
+    }
+    if (path === '/api/users/onboarding/') {
+      const a = needAuth(); if (a.fail) return a.fail;
+      const p = a.user.profile || (a.user.profile = {});
+      if (method === 'PATCH') { Object.assign(p, body); save(); }
+      return ok({ ...p });
+    }
+    if (path === '/api/users/search-preference/' && method === 'PATCH') return ok({ ...body });
+    if (path === '/api/users/invitations/' && method === 'GET') return ok([]);
+    if (path === '/api/users/my-cv/') return ok({ cv_text: '' });
+    if (path === '/api/users/change-password/' && method === 'POST') return ok({ message: 'Hasło zostało zmienione.' });
+    if (path === '/api/employers/profile/') return err(404, { detail: 'Nie znaleziono.' });
+    if (path === '/api/employers/jobs/') return ok({ count: 0, results: [] });
+
+    return err(404, { detail: `Mock: brak handlera dla ${method} ${path}` });
+  }
+
+  function candidateJobs() {
+    const own = db.jobs.filter((j) => j.posted_by && j.status === 'active').map((j) => ({ ...jobPayload(j), match_percent: 72 }));
+    const scraped = (window.JOBS || []).slice(0, 40).map((j) => ({
+      id: j.id, title: j.title, company: { name: j.company === 'Unknown' ? 'Firma z praca.pl' : j.company, logo_letter: j.logo },
+      location: j.location, salary: j.salary, tags: j.tags || [], match_percent: j.match, description: j.description,
+      original_url: j.url, source_name: 'praca.pl', published_at: hoursAgo((j.id % 48) + 1)
+    }));
+    return [...own, ...scraped];
+  }
+
+  // ---------- fetch interception ----------
+  const realFetch = window.fetch.bind(window);
+  const delay = (ms) => new Promise((r) => setTimeout(r, ms));
+  window.fetch = async function mockFetch(input, init) {
+    const href = typeof input === 'string' ? input : input.url;
+    const base = window.API_BASE;
+    if (!href.startsWith(base)) return realFetch(input, init);
+    const opts = init || {};
+    const u = new URL(href.slice(base.length) || '/', 'http://mock.local');
+    const method = (opts.method || 'GET').toUpperCase();
+    let body = {};
+    try { body = opts.body ? JSON.parse(opts.body) : {}; } catch (e) { body = {}; }
+    await delay(150 + Math.random() * 250);
+    let out;
+    try {
+      out = route(method, u.pathname, u.searchParams, body, opts.headers || {});
+    } catch (e) {
+      console.warn('[mock] handler error', e);
+      out = err(500, { detail: 'Mock: błąd serwera.' });
+    }
+    const headers = { 'Content-Type': 'application/json', ...(out.headers || {}) };
+    return new Response(out.status === 204 || out.body == null ? null : JSON.stringify(out.body), { status: out.status, headers });
+  };
+
+  // ---------- scenario switcher (plain DOM, theme tokens) ----------
+  const SCENARIOS = [
+    { id: 'company', label: 'Rekruter firmowy', email: 'anna.kowalska@nordwave.pl' },
+    { id: 'independent', label: 'Rekruter niezależny', email: 'piotr.zielinski@gmail.com' },
+    { id: 'candidate', label: 'Kandydat', email: 'kasia.wojcik@gmail.com' },
+    { id: 'empty', label: 'Firma bez ofert (0)', email: 'marek.lis@pustkowo.pl' }
+  ];
+
+  function loginAs(email) {
+    const u = db.users.find((x) => x.email === email);
+    if (!u) return;
+    window.NSApi.setTokens(issueTokens(u));
+    localStorage.setItem('nextstep_user', JSON.stringify(userPayload(u)));
+    window.location.hash = '';
+    window.location.reload();
+  }
+
+  function mountPanel() {
+    const style = document.createElement('style');
+    style.textContent = `
+      .mock-panel{position:fixed;right:12px;bottom:12px;z-index:9999;font:13px var(--font-body);color:var(--ink)}
+      .mock-panel>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;background:var(--segOn);color:var(--onSegOn);font-weight:600;font-size:12px;float:right}
+      .mock-panel>summary::-webkit-details-marker{display:none}
+      .mock-panel[open]>summary{margin-top:8px}
+      .mock-box{clear:both;width:260px;padding:14px;border-radius:16px;background:var(--panel);box-shadow:var(--shadow-pop);display:flex;flex-direction:column;gap:6px}
+      .mock-box b{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+      .mock-box button{height:32px;border-radius:999px;border:1px solid var(--ghostLine);background:transparent;color:var(--ink);font:inherit;text-align:left;padding:0 12px}
+      .mock-box button:hover{background:var(--surface2)}
+      .mock-box p{margin:2px 0 0;font-size:12px;color:var(--muted);line-height:1.4}`;
+    document.head.appendChild(style);
+    const d = document.createElement('details');
+    d.className = 'mock-panel';
+    d.setAttribute('data-mock-panel', '');
+    d.innerHTML = `<summary aria-label="Tryb demo — scenariusze">DEMO</summary><div class="mock-box" role="group" aria-label="Scenariusze demo">
+      <b>Zaloguj jako</b>
+      ${SCENARIOS.map((s) => `<button type="button" data-scenario="${s.id}">${s.label}</button>`).join('')}
+      <b>Narzędzia</b>
+      <button type="button" data-act="logout">Wyloguj (nowa rejestracja)</button>
+      <button type="button" data-act="expire">Wygaś token (test odświeżania)</button>
+      <button type="button" data-act="reset">Resetuj dane demo</button>
+      <p>Hasło demo: nextstep123. Kod e-mail: 123456 (000000 — kod wygasł). Nazwa firmy z „pustk” — 0 ofert, z „błąd” — błąd wyszukiwania.</p>
+    </div>`;
+    d.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      if (btn.dataset.scenario) loginAs(SCENARIOS.find((s) => s.id === btn.dataset.scenario).email);
+      if (btn.dataset.act === 'logout') { window.NSApi.clearTokens(); window.location.hash = '#/login'; window.location.reload(); }
+      if (btn.dataset.act === 'expire') {
+        const t = localStorage.getItem('access_token') || '';
+        const mm = /^mock\.(\d+)\./.exec(t);
+        if (mm) localStorage.setItem('access_token', `mock.${mm[1]}.0`);
+        btn.textContent = 'Token wygasł — następne zapytanie go odświeży';
+      }
+      if (btn.dataset.act === 'reset') { sessionStorage.removeItem(STORE_KEY); window.NSApi.clearTokens(); window.location.hash = '#/login'; window.location.reload(); }
+    });
+    document.body.appendChild(d);
+  }
+
+  window.NSMock = { db: () => db, CODE, loginAs, PUBLIC_DOMAINS };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountPanel);
+  else mountPanel();
+})();

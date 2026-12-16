@@ -2,6 +2,20 @@
 const { useState, useEffect, useMemo, useCallback, useRef } = React;
 
 const SESSION_EXPIRED = 'Sesja wygasła. Zaloguj się ponownie.';
+
+// ---- Hash routing (F1): '#/my-jobs/12/edit' <-> page state 'my-jobs/12/edit'. ----
+const AUTH_ROUTES = ['login', 'register', 'reset-password', 'verify-email'];
+const readHashRoute = () => decodeURIComponent(window.location.hash.replace(/^#\/?/, '')).split('?')[0].replace(/\/+$/, '');
+const routeBase = (route) => String(route || '').split('/')[0];
+// Write the route into the address bar; replace instead of push when coming from an auth screen or nothing.
+function writeHashRoute(route, { replace = false } = {}) {
+  const target = `#/${route}`;
+  if (window.location.hash === target) return;
+  const fromAuth = !readHashRoute() || AUTH_ROUTES.includes(routeBase(readHashRoute()));
+  const url = `${window.location.pathname}${window.location.search}${target}`;
+  if (replace || fromAuth) window.history.replaceState(null, '', url);
+  else window.history.pushState(null, '', url);
+}
 const SHOW_DEV_TOOLS = new URLSearchParams(window.location.search).has('dev');
 const PAGE_TITLES = {
   home: 'Home', search: 'Oferty', saved: 'Aplikacje', invitations: 'Zaproszenia', profile: 'Profil',
@@ -79,6 +93,13 @@ function App() {
     if (saved) localStorage.setItem('nextstep_user', JSON.stringify({ ...saved, ...patch }));
   };
 
+  // Deep link from the address bar wins; otherwise each role starts on its own default screen.
+  const initialRouteFor = (u) => {
+    const fromHash = readHashRoute();
+    if (fromHash && !AUTH_ROUTES.includes(routeBase(fromHash))) return fromHash;
+    return u.account_type === 'employer' ? 'jobs' : 'search';
+  };
+
   const showToast = useCallback((msg, actionLabel, action) => {
     setToast({ msg, actionLabel: actionLabel || '', action: action || null });
   }, []);
@@ -129,7 +150,7 @@ function App() {
         localStorage.setItem('nextstep_user', JSON.stringify(meData));
 
         setUser(meData);
-        if (meData.account_type === 'employer') setPage('jobs');
+        setPage(initialRouteFor(meData));
         setProfile(prev => ({ ...prev, ...meData }));
         if (meData.saved_vacancies) setSavedVacancies(meData.saved_vacancies);
         if (meData.theme) setTheme(meData.theme);
@@ -313,6 +334,7 @@ function App() {
     setAuthNotice(typeof notice === 'string' ? notice : 'Wylogowano.');
     setUser(null);
     setPage('search');
+    writeHashRoute('login', { replace: true });
     setEmployerProfile(null);
     setCandidateJob(null);
     setJobCtx(null);
@@ -340,44 +362,36 @@ function App() {
     });
   };
 
-  const fetchWithAuth = async (url, options = {}) => {
-    const accessToken = localStorage.getItem('access_token') || (user && (user.access_token || user.access));
-    const headers = {
-      'Content-Type': 'application/json',
-      ...options.headers,
-      ...(accessToken ? { 'Authorization': `Bearer ${accessToken}` } : {})
+  // F1: one API client for the whole app (api.js) — Bearer JWT, shared refresh on 401, mock mode.
+  const fetchWithAuth = (url, options = {}) => window.NSApi.fetchWithAuth(url, options);
+
+  useEffect(() => {
+    const onExpired = () => { if (userRef.current) handleLogout(SESSION_EXPIRED); };
+    window.addEventListener('nextstep:session-expired', onExpired);
+    return () => window.removeEventListener('nextstep:session-expired', onExpired);
+  }, []);
+
+  // Keep page state and the address bar in sync, so reload and back/forward work.
+  const userRef = useRef(null);
+  userRef.current = user;
+  useEffect(() => {
+    if (user && !needsOnboarding) writeHashRoute(page);
+  }, [page, user?.id, needsOnboarding]);
+  useEffect(() => {
+    const onRoute = () => {
+      const route = readHashRoute();
+      if (!userRef.current || !route || AUTH_ROUTES.includes(routeBase(route))) return;
+      setJobCtx(null);
+      setCandidateJob(null);
+      setPage(prev => (prev === route ? prev : route));
     };
-
-    const response = await fetch(url, { ...options, headers });
-    if (response.status !== 401) return response;
-
-    const refreshToken = localStorage.getItem('refresh_token');
-    if (!refreshToken) {
-      handleLogout(SESSION_EXPIRED);
-      return response;
-    }
-
-    let refreshRes;
-    try {
-      refreshRes = await fetch(`${window.API_BASE}/api/users/token/refresh/`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refresh: refreshToken })
-      });
-    } catch (error) {
-      return response; // server unreachable: keep the session, the caller shows a network message
-    }
-    if (!refreshRes.ok) {
-      handleLogout(SESSION_EXPIRED);
-      return response;
-    }
-
-    const data = await refreshRes.json();
-    localStorage.setItem('access_token', data.access);
-    const savedUser = JSON.parse(localStorage.getItem('nextstep_user') || '{}');
-    localStorage.setItem('nextstep_user', JSON.stringify({ ...savedUser, access: data.access }));
-    return fetch(url, { ...options, headers: { ...headers, 'Authorization': `Bearer ${data.access}` } });
-  };
+    window.addEventListener('popstate', onRoute);
+    window.addEventListener('hashchange', onRoute);
+    return () => {
+      window.removeEventListener('popstate', onRoute);
+      window.removeEventListener('hashchange', onRoute);
+    };
+  }, []);
 
   const fetchAllJobs = async () => {
     let url = `${window.API_BASE}/api/jobs/?page_size=100`;
@@ -459,7 +473,7 @@ function App() {
     localStorage.setItem('nextstep_user', JSON.stringify(userData));
 
     setUser({ ...userData, title: userData.role || userData.title || '' });
-    setPage(userData.account_type === 'employer' ? 'jobs' : 'search');
+    setPage(initialRouteFor(userData));
     setCandidateJob(null);
 
     if (userData.account_type !== 'employer' && !userData.isDevMock) {
