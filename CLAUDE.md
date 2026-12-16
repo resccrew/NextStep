@@ -88,6 +88,7 @@ Dev stand pitfalls:
 - Frontend for employers and candidate invitations: done (no build step; syntax checked with Babel, not browser-tested by the implementer).
 - Recruiter cabinet backend: phases 1–5 done (roles/auth, own jobs + direct apply, company jobs + claims, talent search, offers + REST chat), tested by hand with the frontend against the real backend; phase 6 (chat WebSocket) not done.
 - Not done: SkillProof itself.
+- Open work and backlog: `TODO.md` (keep it updated when an item is done or added).
 
 ## Бэклог (employers, осознанно отложено)
 - Эндпоинт отзыва приглашения работодателем (`withdrawn`).

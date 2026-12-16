@@ -1,0 +1,75 @@
+# NextStep: done and left to do
+
+Keep this file current: tick an item when it is merged, add new ones as they come up.
+Details of how things work live in `CLAUDE.md`; the original cabinet plan is `recruiter-cabinet-plan.md`.
+
+## Done
+
+### Recruiter cabinet backend (one branch and PR per phase)
+- [x] **Phase 1: roles and sign-up** (PR #37)
+  - New `recruiter` role and `RecruiterProfile`; company vs independent recruiter is decided by the e-mail domain.
+  - 6-digit e-mail codes (15 min, 5 attempts, 60 s resend cooldown); password reset by code.
+  - `open_to_offers` for candidates; permissions `IsCandidate`, `IsRecruiter`, `IsCompanyRecruiter`.
+  - Login by e-mail is case-insensitive.
+- [x] **Phase 2: own jobs and direct apply** (PR #38)
+  - `my-jobs` CRUD: recruiters publish, edit and close jobs on NextStep.
+  - `Application` and "Apply directly"; repeat applications are refused.
+  - Candidates for a job, classic or AI ranking, limited to applicants and open-to-offers candidates; anonymous cards.
+- [x] **Phase 3: company jobs** (PR #39)
+  - Background search for the company's jobs after e-mail confirmation; manual refresh with a cooldown.
+  - Claims: the recruiter confirms or rejects each found job.
+  - Admin approval of the company: the name is self-declared, so confirmed claims count only after approval.
+- [x] **Phase 4: talent search** (PR #40)
+  - Free-text query parsed by the LLM, with keyword parsing as fallback; criteria editable in the UI.
+  - Catalog search by text (`q`); throttle on LLM-backed searches.
+  - LLM breaker: one failed call skips the rest, and AI scoring has a 20 s budget.
+  - Fixed the Anthropic client sending role `"User"` instead of `"user"`.
+- [x] **Phase 5: offers and REST chat** (PRs #41, #42)
+  - AI offer drafts with a template fallback; sending to up to 50 candidates; candidates accept or decline.
+  - One identity rule: a candidate's name, e-mail and CV are shown only after an application or an accepted offer.
+  - `chat` app: conversations, polling with `?after=`, read receipts, 403 for outsiders.
+  - Throttles on offers and messages; a demo offer in `seed_demo`.
+- [x] **Fixes along the way**
+  - `seed_demo` no longer crashes when an `admin` username already exists.
+  - `CLAUDE.md` brought up to date (PR #43).
+- [x] **Checks**
+  - 320 automated tests passing.
+  - Every phase smoke-tested live against `runserver`.
+  - The cabinet tested by hand with the frontend.
+
+## Left to do
+
+### Recruiter cabinet: phase 6, chat over WebSocket (backend)
+- [ ] Django Channels + channels-redis, ASGI server (daphne), service in `docker-compose.yml`.
+- [ ] JWT auth on connect (`?token=`), route `ws/chat/<id>/`, participants only.
+- [ ] Event `{type: "message.new", message}` sent from `chat/services.post_message`; REST polling stays as the fallback.
+- [ ] Frontend (friend): set `window.CHAT_WS_URL` in `frontend/config.js`.
+
+### Not verified yet
+- [ ] AI features with a real LLM (Gemini). So far only the fallback paths were tested live.
+  - talent-search parsing
+  - AI candidate scoring
+  - offer generation
+- [ ] Company job search with Celery + Redis and the real scrapers via `docker-compose up`. Without a broker the dev stand only matches jobs already in the database.
+- [ ] Real e-mail delivery: SMTP settings in `.env` for production (codes are printed to the console now).
+
+### Frontend gaps (friend)
+- [ ] Toggle for `open_to_offers` in the candidate settings. Backend ready: `PATCH /api/users/settings/`. Without it recruiters see only candidates who applied.
+- [ ] Clearer role choice at sign-up, plus a "Dla rekruterów" entry on the landing (e.g. `app.html?signup=recruiter`).
+- [ ] Candidate avatars: `candidate_avatar_url` / `peer_avatar_url` are always `null` for now.
+
+### Backlog: needs a decision
+- [ ] Admin action to change an account's role, to fix wrong sign-ups (today one e-mail = one role).
+- [ ] Recruiter withdraws an offer.
+
+### Backlog: legacy employers cabinet (also listed in `CLAUDE.md`)
+- [ ] Endpoint for the employer to withdraw an invitation (`withdrawn`).
+- [ ] Expiry of the candidate's consent.
+- [ ] UUID instead of sequential `candidate_id`.
+- [ ] Invitation limit / throttle.
+- [ ] Consent text about AI and GDPR.
+- [ ] Review of too-short skill aliases (go, next, rest, torch, elastic).
+- [ ] Automatic check of the employer's e-mail domain (now manual verification in admin).
+
+### SkillProof
+- [ ] Verified skills are not implemented. Hook: `backend/src/employers/services/verified_skills.py` (`get_verified_skills` returns `{}`; the score component and `certificate_grade` are ready on top of it).
