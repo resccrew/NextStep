@@ -11,6 +11,7 @@ from employers.models import EmployerProfile, Invitation
 from employers.services.matching import recompute_matches
 from jobs.models import Company, Job
 from recruiting.models import Application, Offer, RecruiterProfile
+from users.services.accounts import unique_username
 from recruiting.services.jobs import new_platform_job, salary_text
 from users.models import UserProfile
 
@@ -120,7 +121,13 @@ class Command(BaseCommand):
         self._report()
 
     def _upsert_user(self, email, username, **extra):
-        user, _ = User.objects.get_or_create(email=email, defaults={'username': username})
+        user = User.objects.filter(email=email).first()
+        if user is None:
+            # the username may already belong to a real account (e.g. a superuser named "admin"):
+            # never touch it, take a free one instead; demo logins go by e-mail anyway
+            if User.objects.filter(username=username).exists():
+                username = unique_username(f'{username}@x')
+            user = User.objects.create(email=email, username=username)
         for key, value in extra.items():
             setattr(user, key, value)
         user.set_password(DEMO_PASSWORD)
