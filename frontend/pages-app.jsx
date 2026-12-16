@@ -1,176 +1,341 @@
-/* global React, Icon, Logo, MatchMeter, Avatar, Chip, JobCard, EXP_LEVELS */
-const { useState: useStateH, useMemo: useMemoH, useEffect: useEffectH } = React;
+/* global React, Icon, Loader, Logo, Avatar, MatchCol, JobRow, STATUS, STATUS_ORDER, EXP_LEVELS, FORMAT_OPTS, SKILL_CATALOG, relTime, splitSkills, normalizeSalary, formatPln, plural, profileCompleteness */
+const { useState: useStateH, useMemo: useMemoH, useEffect: useEffectH, useCallback: useCallbackH, useRef: useRefH } = React;
 
-// ============ Home / Recommendations ============
-function HomePage({ user, profile, jobs = [], onOpenJob, savedIds, onSave, onNav }) {
-  const recommended = useMemoH(() => {
-    return [...jobs].sort((a, b) => b.match - a.match).slice(0, 5);
-  }, [jobs]);
-  
-  const topMatch = recommended[0];
-  const rest = recommended.slice(1);
+// ============ local-only stores (backend only knows "saved") ============
+// try/catch-guarded localStorage used for everything the API does not model:
+// application status beyond "Zapisana", hidden jobs, viewed jobs, saved searches.
+function readLocal(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch (e) { return fallback; }
+}
+function writeLocal(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* storage unavailable: keep in memory only */ }
+}
 
-  const firstName = (user.name || user.username || '').split(' ')[0] || 'You';
-  
-  const matchAvg = recommended.length > 0 
-    ? Math.round(recommended.reduce((s, j) => s + j.match, 0) / recommended.length) 
-    : 0;
-  const newToday = recommended.length > 0 ? recommended.length + 3 : 0;
-  const applications = 4;
+// One shared in-memory copy per key, so every mounted page sees the same value.
+const localStores = {};
+function useSharedLocal(key, fallback) {
+  if (!localStores[key]) localStores[key] = { value: readLocal(key, fallback), listeners: new Set() };
+  const store = localStores[key];
+  const value = React.useSyncExternalStore(
+    (cb) => { store.listeners.add(cb); return () => store.listeners.delete(cb); },
+    () => store.value
+  );
+  const set = useCallbackH((updater) => {
+    const next = typeof updater === 'function' ? updater(store.value) : updater;
+    store.value = next;
+    writeLocal(key, next);
+    store.listeners.forEach((l) => l());
+  }, [key]);
+  return [value, set];
+}
 
-  const completeness = useMemoH(() => {
-    let pct = 30;
-    if (profile.role) pct += 15;
-    if (profile.skills && profile.skills.length) pct += Math.min(25, profile.skills.length * 5);
-    if (profile.experience) pct += 10;
-    if (profile.formats && profile.formats.length) pct += 10;
-    if (profile.salary) pct += 10;
-    return Math.min(100, pct);
-  }, [profile]);
+function useJobStatuses() {
+  const [statuses, setAll] = useSharedLocal('ns_job_statuses', {});
+  const [dates, setDates] = useSharedLocal('ns_job_status_dates', {});
+  const setStatus = useCallbackH((jobId, status) => {
+    setAll((prev) => {
+      const next = { ...prev };
+      if (status) next[jobId] = status; else delete next[jobId];
+      return next;
+    });
+    setDates((prev) => {
+      const next = { ...prev };
+      if (status) next[jobId] = new Date().toISOString(); else delete next[jobId];
+      return next;
+    });
+  }, []);
+  return [statuses, setStatus, dates];
+}
 
+function useHiddenJobs() {
+  const [hidden, setHidden] = useSharedLocal('ns_hidden_jobs', []);
+  const hide = useCallbackH((jobId) => setHidden((prev) => [...new Set([...prev, jobId])]), []);
+  const unhide = useCallbackH((jobId) => setHidden((prev) => prev.filter((id) => id !== jobId)), []);
+  return [hidden, hide, unhide];
+}
+
+function useViewedJobs() {
+  const [viewed, setViewed] = useSharedLocal('ns_viewed_jobs', []);
+  const markViewed = useCallbackH((jobId) => setViewed((prev) => (prev.includes(jobId) ? prev : [...prev, jobId])), []);
+  return [viewed, markViewed];
+}
+
+// "Widoczny dla pracodawców" — used by Ustawienia and Zaproszenia.
+function useVisibility({ user, fetchWithAuth, onUserPatch, onToast }) {
+  const [visible, setVisible] = useStateH(!!user.visible_to_employers);
+  const [busy, setBusy] = useStateH(false);
+
+  const send = (value) => fetchWithAuth(`${window.API_BASE}/api/users/settings/`, {
+    method: 'PATCH',
+    body: JSON.stringify({ visible_to_employers: value })
+  });
+
+  const toggle = async () => {
+    if (busy || !fetchWithAuth) return;
+    const next = !visible;
+    setVisible(next);
+    setBusy(true);
+    try {
+      const res = await send(next);
+      if (!res.ok) throw new Error('save failed');
+      onUserPatch && onUserPatch({ visible_to_employers: next });
+      onToast && onToast(next ? 'Profil jest widoczny dla pracodawców.' : 'Profil ukryty przed pracodawcami.', 'Cofnij', () => {
+        setVisible(!next);
+        send(!next).then(() => onUserPatch && onUserPatch({ visible_to_employers: !next }));
+      });
+    } catch (err) {
+      setVisible(!next);
+      onToast && onToast('Nie udało się zapisać ustawienia. Spróbuj ponownie.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { visible, busy, toggle };
+}
+
+function PageHead({ title, children, right }) {
   return (
-    <div className="home-edit">
-      <header className="home-greet">
-        <div className="col gap-4">
-          <div className="eyebrow row gap-6"><span className="live-dot"></span> Today · {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</div>
-          <h1 className="home-hello">Hi&nbsp;<em>{firstName}</em>.</h1>
-          <div className="home-subhello">
-            {newToday} new roles since yesterday. {topMatch ? `Top match is ${topMatch.match}% — start there.` : 'Looking for the best matches...'}
-          </div>
-        </div>
-      </header>
-
-      <section className="stats-strip" aria-label="Today at a glance">
-        <button className="stats-cell" onClick={() => onNav('search')}>
-          <span className="stats-val">{newToday}</span>
-          <span className="stats-lbl">New today</span>
-        </button>
-        <div className="stats-cell">
-          <span className="stats-val">{matchAvg}<span className="stats-unit">%</span></span>
-          <span className="stats-lbl">Avg. match</span>
-        </div>
-        <div className="stats-cell">
-          <span className="stats-val">{applications}</span>
-          <span className="stats-lbl">Applied this month</span>
-        </div>
-        <button className="stats-cell" onClick={() => onNav('saved')}>
-          <span className="stats-val">{savedIds.length}</span>
-          <span className="stats-lbl">Saved <Icon.Arrow /></span>
-        </button>
-      </section>
-
-      {topMatch ? (
-        <section className="home-feature" onClick={() => onOpenJob(topMatch)}>
-          <div className="home-feature-meta">
-            <div className="eyebrow row gap-8">
-              <span className="dot-mint" aria-hidden="true"></span>
-              Top match for you
-            </div>
-            <div className="home-feature-pct">
-              <MatchMeter pct={topMatch.match} size={56} stroke={4} />
-            </div>
-          </div>
-          <h2 className="home-feature-title">{topMatch.title}</h2>
-          <div className="home-feature-sub muted">
-            {topMatch.company} · {topMatch.location} · {topMatch.salary}
-          </div>
-          <p className="home-feature-why">
-            <span className="eyebrow" style={{display:'inline', marginRight: 6}}>Why</span>
-            {topMatch.why}. Tags overlap: {topMatch.tags.slice(0, 3).join(', ')}.
-          </p>
-          <div className="home-feature-row">
-            <button className="btn btn-primary btn-lg" onClick={(e) => { e.stopPropagation(); onOpenJob(topMatch); }}>
-              View role <Icon.Arrow />
-            </button>
-            <button className="btn btn-ghost" onClick={(e) => { e.stopPropagation(); onSave(topMatch.id); }}>
-              <Icon.Bookmark /> {savedIds.includes(topMatch.id) ? 'Saved' : 'Save for later'}
-            </button>
-          </div>
-        </section>
-      ) : (
-        <section className="home-feature" style={{textAlign: 'center', padding: '40px 20px'}}>
-          <div className="muted">Jobs are still loading or are not available in the database...</div>
-        </section>
-      )}
-
-      <section className="home-list">
-        <header className="home-list-head">
-          <div className="col gap-4">
-            <h3 className="home-list-title">More for you</h3>
-            <div className="muted home-list-sub">{rest.length} more · sorted by match</div>
-          </div>
-          <button className="home-list-all" onClick={() => onNav('search')}>
-            See all <Icon.Arrow />
-          </button>
-        </header>
-        {rest.length > 0 ? (
-          <ul className="home-list-rows">
-            {rest.map((j) =>
-              <li key={j.id}>
-                <JobCard
-                  job={j}
-                  saved={savedIds.includes(j.id)}
-                  onSave={() => onSave(j.id)}
-                  onOpen={() => onOpenJob(j)} />
-              </li>
-            )}
-          </ul>
-        ) : (
-          <div className="muted" style={{padding: '20px 0'}}>Loading more jobs...</div>
-        )}
-      </section>
-
-      {completeness < 100 &&
-        <section className="home-nudge" onClick={() => onNav('profile')}>
-          <div className="home-nudge-main">
-            <div className="eyebrow">Improve your matches</div>
-            <div className="home-nudge-text">
-              Your profile is <strong>{completeness}%</strong> complete. Add a few more skills to get
-              sharper recommendations.
-            </div>
-          </div>
-          <div className="home-nudge-side">
-            <div className="home-nudge-track">
-              <div className="home-nudge-fill" style={{ width: completeness + '%' }}></div>
-            </div>
-            <button className="btn btn-primary btn-sm" onClick={(e) => { e.stopPropagation(); onNav('profile'); }}>
-              Continue <Icon.Arrow />
-            </button>
-          </div>
-        </section>
-      }
+    <div className="page-head">
+      <div className="page-head-text">
+        <h1 className="page-title">{title}</h1>
+        {children && <p className="page-sub">{children}</p>}
+      </div>
+      {right}
     </div>
   );
 }
 
-// ============ Search Page ============
+function Toggle({ on, onClick, label, disabled }) {
+  return (
+    <button type="button" className={`toggle ${on ? 'on' : ''}`} role="switch" aria-checked={on}
+      aria-label={label} disabled={disabled} onClick={onClick}><span className="knob"></span></button>
+  );
+}
+
+// ============ Home ============
+function HomePage({ user, profile, jobs = [], onOpenJob, savedIds, onSave, onNav, onOpenRecs, onToast, pendingInvitations = 0 }) {
+  const [statuses] = useJobStatuses();
+  const [hidden, hideJob, unhideJob] = useHiddenJobs();
+  const [alerts, setAlerts] = useSharedLocal('ns_saved_searches', []);
+
+  const recommended = useMemoH(() => jobs.filter(j => !hidden.includes(j.id)).sort((a, b) => b.match - a.match), [jobs, hidden]);
+  const top3 = recommended.slice(0, 3);
+  const mySkills = profile.skills || [];
+
+  const firstName = (user.name || user.username || '').split(' ')[0] || 'Ty';
+
+  const counts = useMemoH(() => {
+    const values = Object.values(statuses);
+    return {
+      newMatches: recommended.filter(j => j.match >= 80).length,
+      sent: values.filter(s => s === 'sent').length,
+      interview: values.filter(s => s === 'interview').length,
+      offer: values.filter(s => s === 'offer').length
+    };
+  }, [statuses, recommended]);
+
+  const nextSteps = useMemoH(() => {
+    const list = [];
+    if (pendingInvitations > 0) {
+      list.push({ color: 'var(--st-interview)', title: `${pendingInvitations} ${plural(pendingInvitations, 'zaproszenie czeka', 'zaproszenia czekają', 'zaproszeń czeka')} na odpowiedź`, meta: 'Firmy znalazły Cię po anonimowym profilu', cta: 'Zobacz', go: () => onNav('invitations') });
+    }
+    jobs.filter(j => statuses[j.id] === 'interview').slice(0, 1).forEach(j => {
+      list.push({ color: 'var(--st-interview)', title: `Rozmowa: ${j.title}`, meta: `${j.company} · status: Rozmowa`, cta: 'Zobacz', go: () => onOpenJob(j) });
+    });
+    const mine = new Set(mySkills.map(s => String(s).toLowerCase()));
+    const freq = {};
+    recommended.slice(0, 20).forEach(j => (j.tags || []).forEach(t => {
+      if (!mine.has(String(t).toLowerCase())) freq[t] = (freq[t] || 0) + 1;
+    }));
+    const missing = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 2);
+    if (missing.length) {
+      list.push({ color: 'var(--indic)', title: `Dodaj ${missing.length} ${plural(missing.length, 'umiejętność', 'umiejętności', 'umiejętności')} do profilu`, meta: `${missing.map(m => m[0]).join(' i ')} ${missing.length > 1 ? 'pojawiają' : 'pojawia'} się w Twoich ofertach`, cta: 'Uzupełnij', go: () => onNav('profile') });
+    }
+    const savedNoApp = jobs.filter(j => savedIds.includes(j.id) && (!statuses[j.id] || statuses[j.id] === 'saved')).length;
+    if (savedNoApp > 0) {
+      list.push({ color: 'var(--st-sent)', title: `${savedNoApp} ${plural(savedNoApp, 'zapisana oferta', 'zapisane oferty', 'zapisanych ofert')} bez aplikacji`, meta: 'Sprawdź, czy chcesz aplikować', cta: 'Przejrzyj', go: () => onNav('saved') });
+    }
+    if (list.length === 0) {
+      list.push({ color: 'var(--indic)', title: 'Przejrzyj Rekomendacje', meta: 'Pełnoekranowy przegląd najlepszych ofert', cta: 'Otwórz', go: onOpenRecs });
+    }
+    return list.slice(0, 3);
+  }, [pendingInvitations, jobs, statuses, recommended, mySkills, savedIds, onNav, onOpenJob, onOpenRecs]);
+
+  const todayLabel = new Date().toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' });
+
+  const completeness = profileCompleteness(profile);
+
+  const handleHide = (job) => {
+    hideJob(job.id);
+    onToast && onToast('Ukryto ofertę.', 'Cofnij', () => unhideJob(job.id));
+  };
+
+  const toggleAlert = (id) => setAlerts(prev => prev.map(a => a.id === id ? { ...a, notify: !a.notify } : a));
+
+  const stats = [
+    { label: 'Nowe dopasowania', value: counts.newMatches, hint: 'oferty 80%+', color: 'var(--st-offer)', go: 'search' },
+    { label: 'Wysłane', value: counts.sent, hint: 'aplikacje w toku', color: 'var(--st-sent)', go: 'saved' },
+    { label: 'Rozmowy', value: counts.interview, hint: 'zaplanowane lub trwające', color: 'var(--st-interview)', go: 'saved' },
+    { label: 'Oferty', value: counts.offer, hint: counts.offer ? 'czeka na decyzję' : 'jeszcze brak', color: 'var(--st-offer)', go: 'saved' }
+  ];
+
+  return (
+    <>
+      <PageHead title={`Cześć, ${firstName}`}
+        right={<button type="button" className="btn btn-primary" onClick={() => onNav('search')}>Przeglądaj oferty<Icon.Arrow /></button>}>
+        {recommended.length ? (
+          <>
+            <strong>{counts.newMatches} {plural(counts.newMatches, 'oferta', 'oferty', 'ofert')}</strong>
+            <span className="muted"> pasuje do Ciebie w 80%+ · {todayLabel}</span>
+          </>
+        ) : <span className="muted">Szukamy dla Ciebie najlepszych ofert...</span>}
+      </PageHead>
+
+      <div className="stat-grid">
+        {stats.map(s => (
+          <button key={s.label} type="button" className="card stat-card" onClick={() => onNav(s.go)}>
+            <span className="stat-label"><span className="dot" style={{ background: s.color }}></span>{s.label}</span>
+            <span className="stat-value">{s.value}</span>
+            <span className="hint">{s.hint}</span>
+          </button>
+        ))}
+      </div>
+
+      <section className="panel" aria-labelledby="h-next">
+        <div className="ph"><h2 id="h-next" className="h2-md">Twój następny krok</h2><span className="hint">{nextSteps.length} {plural(nextSteps.length, 'rzecz', 'rzeczy', 'rzeczy')}</span></div>
+        {nextSteps.map((d, i) => (
+          <div key={i} className="job" style={{ gap: 14 }}>
+            <span className="dot" style={{ background: d.color }}></span>
+            <span className="jm" style={{ gap: 2 }}>
+              <span style={{ fontWeight: 600 }}>{d.title}</span>
+              <span className="meta">{d.meta}</span>
+            </span>
+            <button type="button" className="dd" onClick={d.go}>{d.cta}<Icon.Arrow /></button>
+          </div>
+        ))}
+      </section>
+
+      <div className="split">
+        <section className="split-main" aria-labelledby="h-top">
+          <div className="sec-head">
+            <h2 id="h-top" className="h2-lg">Najlepsze dla Ciebie dziś</h2>
+            <button type="button" className="link-btn" onClick={() => onNav('search')}>Wszystkie oferty →</button>
+          </div>
+          <div className="panel">
+            {top3.length > 0 ? top3.map(j => (
+              <JobRow key={j.id} job={j} mySkills={mySkills} saved={savedIds.includes(j.id)} status={statuses[j.id]}
+                onSave={() => onSave(j.id)} onHide={() => handleHide(j)} onOpen={() => onOpenJob(j, top3, 'Home')} />
+            )) : (
+              <div className="muted" style={{ padding: 20 }}>Oferty wciąż się wczytują...</div>
+            )}
+          </div>
+        </section>
+
+        <div className="split-side">
+          <section className="card" aria-labelledby="h-prof">
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <h2 id="h-prof" className="h2-md">Twój profil</h2>
+              <button type="button" className="link-btn" style={{ fontSize: 13 }} onClick={() => onNav('profile')}>Edytuj</button>
+            </div>
+            <div className="col gap-6">
+              <div className="row" style={{ justifyContent: 'space-between', fontSize: 13 }}>
+                <span className="muted">Uzupełniony</span><strong>{completeness}%</strong>
+              </div>
+              <span className="bar bar-full" style={{ height: 6 }}><span className="bar-in" style={{ width: `${completeness}%` }}></span></span>
+            </div>
+            <div className="col">
+              {[
+                { k: 'Stanowisko', v: profile.role || '—' },
+                { k: 'Poziom', v: EXP_LEVELS.find(e => e.id === profile.experience)?.label || '—' },
+                { k: 'Format', v: (profile.formats || []).map(f => FORMAT_OPTS.find(o => o.id === f)?.label || f).join(', ') || '—' },
+                { k: 'Wynagrodzenie', v: profile.salary ? `od ${formatPln(normalizeSalary(profile.salary))}` : '—' }
+              ].map(f => (
+                <div key={f.k} className="kv-row"><span>{f.k}</span><span>{f.v}</span></div>
+              ))}
+            </div>
+            <div className="row gap-6" style={{ flexWrap: 'wrap' }}>
+              {mySkills.slice(0, 6).map(k => <span key={k} className="chip-n">{k}</span>)}
+            </div>
+          </section>
+
+          <section className="panel" aria-labelledby="h-alerts">
+            <div className="ph"><h2 id="h-alerts" className="h2-md">Alerty</h2><button type="button" className="link-btn" onClick={() => onNav('settings')}>Zarządzaj</button></div>
+            {alerts.length === 0 ? (
+              <div className="muted" style={{ padding: '16px 18px', fontSize: 13 }}>
+                Brak alertów. Użyj „Zapisz jako alert” na liście ofert.
+              </div>
+            ) : alerts.slice(0, 3).map(a => (
+              <div key={a.id} className="job" style={{ gap: 12, padding: '12px 18px' }}>
+                <span className="jm" style={{ gap: 0 }}>
+                  <span style={{ fontWeight: 600 }}>{a.q}</span>
+                  <span className="meta">{[a.format && a.format !== 'all' ? a.format : '', a.minMatch ? `${a.minMatch}%+` : ''].filter(Boolean).join(' · ') || 'Wszystkie oferty'}</span>
+                </span>
+                <Toggle on={!!a.notify} label={`Powiadomienia: ${a.q}`} onClick={() => toggleAlert(a.id)} />
+              </div>
+            ))}
+          </section>
+        </div>
+      </div>
+    </>
+  );
+}
+
+// ============ Oferty (main offers screen) ============
+const COLLECTIONS = [
+  { id: 'all', label: 'Dla Ciebie' },
+  { id: 'new', label: 'Nowe' },
+  { id: 'remote', label: 'Zdalnie' },
+  { id: 'high', label: 'Wysokie zarobki' },
+  { id: 'junior', label: 'Bez doświadczenia' }
+];
+const FORMAT_FILTERS = [
+  { id: 'all', label: 'Wszystkie' },
+  { id: 'remote', label: 'Zdalnie' },
+  { id: 'hybrid', label: 'Hybrydowo' },
+  { id: 'office', label: 'Biuro' }
+];
+const SORTS = [
+  { id: 'match', label: 'Dopasowanie' },
+  { id: 'recent', label: 'Najnowsze' }
+];
+
 function SearchPage({ user, userId, profile, jobs = [], onOpenJob, savedIds, onSave,
   onSearch, searchStatus, searchResults, searchQuery, pollAttempts, searchMeta,
-  onSearchPage, profileFilters, onSavePreference }) {
+  onSearchPage, profileFilters, onSavePreference, onToast, onOpenRecs }) {
+
+  const [statuses] = useJobStatuses();
+  const [hidden, hideJob, unhideJob] = useHiddenJobs();
+  const [viewed, markViewed] = useViewedJobs();
+  const [, setAlerts] = useSharedLocal('ns_saved_searches', []);
 
   const [query, setQuery] = useStateH(profileFilters?.role || '');
   const [minMatch, setMinMatch] = useStateH(profileFilters?.searchPreference?.min_match || 0);
   const [activeTags, setActiveTags] = useStateH(
-  profileFilters?.searchPreference?.active_tags || profileFilters?.skills || []);
+    profileFilters?.searchPreference?.active_tags || profileFilters?.skills || []);
   const [format, setFormat] = useStateH(
-    profileFilters?.searchPreference?.format || 
+    profileFilters?.searchPreference?.format ||
     (profileFilters?.formats?.length ? profileFilters.formats[0] : 'all')
   );
-  useEffectH(() => {
-    if (!userId) {
-      setQuery('');
-      setMinMatch(0);
-      setActiveTags([]);
-      setFormat('all');
-      return;
-    }
+  const [useAI, setUseAI] = useStateH(true);
+  const [collection, setCollection] = useStateH('all');
+  const [view, setView] = useStateH('detailed'); // detailed | compact
+  const [sort, setSort] = useStateH('match'); // match | recent
+  const [sortOpen, setSortOpen] = useStateH(false);
+  const [filtersOpen, setFiltersOpen] = useStateH(false);
+  const [shown, setShown] = useStateH(10);
+  const PAGE_STEP = 10;
+  const mySkills = profile.skills || [];
 
+  useEffectH(() => {
+    if (!userId) { setQuery(''); setMinMatch(0); setActiveTags([]); setFormat('all'); return; }
     const pref = profileFilters?.searchPreference;
     setQuery(pref?.query || profileFilters?.role || '');
     setMinMatch(pref?.min_match || 0);
     setActiveTags(pref?.active_tags || profileFilters?.skills || []);
     setFormat(pref?.format || (profileFilters?.formats?.[0]) || 'all');
-
   }, [userId]);
 
   useEffectH(() => {
@@ -178,99 +343,82 @@ function SearchPage({ user, userId, profile, jobs = [], onOpenJob, savedIds, onS
       onSavePreference({ query, active_tags: activeTags, format, min_match: minMatch });
     }
   }, [query, minMatch, activeTags, format]);
-  const [useAI, setUseAI] = useStateH(true);
-  const [localPage, setLocalPage] = useStateH(1);
-  const LOCAL_PAGE_SIZE = 10;
-  useEffectH(() => {
-    if (!userId) {
-      setQuery('');
-      setMinMatch(0);
-      setActiveTags([]);
-      setFormat('all');
-      return;
-    }
-
-    const pref = profileFilters?.searchPreference;
-
-    setQuery(pref?.query || profileFilters?.role || '');
-    setMinMatch(pref?.min_match || 0);
-    setActiveTags(pref?.active_tags || profileFilters?.skills || []);
-    setFormat(pref?.format || (profileFilters?.formats?.[0]) || 'all');
-
-  }, [userId]);
 
   useEffectH(() => {
-    if (onSavePreference && userId) {
-      onSavePreference({
-        query,
-        active_tags: activeTags,
-        format,
-        min_match: minMatch
-      });
-    }
-  }, [query, minMatch, activeTags, format]);
+    if (!sortOpen) return undefined;
+    const close = () => setSortOpen(false);
+    document.addEventListener('click', close);
+    return () => document.removeEventListener('click', close);
+  }, [sortOpen]);
 
   const isLiveSearch = searchStatus !== 'idle' && searchQuery === query.trim().toLowerCase();
   const sourceJobs = isLiveSearch && searchStatus === 'completed' ? searchResults : jobs;
-  useEffectH(() => { setLocalPage(1); }, [query, activeTags, minMatch, format]);
+  useEffectH(() => { setShown(PAGE_STEP); }, [query, activeTags, minMatch, format, collection, sort]);
+
   useEffectH(() => {
-  if (profileFilters?.role && searchStatus === 'idle') {
-    setQuery(profileFilters.role);
-    setActiveTags(profileFilters.skills || []);
-    if (profileFilters.formats?.length) {
-      setFormat(profileFilters.formats[0]);
+    if (profileFilters?.role && searchStatus === 'idle') {
+      setQuery(profileFilters.role);
+      setActiveTags(profileFilters.skills || []);
+      if (profileFilters.formats?.length) setFormat(profileFilters.formats[0]);
+      if (onSearch) {
+        onSearch({
+          query: profileFilters.role,
+          workMode: profileFilters.formats?.includes('remote') ? 'remote' : '',
+          mode: useAI ? 'ai' : 'classic',
+        });
+      }
     }
-    if (onSearch) {
-      onSearch({
-        query: profileFilters.role,
-        workMode: profileFilters.formats?.includes('remote') ? 'remote' : '',
-        mode: useAI ? 'ai' : 'classic',
-      });
-    }
-  }
-}, [profileFilters]);
+  }, [profileFilters]);
+
   const allTags = useMemoH(() => {
-    const t = new Set(activeTags);
-    sourceJobs.forEach((j) => j.tags.forEach((x) => t.add(x)));
-    return [...t];
-  }, [sourceJobs, activeTags]);
+    const t = new Set(activeTags);
+    sourceJobs.forEach((j) => j.tags.forEach((x) => t.add(x)));
+    return [...t];
+  }, [sourceJobs, activeTags]);
 
-  const toggleTag = (t) => setActiveTags((prev) =>
-    prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]
-  );
+  const toggleTag = (t) => setActiveTags((prev) => prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]);
 
+  const visibleJobs = useMemoH(() => sourceJobs.filter(j => !hidden.includes(j.id)), [sourceJobs, hidden]);
+
+  const isRemote = (j) => j.workMode === 'remote' || (j.location || '').toLowerCase().includes('remote');
+  const collectionCounts = useMemoH(() => ({
+    all: visibleJobs.length,
+    new: visibleJobs.filter(j => j.featured).length,
+    remote: visibleJobs.filter(isRemote).length,
+    high: visibleJobs.filter(j => j.match >= 80).length,
+    junior: visibleJobs.filter(j => (j.tags || []).length <= 2).length
+  }), [visibleJobs]);
+
+  const minSalary = normalizeSalary(profileFilters?.salary);
   const results = useMemoH(() => {
     if (isLiveSearch && searchStatus === 'pending') return [];
-
-    let r = [...sourceJobs];
+    let r = [...visibleJobs];
     if (query.trim() && !isLiveSearch) {
       const q = query.toLowerCase();
-      r = r.filter((j) =>
-        j.title.toLowerCase().includes(q) ||
-        j.company.toLowerCase().includes(q) ||
-        j.tags.join(' ').toLowerCase().includes(q)
-      );
+      r = r.filter((j) => j.title.toLowerCase().includes(q) || j.company.toLowerCase().includes(q) || j.tags.join(' ').toLowerCase().includes(q));
     }
     if (activeTags.length) r = r.filter((j) => activeTags.some((t) => j.tags.includes(t)));
-    if (format !== 'all') r = r.filter((j) => j.location.toLowerCase().includes(format));
+    if (format !== 'all') r = r.filter((j) => j.workMode === format || j.location.toLowerCase().includes(format));
     r = r.filter((j) => j.match >= minMatch);
-    if (profileFilters?.salary) {
+    if (collection === 'new') r = r.filter(j => j.featured);
+    if (collection === 'remote') r = r.filter(isRemote);
+    if (collection === 'high') r = r.filter(j => j.match >= 80);
+    if (collection === 'junior') r = r.filter(j => (j.tags || []).length <= 2);
+    if (minSalary) {
       r = r.filter(j => {
         if (!j.salary || j.salary === 'Negotiable') return true;
         const num = parseInt(j.salary.replace(/\D/g, ''));
-        return isNaN(num) || num >= profileFilters.salary * 10;
+        return isNaN(num) || num >= minSalary;
       });
     }
-    r.sort((a, b) => b.match - a.match);
+    r.sort((a, b) => sort === 'match' ? b.match - a.match : (b.id - a.id));
     return r;
-  }, [query, activeTags, minMatch, format, sourceJobs, isLiveSearch, searchStatus]);
+  }, [query, activeTags, minMatch, format, visibleJobs, isLiveSearch, searchStatus, collection, sort, minSalary]);
 
-  const pagedResults = useMemoH(() => {
-    const start = (localPage - 1) * LOCAL_PAGE_SIZE;
-    return results.slice(start, start + LOCAL_PAGE_SIZE);
-  }, [results, localPage]);
-
-  const totalLocalPages = Math.ceil(results.length / LOCAL_PAGE_SIZE);
+  const topJobs = useMemoH(() => [...visibleJobs].sort((a, b) => b.match - a.match).slice(0, 3), [visibleJobs]);
+  const pagedResults = results.slice(0, shown);
+  const hasActives = activeTags.length > 0 || format !== 'all' || minMatch > 0;
+  const filterCount = (activeTags.length > 0 ? 1 : 0) + (format !== 'all' ? 1 : 0) + (minMatch > 0 ? 1 : 0);
 
   const handleSearch = () => {
     if (onSearch && query.trim()) {
@@ -278,639 +426,949 @@ function SearchPage({ user, userId, profile, jobs = [], onOpenJob, savedIds, onS
     }
   };
 
+  const handleHide = (job) => {
+    hideJob(job.id);
+    onToast && onToast('Ukryto ofertę.', 'Cofnij', () => unhideJob(job.id));
+  };
+
+  const saveAsAlert = () => {
+    const entry = { id: Date.now(), q: query || '(wszystkie)', format, minMatch, tags: activeTags, notify: true };
+    setAlerts(prev => [...prev, entry]);
+    onToast && onToast('Zapisano jako alert.');
+  };
+
+  const openJob = (job) => { markViewed(job.id); onOpenJob(job, results, 'Dla Ciebie'); };
+  const newToday = jobs.length;
+  const goodCount = results.filter(j => j.match >= 80).length;
+
   return (
-    <div className="page-edit">
-      <header className="page-head">
-        <div className="col gap-4">
-          <div className="eyebrow">Search</div>
-          <h1 className="page-hello">Find a role.</h1>
-          <div className="page-subhello">
-            {jobs.length} roles indexed. Try a skill, company, or keyword — we'll surface the closest
-            matches first.
+    <>
+      <PageHead title="Oferty"
+        right={<span className="status-inline"><span className="live-dot"></span>praca.pl · zaktualizowano niedawno</span>}>
+        <strong>{newToday} {plural(newToday, 'nowa oferta', 'nowe oferty', 'nowych ofert')} dziś</strong>
+        <span className="muted"> · {goodCount} z dopasowaniem 80%+</span>
+      </PageHead>
+
+      {topJobs.length > 0 && !(isLiveSearch && searchStatus === 'pending') && (
+        <section className="sec" aria-labelledby="topc">
+          <div className="sec-head">
+            <h2 id="topc" className="h2-lg">Najlepsze dla Ciebie dziś</h2>
+            <button type="button" className="link-btn" onClick={onOpenRecs}>Przeglądaj w Rekomendacjach →</button>
           </div>
-        </div>
-      </header>
-
-      <div className="search-wrap">
-        <div className="search-input">
-          <Icon.Search />
-          <input
-            placeholder="e.g. React, product designer, analyst..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-          />
-          {query && (
-            <button type="button" className="search-clear"
-              onClick={() => setQuery('')} aria-label="Clear">
-              <Icon.X />
-            </button>
-          )}
-        </div>
-
-        <div className="row" style={{justifyContent: 'space-between', alignItems: 'center', marginTop: 12, flexWrap: 'wrap', gap: 12}}>
-          <div className="search-quickchips" style={{marginTop: 0}}>
-            {(profile.skills?.length ? profile.skills : allTags).slice(0, 5).map((s) =>
-              <Chip key={s} on={activeTags.includes(s)} onClick={() => toggleTag(s)}>{s}</Chip>
-            )}
-          </div>
-          <div className="row gap-8">
-            <label className="row gap-8" style={{fontSize: 13, color: 'var(--text-muted)', cursor: 'pointer', userSelect: 'none'}}>
-              <input type="checkbox" checked={useAI} onChange={e => setUseAI(e.target.checked)}
-                style={{accentColor: 'var(--accent-strong)'}} />
-              <span style={{display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--accent-strong)'}}>
-                <Icon.AI /> AI semantic search
-              </span>
-            </label>
-            <button className="btn btn-primary btn-sm" onClick={handleSearch}
-              disabled={searchStatus === 'pending' || !query.trim()}>
-              {searchStatus === 'pending' ? 'Searching...' : 'Search web'}
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {isLiveSearch && searchStatus === 'pending' && (
-        <div style={{
-          padding: '14px 20px', borderRadius: 12, marginBottom: 16,
-          background: 'rgba(15,67,23,0.06)', border: '1px solid rgba(15,67,23,0.12)',
-          display: 'flex', alignItems: 'center', gap: 10, fontSize: 14
-        }}>
-          <span className="live-dot"></span>
-          {useAI ? 'AI searches for the best matches' : 'Scraping fresh jobs'} for <strong>"{searchQuery}"</strong>...
-          {pollAttempts > 0 && (
-            <span className="muted" style={{marginLeft: 'auto', fontSize: 12}}>
-              attempt {pollAttempts}/{30}
-            </span>
-          )}
-        </div>
-      )}
-      {isLiveSearch && searchStatus === 'failed' && (
-        <div style={{
-          padding: '14px 20px', borderRadius: 12, marginBottom: 16,
-          background: 'rgba(200,50,50,0.06)', border: '1px solid rgba(200,50,50,0.15)',
-          fontSize: 14, color: '#c83232'
-        }}>
-          ✕ Scraping failed. Try again or browse existing results below.
-        </div>
-      )}
-      {isLiveSearch && searchStatus === 'completed' && (
-        <div style={{
-          padding: '14px 20px', borderRadius: 12, marginBottom: 16,
-          background: 'rgba(15,67,23,0.06)', border: '1px solid rgba(15,67,23,0.12)',
-          fontSize: 14
-        }}>
-          ✓ Found <strong>{searchResults.length}</strong> fresh results for "{searchQuery}"
-        </div>
-      )}
-
-      <div className="search-layout">
-        <aside className="filters">
-          <div className="filters-head">
-            <span className="eyebrow">Filters</span>
-            <button type="button" className="filters-reset"
-              onClick={() => { setActiveTags([]); setMinMatch(0); setFormat('all'); }}>
-              Reset
-            </button>
-          </div>
-
-          <div className="filters-block">
-            <div className="filters-label">Min. match</div>
-            <div className="filters-match-row">
-              <span className="muted" style={{ fontSize: 12 }}>0%</span>
-              <span className="filters-match-val">{minMatch}%+</span>
-              <span className="muted" style={{ fontSize: 12 }}>100%</span>
-            </div>
-            <input type="range" min={0} max={100} step={5} value={minMatch}
-              onChange={(e) => setMinMatch(+e.target.value)} className="filters-range" />
-          </div>
-
-          <div className="filters-block">
-            <div className="filters-label">Format</div>
-            <div className="filters-radios">
-              {[
-                { id: 'all',    label: 'All' },
-                { id: 'remote', label: 'Remote' },
-                { id: 'hybrid', label: 'Hybrid' },
-                { id: 'office', label: 'Office' },
-              ].map((f) =>
-                <label key={f.id} className="filters-radio">
-                  <input type="radio" name="fmt"
-                    checked={format === f.id}
-                    onChange={() => setFormat(f.id)} />
-                  <span>{f.label}</span>
-                </label>
-              )}
-            </div>
-          </div>
-
-          <div className="filters-block">
-            <div className="filters-label">Skills</div>
-            <div className="filters-skills">
-              {allTags.map((t) =>
-                <Chip key={t} on={activeTags.includes(t)} onClick={() => toggleTag(t)}>{t}</Chip>
-              )}
-            </div>
-          </div>
-        </aside>
-
-        <div className="search-results">
-          <div className="search-results-head">
-            <span className="muted" style={{ fontSize: 13 }}>
-              <strong style={{ color: 'var(--text)' }}>{results.length}</strong>
-              {results.length === 1 ? ' role' : ' roles'}
-              {activeTags.length > 0 && ` · ${activeTags.join(', ')}`}
-              {isLiveSearch && searchStatus === 'completed' && ' · live results'}
-            </span>
-            <div className="seg-mini">
-              <button className="is-on">By match</button>
-              <button>Recent</button>
-            </div>
-          </div>
-
-          {isLiveSearch && searchStatus === 'pending' ? (
-            <div style={{padding: '40px 0', textAlign: 'center'}}>
-              <div className="muted">Searching fresh jobs from praca.pl...</div>
-            </div>
-          ) : results.length === 0 ? (
-            <div className="empty-state">
-              <div className="empty-state-title">No matches</div>
-              <div className="empty-state-text">Try removing some filters or search the web.</div>
-            </div>
-          ) : (
-            <><ul className="job-list">
-                  {pagedResults.map((j) => <li key={j.id}>
-                    <JobCard job={j} saved={savedIds.includes(j.id)} onSave={() => onSave(j.id)} onOpen={() => onOpenJob(j)} />
-                  </li>
-                  )}
-                </ul><PaginationBar page={localPage} totalPages={totalLocalPages} onPage={setLocalPage} /></>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ============ Profile Page ============
-function ProfilePage({ user, profile, onSave, onNav, fetchWithAuth }) {
-  const firstName = (user.name || '').split(' ')[0] || 'You';
-  const [editing, setEditing] = useStateH(false);
-  const [serverProfile, setServerProfile] = useStateH(null);
-  const [loading, setLoading] = useStateH(true);
-
-  const EXP_LABEL = { junior: 'Junior', middle: 'Mid-level', senior: 'Senior', lead: 'Lead / Expert' };
-  const FORMAT_LABEL = { remote: 'Remote', hybrid: 'Hybrid', office: 'Office', relocation: 'Open to relocation' };
-
-  useEffectH(() => {
-    if (user.isDevMock) {
-      setServerProfile(profile);
-      setLoading(false);
-      return;
-    }
-    fetchWithAuth('http://127.0.0.1:8000/api/users/onboarding/')
-      .then(res => res.ok ? res.json() : Promise.reject())
-      .then(data => {
-        setServerProfile(data);
-        setLoading(false);
-      })
-      .catch(() => {
-        setServerProfile(profile);
-        setLoading(false);
-      });
-  }, []);
-
-  const isComplete = serverProfile && serverProfile.role && 
-    serverProfile.skills?.length >= 3 && 
-    serverProfile.experience && 
-    serverProfile.formats?.length;
-
-  const getProgress = () => {
-  if (!serverProfile) return 1;
-  if (!serverProfile.role) return 1;
-  if (!serverProfile.skills?.length || serverProfile.skills.length < 3) return 2;
-  return 3;
-};
-
-  if (loading) {
-    return (
-      <div className="page-edit">
-        <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)' }}>
-          Loading profile...
-        </div>
-      </div>
-    );
-  }
-
-  if (isComplete && !editing) {
-    return (
-      <div className="profile-edit">
-        <header className="page-head">
-          <div className="col gap-4">
-            <div className="eyebrow row gap-6"><span className="live-dot"></span> Profile</div>
-            <h1 className="page-hello">About&nbsp;<em>{firstName}</em>.</h1>
-          </div>
-          <button className="btn btn-ghost btn-sm" onClick={() => setEditing(true)}>
-            Edit profile
-          </button>
-        </header>
-
-        <section className="profile-id">
-          <div className="profile-id-main">
-            <div className="profile-id-name">{user.name}</div>
-            <div className="profile-id-email">{user.email}</div>
-          </div>
-          <div className="profile-id-meter">
-            <div className="profile-id-meter-label">Profile completeness</div>
-            <div className="profile-id-meter-row">
-              <div className="profile-id-meter-track">
-                <div className="profile-id-meter-fill" style={{ width: '100%' }}></div>
-              </div>
-              <span className="profile-id-meter-pct">100%</span>
-            </div>
+          <div className="tcard-grid">
+            {topJobs.map(t => {
+              const { have, miss } = splitSkills(t, mySkills);
+              return (
+                <article key={t.id} className="tcard">
+                  <div className="row gap-8" style={{ alignItems: 'baseline' }}>
+                    <span className="big">{t.match}%</span><span className="muted" style={{ fontSize: 13 }}>dopasowania</span>
+                  </div>
+                  <div className="col gap-4">
+                    <h3 style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.25 }}>{t.title}</h3>
+                    <span className="meta">{[t.company, t.location, t.type, t.posted].filter(Boolean).join(' · ')}</span>
+                  </div>
+                  <span className="sal">{t.salary}</span>
+                  <div className="why">
+                    <span><span style={{ color: 'var(--accent)', fontWeight: 600 }}>Masz:</span> {have.join(', ') || '—'}</span>
+                    <span><strong>Brakuje:</strong> {miss.join(', ') || '—'}</span>
+                  </div>
+                  <div className="row gap-8" style={{ marginTop: 'auto' }}>
+                    <button type="button" className="btn btn-ghost" style={{ height: 40, padding: '0 14px' }} onClick={() => onSave(t.id)}>
+                      <Icon.Bookmark />{savedIds.includes(t.id) ? 'Zapisano' : 'Zapisz'}
+                    </button>
+                    <button type="button" className="btn btn-sec" style={{ height: 40, flex: 1 }} onClick={() => openJob(t)}>Zobacz ofertę</button>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         </section>
+      )}
 
-        <div className="col gap-16" style={{ marginTop: 24 }}>
-          
-          <div className="stat" style={{ padding: '20px 24px', borderRadius: 16 }}>
-            <div className="l" style={{ marginBottom: 8 }}>Looking for</div>
-            <div className="v" style={{ fontSize: 22 }}>{serverProfile.role}</div>
-            <div className="muted" style={{ marginTop: 4 }}>
-              {EXP_LABEL[serverProfile.experience] || serverProfile.experience}
+      <section className="sec" aria-labelledby="allc">
+        <h2 id="allc" className="h2-lg">Wszystkie oferty</h2>
+        <div className="search-row">
+          <div className="search-field">
+            <Icon.Search width={18} height={18} style={{ color: 'var(--muted)', flexShrink: 0 }} />
+            <label htmlFor="qc" className="sr">Czego szukasz</label>
+            <input id="qc" placeholder="Stanowisko, umiejętność lub firma" value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && handleSearch()} />
+            {query && <button type="button" className="clear-btn" aria-label="Wyczyść wyszukiwanie" onClick={() => setQuery('')}><Icon.X width={14} height={14} /></button>}
+            <div className="seg" role="group" aria-label="Tryb wyszukiwania">
+              <button type="button" className={useAI ? 'on' : ''} aria-pressed={useAI} onClick={() => setUseAI(true)}>AI</button>
+              <button type="button" className={!useAI ? 'on' : ''} aria-pressed={!useAI} onClick={() => setUseAI(false)}>Słowa kluczowe</button>
             </div>
+            <button type="button" className="btn btn-sec btn-sm" onClick={handleSearch} disabled={searchStatus === 'pending' || !query.trim()}>
+              {searchStatus === 'pending' ? 'Szukam...' : 'Szukaj'}
+            </button>
           </div>
+          <button type="button" className={`dd filter-btn ${filtersOpen ? 'on' : ''}`} aria-expanded={filtersOpen} onClick={() => setFiltersOpen(o => !o)}>
+            <Icon.Filter />Filtry{filterCount > 0 && <span className="cnt" style={{ marginLeft: 2 }}>{filterCount}</span>}
+          </button>
+        </div>
+        <p className="mode-help">{useAI ? 'AI rozumie podobne stanowiska i umiejętności, nawet jeśli nie są wpisane dosłownie.' : 'Szukamy dokładnych słów w tytule, firmie i tagach.'}</p>
 
-          <div className="stat" style={{ padding: '20px 24px', borderRadius: 16 }}>
-            <div className="l" style={{ marginBottom: 10 }}>Skills ({serverProfile.skills.length})</div>
-            <div className="row gap-8" style={{ flexWrap: 'wrap' }}>
-              {serverProfile.skills.map(s => (
-                <span key={s} className="tag">{s}</span>
-              ))}
-            </div>
-          </div>
-
-          <div className="row gap-16" style={{ flexWrap: 'wrap' }}>
-            <div className="stat" style={{ flex: 1, minWidth: 160, padding: '20px 24px', borderRadius: 16 }}>
-              <div className="l" style={{ marginBottom: 8 }}>Work format</div>
-              <div className="row gap-6" style={{ flexWrap: 'wrap', marginTop: 4 }}>
-                {serverProfile.formats.map(f => (
-                  <span key={f} className="tag">{FORMAT_LABEL[f] || f}</span>
+        {filtersOpen && (
+          <div className="card filter-panel">
+            <div className="filter-group">
+              <span className="filter-group-label">Format pracy</span>
+              <div className="pill-group">
+                {FORMAT_FILTERS.map(f => (
+                  <button key={f.id} type="button" className={`dd ${format === f.id ? 'on' : ''}`} aria-pressed={format === f.id} onClick={() => setFormat(f.id)}>{f.label}</button>
                 ))}
               </div>
             </div>
-            <div className="stat" style={{ flex: 1, minWidth: 160, padding: '20px 24px', borderRadius: 16 }}>
-              <div className="l" style={{ marginBottom: 8 }}>Expected salary</div>
-              <div className="v" style={{ fontSize: 22 }}>${serverProfile.salary * 10}</div>
-              <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>per month</div>
-            </div>
-          </div>
-
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="profile-edit">
-      <header className="page-head">
-        <div className="col gap-4">
-          <div className="eyebrow row gap-6"><span className="live-dot"></span> Profile</div>
-          <h1 className="page-hello">About&nbsp;<em>{firstName}</em>.</h1>
-          {!isComplete && (
-            <div className="page-subhello">
-              {getProgress() === 0 && "Let's set up your profile to get better matches."}
-              {getProgress() === 1 && "Almost there — pick your skills to continue."}
-              {getProgress() === 2 && "One last step — set your preferences."}
-            </div>
-          )}
-        </div>
-        {editing && (
-          <button className="btn btn-ghost btn-sm" onClick={() => setEditing(false)}>
-            Cancel
-          </button>
-        )}
-      </header>
-
-      <section className="profile-id">
-        <div className="profile-id-main">
-          <div className="profile-id-name">{user.name}</div>
-          <div className="profile-id-email">{user.email}</div>
-        </div>
-        {!isComplete && (
-          <div className="profile-id-meter">
-            <div className="profile-id-meter-label">Profile completeness</div>
-            <div className="profile-id-meter-row">
-              <div className="profile-id-meter-track">
-                <div className="profile-id-meter-fill" 
-                  style={{ width: `${[0, 33, 66, 100][getProgress()]}%` }}></div>
+            <div className="filter-group">
+              <span className="filter-group-label">Minimalne dopasowanie</span>
+              <div className="pill-group">
+                {[0, 60, 80].map(m => (
+                  <button key={m} type="button" className={`dd ${minMatch === m ? 'on' : ''}`} aria-pressed={minMatch === m} onClick={() => setMinMatch(m)}>
+                    {m === 0 ? 'Każde' : `${m}%+`}
+                  </button>
+                ))}
               </div>
-              <span className="profile-id-meter-pct">{[0, 33, 66, 100][getProgress()]}%</span>
+            </div>
+            <div className="filter-group">
+              <span className="filter-group-label">Umiejętności</span>
+              <div className="pill-group">
+                {allTags.slice(0, 16).map((s) => (
+                  <button key={s} type="button" className={activeTags.includes(s) ? 'chip-on' : 'chip-off'} aria-pressed={activeTags.includes(s)} onClick={() => toggleTag(s)}>
+                    {activeTags.includes(s) ? <Icon.Check width={12} height={12} /> : <Icon.Plus width={12} height={12} />}{s}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         )}
-      </section>
 
-      <section className="profile-form">
-        {!loading && (
-          <OnboardingPage
-            profile={serverProfile || profile}
-            embedded
-            initialStep={getProgress()}
-            onSave={(p) => {
-              setServerProfile(prev => ({ ...prev, ...p }));
-              onSave(p);
-              setEditing(false);
-            }}
-            onSkip={() => {
-              if (editing) setEditing(false);
-              else onNav('home');
-            }}
-          />
+        <div className="pill-row">
+          <div className="pill-group">
+            {COLLECTIONS.map(c => (
+              <button key={c.id} type="button" className={`dd ${collection === c.id ? 'on' : ''}`} aria-pressed={collection === c.id} onClick={() => setCollection(c.id)}>
+                {c.label} · {collectionCounts[c.id] ?? 0}
+              </button>
+            ))}
+          </div>
+          <div className="row gap-8">
+            <div className="seg" role="group" aria-label="Widok listy">
+              <button type="button" className={view === 'detailed' ? 'on' : ''} onClick={() => setView('detailed')}>Szczegóły</button>
+              <button type="button" className={view === 'compact' ? 'on' : ''} onClick={() => setView('compact')}>Kompakt</button>
+            </div>
+            <div style={{ position: 'relative' }}>
+              <button type="button" className="sort-btn" aria-haspopup="menu" aria-expanded={sortOpen}
+                onClick={(e) => { e.stopPropagation(); setSortOpen(o => !o); }}>
+                <span className="muted">Sortuj:</span><strong style={{ fontWeight: 600 }}>{SORTS.find(s => s.id === sort).label}</strong><Icon.Chevron />
+              </button>
+              {sortOpen && (
+                <div className="menu-pop right" role="menu">
+                  {SORTS.map(s => (
+                    <button key={s.id} type="button" role="menuitem" className={`menu-item ${sort === s.id ? 'is-on' : ''}`}
+                      onClick={() => { setSort(s.id); setSortOpen(false); }}>
+                      {s.label}{sort === s.id && <Icon.Check style={{ marginLeft: 'auto' }} />}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {hasActives && (
+          <div className="actives-row">
+            <span className="muted" style={{ fontSize: 13 }}>Aktywne:</span>
+            {activeTags.map(t => (
+              <button key={t} type="button" className="chip-n" aria-label={`Usuń filtr ${t}`} onClick={() => toggleTag(t)}>{t}<Icon.X width={12} height={12} /></button>
+            ))}
+            {format !== 'all' && <button type="button" className="chip-n" onClick={() => setFormat('all')}>{FORMAT_FILTERS.find(f => f.id === format)?.label || format}<Icon.X width={12} height={12} /></button>}
+            {minMatch > 0 && <button type="button" className="chip-n" onClick={() => setMinMatch(0)}>{minMatch}%+<Icon.X width={12} height={12} /></button>}
+            <button type="button" className="reset-link" onClick={() => { setActiveTags([]); setMinMatch(0); setFormat('all'); }}>Wyczyść</button>
+            <button type="button" className="dd" style={{ marginLeft: 'auto' }} onClick={saveAsAlert}><Icon.Bell />Zapisz jako alert</button>
+          </div>
+        )}
+
+        {isLiveSearch && searchStatus === 'pending' && (
+          <Loader text={`${useAI ? 'AI szuka najlepszych dopasowań' : 'Pobieramy świeże oferty'} dla „${searchQuery}”…${pollAttempts > 0 ? ` próba ${pollAttempts}/30` : ''}`} />
+        )}
+        {isLiveSearch && searchStatus === 'failed' && (
+          <div className="auth2-error">Wyszukiwanie nie powiodło się. Spróbuj ponownie.</div>
+        )}
+
+        {!(isLiveSearch && searchStatus === 'pending') && (
+          results.length === 0 ? (
+            <div className="empty-state">
+              <span className="empty-state-title">Brak ofert dla tych kryteriów</span>
+              <span className="muted">Spróbuj usunąć część filtrów albo wyszukać w sieci.</span>
+              <button type="button" className="btn btn-ghost" style={{ marginTop: 8 }} onClick={() => { setActiveTags([]); setMinMatch(0); setFormat('all'); setCollection('all'); }}>Pokaż wszystkie oferty</button>
+            </div>
+          ) : (
+            <>
+              <div className="panel">
+                {pagedResults.map(j => (
+                  <JobRow key={j.id} job={j} mySkills={mySkills} saved={savedIds.includes(j.id)} status={statuses[j.id]}
+                    detailed={view === 'detailed'} seen={viewed.includes(j.id)}
+                    onSave={() => onSave(j.id)}
+                    onHide={() => handleHide(j)}
+                    onOpen={() => openJob(j)} />
+                ))}
+              </div>
+              {results.length > shown ? (
+                <div className="center">
+                  <button type="button" className="btn btn-ghost" onClick={() => setShown(n => n + PAGE_STEP)}>Pokaż więcej ofert ({results.length - shown})</button>
+                </div>
+              ) : (
+                <div className="end-of-list">
+                  <span style={{ fontWeight: 600 }}>To wszystkie oferty dla tych kryteriów</span>
+                  <span className="muted" style={{ fontSize: 13 }}>Nowe pojawiają się kilka razy dziennie. Włącz alert, aby nic nie przegapić.</span>
+                  <button type="button" className="btn btn-ghost" onClick={saveAsAlert}><Icon.Bell />Ustaw alert</button>
+                </div>
+              )}
+            </>
+          )
         )}
       </section>
-    </div>
+    </>
   );
 }
 
-// ============ Saved Page ============
-function SavedPage({ user, jobs = [], savedIds, onOpenJob, onSave, fetchWithAuth }) {
-  const [savedJobs, setSavedJobs] = useStateH([]);
-  const [page, setPage] = useStateH(1);
-  const [totalCount, setTotalCount] = useStateH(0);
-  const [loading, setLoading] = useStateH(true);
-  const PAGE_SIZE = 10;
+// ============ Profile ============
+const LEVEL_SHORT = { junior: 'Junior', middle: 'Mid', senior: 'Senior', lead: 'Lead' };
+const FORMAT_SHORT = { remote: 'Zdalnie', hybrid: 'Hybrydowo', office: 'Biuro', relocation: 'Relokacja' };
+
+function ProfilePage({ user, profile, jobs = [], onSave, fetchWithAuth, onToast }) {
+  const [data, setData] = useStateH(null);
+  const [saveState, setSaveState] = useStateH('saved'); // saved | saving | error
+  const [skillInput, setSkillInput] = useStateH('');
+  const pending = useRefH({});
+  const timer = useRefH(null);
 
   useEffectH(() => {
-    if (user.isDevMock) {
-      setSavedJobs(jobs.filter(j => savedIds.includes(j.id)));
-      setTotalCount(savedIds.length);
-      setLoading(false);
-      return;
+    if (user.isDevMock) { setData(profile); return; }
+    fetchWithAuth(`${window.API_BASE}/api/users/onboarding/`)
+      .then(res => res.ok ? res.json() : Promise.reject())
+      .then(setData)
+      .catch(() => setData(profile));
+  }, []);
+
+  const flush = async () => {
+    const body = pending.current;
+    pending.current = {};
+    if (Object.keys(body).length === 0) return;
+    if (user.isDevMock) { onSave(body); setSaveState('saved'); return; }
+    try {
+      const res = await fetchWithAuth(`${window.API_BASE}/api/users/onboarding/`, { method: 'PATCH', body: JSON.stringify(body) });
+      if (!res.ok) throw new Error('save failed');
+      onSave(body);
+      setSaveState(Object.keys(pending.current).length ? 'saving' : 'saved');
+    } catch (err) {
+      setSaveState('error');
+      onToast('Nie udało się zapisać profilu. Spróbuj ponownie.');
     }
+  };
+
+  useEffectH(() => () => { clearTimeout(timer.current); flush(); }, []);
+
+  const update = (patch) => {
+    setData(prev => ({ ...prev, ...patch }));
+    Object.assign(pending.current, patch);
+    setSaveState('saving');
+    clearTimeout(timer.current);
+    timer.current = setTimeout(flush, 600);
+  };
+
+  const p = data || profile;
+  const skills = p.skills || [];
+  const formats = p.formats || [];
+  const salary = normalizeSalary(p.salary) || 15000;
+
+  const toggleSkill = (s) => update({ skills: skills.includes(s) ? skills.filter(x => x !== s) : [...skills, s] });
+  const addTyped = () => {
+    const typed = skillInput.trim();
+    if (!typed) return;
+    const known = SKILL_CATALOG.find(s => s.toLowerCase() === typed.toLowerCase());
+    const value = known || typed;
+    if (!skills.some(s => s.toLowerCase() === value.toLowerCase())) update({ skills: [...skills, value] });
+    setSkillInput('');
+  };
+
+  const suggestions = useMemoH(() => {
+    const mine = new Set(skills.map(s => String(s).toLowerCase()));
+    const freq = {};
+    jobs.forEach(j => (j.tags || []).forEach(t => { if (!mine.has(String(t).toLowerCase())) freq[t] = (freq[t] || 0) + 1; }));
+    return Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 6).map(e => e[0]);
+  }, [jobs, skills]);
+
+  const checklist = [
+    { label: 'Stanowisko', done: !!p.role, target: 'pf-role', cta: 'Dodaj' },
+    { label: 'Poziom', done: !!p.experience, target: 'pf-level', cta: 'Ustaw' },
+    { label: (skills.length >= 3 ? 'Umiejętności' : `Umiejętności — dodaj jeszcze ${3 - skills.length}`), done: skills.length >= 3, target: 'pf-skills', cta: 'Dodaj' },
+    { label: 'Format i wynagrodzenie', done: formats.length > 0 && !!p.salary, target: 'pf-format', cta: 'Ustaw' }
+  ];
+  const checkDone = checklist.filter(c => c.done).length;
+  const completeness = Math.round((checkDone / checklist.length) * 100);
+
+  const goTo = (id) => {
+    const el = document.getElementById(id);
+    if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); const f = el.querySelector('input, button'); if (f) f.focus({ preventScroll: true }); }
+  };
+
+  if (!data) return <Loader text="Wczytywanie profilu..." />;
+
+  const saveLabel = saveState === 'saving' ? 'Zapisuję…' : saveState === 'error' ? 'Błąd zapisu' : 'Zapisano';
+  const saveColor = saveState === 'saved' ? 'var(--indic)' : saveState === 'error' ? 'var(--st-rejected)' : 'var(--st-interview)';
+
+  return (
+    <>
+      <PageHead title="Profil"
+        right={<span className="st" style={{ color: 'var(--muted)' }} role="status"><span className="dot" style={{ background: saveColor }}></span>{saveLabel}</span>}>
+        <span className="muted">Na tej podstawie liczymy dopasowanie. Zmiany zapisują się od razu.</span>
+      </PageHead>
+
+      <section className="card" aria-labelledby="h-comp">
+        <div className="sec-head">
+          <h2 id="h-comp" className="h2-lg">Profil uzupełniony w {completeness}%</h2>
+          <span className="hint" style={{ fontSize: 13 }}>Pełny profil = trafniejsze oferty i więcej zaproszeń</span>
+        </div>
+        <span className="bar bar-full" style={{ height: 8 }}><span className="bar-in" style={{ width: `${completeness}%` }}></span></span>
+        <div className="checklist-grid">
+          {checklist.map(c => (
+            <div key={c.target} className={`checklist-item ${c.done ? 'is-done' : ''}`}>
+              {c.done ? <span className="okm"><Icon.Check width={12} height={12} strokeWidth={3} /></span> : <span className="nom"></span>}
+              <span>{c.label}</span>
+              {!c.done && <button type="button" className="dd" style={{ height: 30, marginLeft: 'auto' }} onClick={() => goTo(c.target)}>{c.cta}</button>}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="panel" aria-label="Dane profilu">
+        <div className="frow" id="pf-role">
+          <div className="frow-label"><span className="flabel">Stanowisko</span><span className="hint">Czego szukasz</span></div>
+          <div className="frow-body">
+            <label htmlFor="role" className="sr">Stanowisko</label>
+            <input id="role" className="input" style={{ maxWidth: 420 }} value={p.role || ''} placeholder="np. Frontend Developer"
+              onChange={e => update({ role: e.target.value })} />
+          </div>
+        </div>
+        <div className="frow" id="pf-level">
+          <div className="frow-label"><span className="flabel">Poziom</span><span className="hint">Twoje doświadczenie</span></div>
+          <div className="frow-body">
+            <div className="seg" role="group" aria-label="Poziom" style={{ alignSelf: 'flex-start' }}>
+              {EXP_LEVELS.map(l => (
+                <button key={l.id} type="button" className={p.experience === l.id ? 'on' : ''} aria-pressed={p.experience === l.id}
+                  onClick={() => update({ experience: l.id })}>{LEVEL_SHORT[l.id]}</button>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="frow" id="pf-skills">
+          <div className="frow-label"><span className="flabel">Umiejętności</span><span className="hint">{skills.length} dodanych · min. 3</span></div>
+          <div className="frow-body">
+            <div className="row gap-6" style={{ flexWrap: 'wrap' }}>
+              {skills.map(s => (
+                <button key={s} type="button" className="chip-on" aria-label={`Usuń ${s}`} onClick={() => toggleSkill(s)}>{s}<Icon.X width={12} height={12} /></button>
+              ))}
+              {skills.length === 0 && <span className="hint">Dodaj pierwszą umiejętność.</span>}
+            </div>
+            <div className="skill-add">
+              <Icon.Plus style={{ color: 'var(--muted)' }} />
+              <label htmlFor="skill-new" className="sr">Dodaj umiejętność</label>
+              <input id="skill-new" placeholder="Dodaj umiejętność i naciśnij Enter" value={skillInput}
+                onChange={e => setSkillInput(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addTyped(); } }} />
+            </div>
+            {suggestions.length > 0 && (
+              <>
+                <span className="hint">Często w Twoich ofertach:</span>
+                <div className="row gap-6" style={{ flexWrap: 'wrap' }}>
+                  {suggestions.map(s => <button key={s} type="button" className="chip-off" onClick={() => toggleSkill(s)}>+ {s}</button>)}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+        <div className="frow" id="pf-format">
+          <div className="frow-label"><span className="flabel">Format pracy</span><span className="hint">Można wybrać kilka</span></div>
+          <div className="frow-body">
+            <div className="row gap-6" style={{ flexWrap: 'wrap' }}>
+              {FORMAT_OPTS.map(f => (
+                <button key={f.id} type="button" className={`dd ${formats.includes(f.id) ? 'on' : ''}`} aria-pressed={formats.includes(f.id)}
+                  onClick={() => update({ formats: formats.includes(f.id) ? formats.filter(x => x !== f.id) : [...formats, f.id] })}>
+                  {formats.includes(f.id) && <Icon.Check />}{FORMAT_SHORT[f.id]}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="frow" id="pf-salary">
+          <div className="frow-label"><span className="flabel">Wynagrodzenie</span><span className="hint">Minimum brutto / mies.</span></div>
+          <div className="frow-body">
+            <div className="row gap-16" style={{ maxWidth: 520 }}>
+              <label htmlFor="sal" className="sr">Wynagrodzenie od</label>
+              <input id="sal" type="range" min={5000} max={40000} step={1000} value={salary} style={{ flex: 1 }}
+                onChange={e => update({ salary: +e.target.value })} />
+              <strong style={{ whiteSpace: 'nowrap', fontSize: 15 }}>od {formatPln(salary)}</strong>
+            </div>
+            <span className="hint">Oferty z widełkami poniżej tej kwoty nie pojawią się na liście Oferty.</span>
+          </div>
+        </div>
+      </section>
+    </>
+  );
+}
+
+// ============ Aplikacje (pipeline across statuses) ============
+const APP_TABS = [
+  { id: 'all', label: 'Wszystkie' },
+  { id: 'saved', label: 'Zapisane' },
+  { id: 'sent', label: 'Wysłane' },
+  { id: 'interview', label: 'Rozmowa' },
+  { id: 'offer', label: 'Oferta' },
+  { id: 'rejected', label: 'Odrzucone' }
+];
+const NEXT_STEP = {
+  saved: 'Zapisana — jeszcze nie aplikujesz',
+  sent: 'Czekasz na odpowiedź',
+  interview: 'Przygotuj się do rozmowy',
+  offer: 'Odpowiedz na ofertę',
+  rejected: 'Rekrutacja zakończona'
+};
+
+function SavedPage({ user, jobs = [], savedIds, onOpenJob, onSave, fetchWithAuth, onToast }) {
+  const [statuses, setStatus, dates] = useJobStatuses();
+  const [tab, setTab] = useStateH('all');
+  const [menuFor, setMenuFor] = useStateH(null);
+  const [loading, setLoading] = useStateH(true);
+  const [savedJobs, setSavedJobs] = useStateH([]);
+
+  useEffectH(() => {
+    if (user.isDevMock) { setSavedJobs(jobs.filter(j => savedIds.includes(j.id))); setLoading(false); return; }
     setLoading(true);
-    fetchWithAuth(`http://localhost:8000/api/users/saved-vacancies/?page=${page}&page_size=${PAGE_SIZE}`)
+    fetchWithAuth(`${window.API_BASE}/api/users/saved-vacancies/?page_size=200`)
       .then(res => res.ok ? res.json() : Promise.reject())
       .then(data => {
         const items = Array.isArray(data) ? data : (data.results || []);
         const enriched = items.map(sv => {
           const fullJob = jobs.find(j => j.id === sv.job);
-          return fullJob || { id: sv.job, title: sv.title || 'Saved Job', company: '', match: 0, tags: [], salary: '', location: '', type: '', why: '' };
+          return fullJob || { id: sv.job, title: sv.title || 'Zapisana oferta', company: '', match: 0, tags: [], salary: '', location: '', type: '', why: '', posted: '' };
         });
         setSavedJobs(enriched);
-        setTotalCount(Array.isArray(data) ? data.length : (data.count || 0));
         setLoading(false);
       })
       .catch(() => setLoading(false));
-  }, [page, savedIds.length]);
+  }, [savedIds.length]);
 
-  const totalPages = Math.ceil(totalCount / PAGE_SIZE);
-  const avgMatch = savedJobs.length ? Math.round(savedJobs.reduce((s, j) => s + (j.match || 0), 0) / savedJobs.length) : 0;
+  useEffectH(() => {
+    if (!menuFor) return undefined;
+    const close = () => setMenuFor(null);
+    document.addEventListener('click', close);
+    return () => document.removeEventListener('click', close);
+  }, [menuFor]);
+
+  const rows = useMemoH(() => savedJobs.map(j => ({ job: j, status: statuses[j.id] || 'saved' })), [savedJobs, statuses]);
+  const counts = useMemoH(() => {
+    const c = { all: rows.length, saved: 0, sent: 0, interview: 0, offer: 0, rejected: 0 };
+    rows.forEach(r => { c[r.status] = (c[r.status] || 0) + 1; });
+    return c;
+  }, [rows]);
+  const filtered = tab === 'all' ? rows : rows.filter(r => r.status === tab);
+  const inProgress = rows.filter(r => r.status !== 'rejected').length;
+  const offerRow = rows.find(r => r.status === 'offer');
+
+  const changeStatus = (jobId, status) => {
+    const previous = statuses[jobId];
+    setStatus(jobId, status);
+    setMenuFor(null);
+    onToast && onToast(`Status zmieniony na „${STATUS[status].label}”.`, 'Cofnij', () => setStatus(jobId, previous || null));
+  };
 
   return (
-    <div className="page-edit">
-      <header className="page-head">
-        <div className="col gap-4">
-          <div className="eyebrow">Saved</div>
-          <h1 className="page-hello">Your bookmarks.</h1>
-          {totalCount > 0 &&
-            <div className="page-subhello">
-              {totalCount} {totalCount === 1 ? 'role' : 'roles'} saved
-              {avgMatch > 0 && <> · avg. match <strong>{avgMatch}%</strong></>}. Open any to apply.
-            </div>
-          }
+    <>
+      <PageHead title="Aplikacje">
+        <strong>{inProgress} {plural(inProgress, 'oferta', 'oferty', 'ofert')} w toku</strong>
+        {counts.offer > 0 && <span className="muted"> · {counts.offer} {plural(counts.offer, 'oferta czeka', 'oferty czekają', 'ofert czeka')} na Twoją odpowiedź</span>}
+      </PageHead>
+
+      {offerRow && (
+        <div role="note" className="banner">
+          <span className="dot" style={{ background: 'var(--st-offer)', width: 10, height: 10 }}></span>
+          <span style={{ flex: 1 }}>
+            <strong>Masz ofertę: {offerRow.job.title}.</strong>{' '}
+            <span className="accent">{[offerRow.job.company, 'odpowiedz, gdy się zdecydujesz.'].filter(Boolean).join(' · ')}</span>
+          </span>
+          <button type="button" className="btn btn-primary" style={{ height: 38 }} onClick={() => onOpenJob(offerRow.job, rows.map(r => r.job), 'Aplikacje')}>Zobacz ofertę</button>
         </div>
-      </header>
+      )}
+
+      <div className="pill-group" role="group" aria-label="Status">
+        {APP_TABS.map(t => (
+          <button key={t.id} type="button" className={`dd ${tab === t.id ? 'on' : ''}`} aria-pressed={tab === t.id} onClick={() => setTab(t.id)}>
+            {t.id !== 'all' && <span className="dot" style={{ background: STATUS[t.id].color }}></span>}
+            {t.label} · {counts[t.id] || 0}
+          </button>
+        ))}
+      </div>
 
       {loading ? (
-        <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)' }}>Loading saved jobs...</div>
-      ) : savedJobs.length === 0 ? (
+        <Loader text="Wczytywanie zapisanych ofert..." />
+      ) : filtered.length === 0 ? (
         <div className="empty-state">
-          <div className="empty-state-title">Nothing here yet</div>
-          <div className="empty-state-text">Bookmark any role and it will appear here.</div>
+          <span className="empty-state-title">Nic tu jeszcze nie ma</span>
+          <span className="muted">Zapisz ofertę lub oznacz aplikację na stronie oferty.</span>
         </div>
       ) : (
-        <>
-          <ul className="job-list">
-            {savedJobs.map((j) =>
-              <li key={j.id}>
-                <JobCard job={j} saved
-                  onSave={() => onSave(j.id)}
-                  onOpen={() => onOpenJob(j)} />
-              </li>
-            )}
-          </ul>
-          {totalPages > 1 && (
-            <PaginationBar page={page} totalPages={totalPages} onPage={setPage} />
-          )}
-        </>
+        <div className="t-wrap">
+          <table className="t">
+            <thead>
+              <tr>
+                <th scope="col" style={{ width: '36%' }}>Oferta</th>
+                <th scope="col" style={{ width: '10%' }}>Dopas.</th>
+                <th scope="col" style={{ width: '19%' }}>Status</th>
+                <th scope="col" style={{ width: '23%' }}>Następny krok</th>
+                <th scope="col" style={{ width: '12%' }}>Zmiana</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map(({ job: j, status }) => (
+                <tr key={j.id}>
+                  <td>
+                    <span className="cell">
+                      <button type="button" className="tt" onClick={() => onOpenJob(j, filtered.map(r => r.job), 'Aplikacje')}>{j.title}</button>
+                      <span className="meta">{[j.company, j.location].filter(Boolean).join(' · ')}</span>
+                    </span>
+                  </td>
+                  <td><span style={{ fontWeight: 700, color: j.match >= 80 ? 'var(--accent)' : 'var(--muted)' }}>{j.match}%</span></td>
+                  <td className="status-cell">
+                    <button type="button" className="stbtn" aria-haspopup="menu" aria-expanded={menuFor === j.id}
+                      onClick={(e) => { e.stopPropagation(); setMenuFor(menuFor === j.id ? null : j.id); }}>
+                      <span className="dot" style={{ background: STATUS[status].color }}></span>
+                      <span style={{ flex: 1 }}>{STATUS[status].label}</span>
+                      <Icon.Chevron />
+                    </button>
+                    {menuFor === j.id && (
+                      <div className="status-menu" role="menu">
+                        {STATUS_ORDER.map(key => (
+                          <button key={key} type="button" role="menuitem" className={`menu-item ${status === key ? 'is-on' : ''}`} onClick={() => changeStatus(j.id, key)}>
+                            <span className="dot" style={{ background: STATUS[key].color }}></span>{STATUS[key].label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </td>
+                  <td><span style={{ fontSize: 13 }}>{NEXT_STEP[status]}</span></td>
+                  <td><span className="hint" style={{ fontSize: 13 }}>{dates[j.id] ? relTime(dates[j.id]) : '—'}</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
-    </div>
+      <p className="hint" style={{ textAlign: 'center', fontSize: 13 }}>Status zmieniasz tutaj albo na stronie oferty. Każdą zmianę można cofnąć.</p>
+    </>
   );
 }
 
-function PaginationBar({ page, totalPages, onPage }) {
-  if (totalPages <= 1) return null;
-  
-  const pages = [];
-  const delta = 2;
-  const left = Math.max(1, page - delta);
-  const right = Math.min(totalPages, page + delta);
-  
-  if (left > 1) { pages.push(1); if (left > 2) pages.push('...'); }
-  for (let i = left; i <= right; i++) pages.push(i);
-  if (right < totalPages) { if (right < totalPages - 1) pages.push('...'); pages.push(totalPages); }
-
-  return (
-    <div style={{
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-      gap: 6, marginTop: 32, paddingBottom: 24
-    }}>
-      <button
-        className="btn btn-ghost btn-sm"
-        disabled={page === 1}
-        onClick={() => onPage(page - 1)}
-        style={{ opacity: page === 1 ? 0.35 : 1 }}>
-        ← Prev
-      </button>
-      {pages.map((p, i) =>
-        p === '...' ? (
-          <span key={`ellipsis-${i}`} style={{ padding: '0 4px', color: 'var(--text-muted)', fontSize: 13 }}>…</span>
-        ) : (
-          <button
-            key={p}
-            className={`btn btn-sm ${p === page ? 'btn-primary' : 'btn-ghost'}`}
-            onClick={() => onPage(p)}
-            style={{ minWidth: 36 }}>
-            {p}
-          </button>
-        )
-      )}
-      <button
-        className="btn btn-ghost btn-sm"
-        disabled={page === totalPages}
-        onClick={() => onPage(page + 1)}
-        style={{ opacity: page === totalPages ? 0.35 : 1 }}>
-        Next →
-      </button>
-    </div>
-  );
-}
-
-// ============ Settings Page ============
-function SettingsPage({ user, theme, onThemeChange, onLogout }) {
+// ============ Ustawienia ============
+function SettingsPage({ user, theme, onThemeChange, onLogout, onToast, fetchWithAuth, onUserPatch, isEmployer = false }) {
+  const { visible, busy: visibleBusy, toggle: toggleVisible } = useVisibility({ user, fetchWithAuth, onUserPatch, onToast });
   const [pwOpen, setPwOpen] = useStateH(false);
   const [pwCurrent, setPwCurrent] = useStateH('');
   const [pwNew, setPwNew] = useStateH('');
   const [pwConfirm, setPwConfirm] = useStateH('');
   const [pwError, setPwError] = useStateH('');
   const [pwSuccess, setPwSuccess] = useStateH(false);
+  const [savedSearches, setSavedSearches] = useSharedLocal('ns_saved_searches', []);
+  const [threshold, setThreshold] = useSharedLocal('ns_notif_threshold', 70);
+  const [emailDigest, setEmailDigest] = useSharedLocal('ns_email_digest', true);
+
+  const toggleSearchNotify = (id) => setSavedSearches(prev => prev.map(s => s.id === id ? { ...s, notify: !s.notify } : s));
+  const removeSearch = (id) => setSavedSearches(prev => prev.filter(s => s.id !== id));
 
   const handlePasswordSubmit = async (e) => {
     e.preventDefault();
-    setPwError('');
-    setPwSuccess(false);
-    
-    if (!pwCurrent || !pwNew || !pwConfirm) {
-      setPwError('Please fill in all fields.');
-      return;
-    }
-    if (pwNew !== pwConfirm) {
-      setPwError('New passwords do not match.');
-      return;
-    }
-    if (pwNew.length < 8) {
-      setPwError('New password must be at least 8 characters.');
-      return;
-    }
+    setPwError(''); setPwSuccess(false);
+
+    if (!pwCurrent || !pwNew || !pwConfirm) { setPwError('Wypełnij wszystkie pola.'); return; }
+    if (pwNew !== pwConfirm) { setPwError('Nowe hasła nie są identyczne.'); return; }
+    if (pwNew.length < 8) { setPwError('Nowe hasło musi mieć min. 8 znaków.'); return; }
 
     try {
       const token = localStorage.getItem('access_token');
-      const res = await fetch('http://127.0.0.1:8000/api/users/change-password/', {
+      const res = await fetch(`${window.API_BASE}/api/users/change-password/`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ 
-          old_password: pwCurrent, 
-          new_password: pwNew 
-        })
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ old_password: pwCurrent, new_password: pwNew })
       });
-
       const data = await res.json();
-
       if (!res.ok) {
-        const errorMsg = data.old_password?.[0] || data.new_password?.[0] || 'Failed to change password.';
+        const errorMsg = data.old_password?.[0] || data.new_password?.[0] || 'Nie udało się zmienić hasła.';
         throw new Error(errorMsg);
       }
-
       setPwSuccess(true);
-      setPwCurrent(''); 
-      setPwNew(''); 
-      setPwConfirm('');
+      setPwCurrent(''); setPwNew(''); setPwConfirm('');
     } catch (err) {
       setPwError(err.message);
     }
   };
 
+  const SRow = ({ label, hint, children }) => (
+    <div className="srow2">
+      <div className="srow2-text"><span className="label">{label}</span>{hint && <span className="hint">{hint}</span>}</div>
+      {children}
+    </div>
+  );
+
   return (
-    <div className="page-edit">
-      <header className="page-head">
-        <div className="col gap-4">
-          <div className="eyebrow">Settings</div>
-          <h1 className="page-hello">Preferences.</h1>
-        </div>
-      </header>
+    <>
+      <PageHead title="Ustawienia">
+        <span className="muted">{isEmployer ? 'Wygląd i konto.' : 'Powiadomienia, prywatność i konto.'}</span>
+      </PageHead>
 
-      <section className="settings-section">
-        <div className="settings-group">
-          <div className="settings-group-title">Appearance</div>
-          <div className="settings-row">
-            <div className="settings-row-info">
-              <div className="settings-row-label">Theme</div>
-              <div className="settings-row-sub">Choose how NextStep looks</div>
-            </div>
-            <div className="settings-theme-toggle">
-              <button
-                className={`settings-theme-btn ${theme === 'light' ? 'is-on' : ''}`}
-                onClick={() => onThemeChange('light')}>
-                <Icon.Sun /> Light
-              </button>
-              <button
-                className={`settings-theme-btn ${theme === 'dark' ? 'is-on' : ''}`}
-                onClick={() => onThemeChange('dark')}>
-                <Icon.Moon /> Dark
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div className="settings-group">
-          <div className="settings-group-title">Account</div>
-          <div className="settings-row">
-            <div className="settings-row-info">
-              <div className="settings-row-label">{user.name || user.username}</div>
-              <div className="settings-row-sub">{user.email}</div>
-            </div>
-          </div>
-
-          <div className="settings-row settings-row-expandable" style={{flexDirection: 'column', alignItems: 'stretch', gap: 0}}>
-            <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between'}}
-                 onClick={() => { setPwOpen(o => !o); setPwError(''); setPwSuccess(false); }}>
-              <div className="settings-row-info">
-                <div className="settings-row-label">Change password</div>
-                <div className="settings-row-sub">Update your account password</div>
+      {!isEmployer && (
+        <section className="panel" aria-label="Alerty i powiadomienia">
+          <div className="ph"><h2 className="h2-md">Alerty i powiadomienia</h2></div>
+          {savedSearches.length === 0 && (
+            <SRow label="Zapisane wyszukiwania" hint="Brak zapisanych wyszukiwań. Użyj „Zapisz jako alert” na liście ofert." />
+          )}
+          {savedSearches.map(s => (
+            <SRow key={s.id} label={s.q} hint={`Zapisane wyszukiwanie${s.format && s.format !== 'all' ? ` · ${s.format}` : ''} · ${s.minMatch}%+`}>
+              <div className="row gap-10">
+                <button type="button" className="ico plain" aria-label={`Usuń alert ${s.q}`} onClick={() => removeSearch(s.id)}><Icon.X /></button>
+                <Toggle on={!!s.notify} label={`Powiadomienia: ${s.q}`} onClick={() => toggleSearchNotify(s.id)} />
               </div>
-              <button className="btn btn-ghost btn-sm" type="button"
-                      onClick={e => { e.stopPropagation(); setPwOpen(o => !o); setPwError(''); setPwSuccess(false); }}>
-                {pwOpen ? 'Cancel' : 'Change'}
-              </button>
+            </SRow>
+          ))}
+          <SRow label="Powiadamiaj od dopasowania" hint="Niżej nie będziemy przeszkadzać">
+            <div className="seg" role="group" aria-label="Próg">
+              {[70, 80, 90].map(v => (
+                <button key={v} type="button" className={threshold === v ? 'on' : ''} aria-pressed={threshold === v} onClick={() => setThreshold(v)}>{v}%</button>
+              ))}
             </div>
+          </SRow>
+          <SRow label="Podsumowanie na e-mail" hint="Najlepsze nowe oferty raz dziennie, tylko gdy są nowe">
+            <Toggle on={emailDigest} label="Podsumowanie na e-mail" onClick={() => setEmailDigest(v => !v)} />
+          </SRow>
+        </section>
+      )}
 
-            {pwOpen && (
-              <form onSubmit={handlePasswordSubmit} style={{display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 16}}>
-                <input
-                  className="auth2-input"
-                  type="password"
-                  placeholder="Current password"
-                  value={pwCurrent}
-                  onChange={e => setPwCurrent(e.target.value)}
-                  autoComplete="current-password"
-                />
-                <input
-                  className="auth2-input"
-                  type="password"
-                  placeholder="New password"
-                  value={pwNew}
-                  onChange={e => setPwNew(e.target.value)}
-                  autoComplete="new-password"
-                />
-                <input
-                  className="auth2-input"
-                  type="password"
-                  placeholder="Confirm new password"
-                  value={pwConfirm}
-                  onChange={e => setPwConfirm(e.target.value)}
-                  autoComplete="new-password"
-                />
-                {pwError && <div className="auth2-error">{pwError}</div>}
-                {pwSuccess && <div style={{fontSize: 13, color: 'var(--accent-strong)', textAlign: 'center', padding: '6px 0'}}>Password updated successfully.</div>}
-                <button className="auth2-cta" type="submit">Save new password</button>
-              </form>
-            )}
+      {!isEmployer && (
+        <section className="panel" aria-label="Prywatność">
+          <div className="ph"><h2 className="h2-md">Prywatność</h2></div>
+          <SRow label="Widoczny dla pracodawców" hint="Firmy widzą anonimową kartę. Imię, e-mail i CV dopiero po Twojej zgodzie.">
+            <Toggle on={visible} label="Widoczny dla pracodawców" disabled={visibleBusy} onClick={toggleVisible} />
+          </SRow>
+          <p className="panel-note">Dopasowanie liczy formuła; AI tylko rekomenduje — decyzję podejmuje człowiek.</p>
+        </section>
+      )}
+
+      <section className="panel" aria-label="Wygląd">
+        <div className="ph"><h2 className="h2-md">Wygląd</h2></div>
+        <SRow label="Motyw" hint="Ciemny jest wygodniejszy wieczorem">
+          <div className="seg" role="group" aria-label="Motyw">
+            <button type="button" className={theme === 'light' ? 'on' : ''} aria-pressed={theme === 'light'} onClick={() => onThemeChange('light')}><Icon.Sun width={14} height={14} />Jasny</button>
+            <button type="button" className={theme === 'dark' ? 'on' : ''} aria-pressed={theme === 'dark'} onClick={() => onThemeChange('dark')}><Icon.Moon width={14} height={14} />Ciemny</button>
           </div>
+        </SRow>
+      </section>
 
-          <div className="settings-row">
-            <div className="settings-row-info">
-              <div className="settings-row-label">Sign out</div>
-              <div className="settings-row-sub">Log out of your account</div>
+      <section className="panel" aria-label="Konto">
+        <div className="ph"><h2 className="h2-md">Konto</h2></div>
+        <SRow label={user.name || user.username || 'Konto'} hint={user.email} />
+        <SRow label="Zmień hasło" hint="Zaktualizuj hasło do konta">
+          <button className="dd" type="button" onClick={() => { setPwOpen(o => !o); setPwError(''); setPwSuccess(false); }}>
+            {pwOpen ? 'Anuluj' : 'Zmień'}
+          </button>
+        </SRow>
+        {pwOpen && (
+          <form onSubmit={handlePasswordSubmit} className="pw-form">
+            <input className="input" type="password" placeholder="Aktualne hasło" aria-label="Aktualne hasło" value={pwCurrent} onChange={e => setPwCurrent(e.target.value)} autoComplete="current-password" />
+            <input className="input" type="password" placeholder="Nowe hasło" aria-label="Nowe hasło" value={pwNew} onChange={e => setPwNew(e.target.value)} autoComplete="new-password" />
+            <input className="input" type="password" placeholder="Potwierdź nowe hasło" aria-label="Potwierdź nowe hasło" value={pwConfirm} onChange={e => setPwConfirm(e.target.value)} autoComplete="new-password" />
+            {pwError && <div className="auth2-error">{pwError}</div>}
+            {pwSuccess && <div className="pw-ok">Hasło zmienione.</div>}
+            <button className="btn btn-primary" type="submit">Zapisz nowe hasło</button>
+          </form>
+        )}
+        <SRow label="Wyloguj się" hint="Na tym urządzeniu">
+          <button type="button" className="dd" onClick={onLogout}>Wyloguj</button>
+        </SRow>
+      </section>
+    </>
+  );
+}
+
+// ============ Zaproszenia (candidate side) ============
+const INVITE_KIND_LABEL = { interview: 'Rozmowa', test: 'Test' };
+const INVITE_STATUS_LABEL = {
+  pending:   { label: 'Oczekuje',  color: 'var(--st-interview)' },
+  accepted:  { label: 'Przyjęte',  color: 'var(--st-offer)' },
+  declined:  { label: 'Odrzucone', color: 'var(--st-rejected)' },
+  withdrawn: { label: 'Wycofane',  color: 'var(--st-saved)' }
+};
+const EXP_LABEL_I = { junior: 'Junior', middle: 'Mid-level', senior: 'Senior', lead: 'Lead / Expert' };
+const FORMAT_LABEL_I = { remote: 'Zdalnie', hybrid: 'Hybrydowo', office: 'Biuro', relocation: 'Otwarty na relokację' };
+
+function InvitationsPage({ user, profile, fetchWithAuth, onToast, onChanged, onUserPatch }) {
+  const [items, setItems] = useStateH([]);
+  const [loading, setLoading] = useStateH(true);
+  const [busyId, setBusyId] = useStateH(null);
+  const [confirmFor, setConfirmFor] = useStateH(null);
+  const [cvText, setCvText] = useStateH('');
+  const { visible, busy: visibleBusy, toggle: toggleVisible } = useVisibility({ user, fetchWithAuth, onUserPatch, onToast });
+
+  const load = () => {
+    setLoading(true);
+    return fetchWithAuth(`${window.API_BASE}/api/users/invitations/`)
+      .then(res => res.ok ? res.json() : Promise.reject())
+      .then(data => { setItems(Array.isArray(data) ? data : []); onChanged && onChanged(data); })
+      .catch(() => onToast('Nie udało się wczytać zaproszeń.'))
+      .finally(() => setLoading(false));
+  };
+
+  useEffectH(() => {
+    load();
+    fetchWithAuth(`${window.API_BASE}/api/users/my-cv/`)
+      .then(res => res.ok ? res.json() : null)
+      .then(data => setCvText((data && data.cv_text) || ''))
+      .catch(() => {});
+  }, []);
+
+  const respond = async (inv, accept) => {
+    setBusyId(inv.id);
+    try {
+      const res = await fetchWithAuth(`${window.API_BASE}/api/users/invitations/${inv.id}/respond/`, {
+        method: 'POST',
+        body: JSON.stringify({ accept })
+      });
+      if (res.ok) {
+        const updated = await res.json();
+        const next = items.map(i => i.id === inv.id ? updated : i);
+        setItems(next);
+        onChanged && onChanged(next);
+        onToast(accept ? `Przyjęto zaproszenie od ${inv.company}. Firma zobaczy Twój pełny profil.` : `Odrzucono zaproszenie od ${inv.company}.`);
+      } else if (res.status === 409) {
+        onToast('Na to zaproszenie już odpowiedziano.');
+        load();
+      } else {
+        onToast('Nie udało się zapisać odpowiedzi. Spróbuj ponownie.');
+      }
+    } catch (err) {
+      onToast('Brak połączenia z serwerem.');
+    } finally {
+      setBusyId(null);
+      setConfirmFor(null);
+    }
+  };
+
+  const shared = [
+    ['Imię i nazwisko', user.name || user.username || '—'],
+    ['E-mail', user.email || '—'],
+    ['Stanowisko', profile.role || '—'],
+    ['Poziom', EXP_LABEL_I[profile.experience] || '—'],
+    ['Formaty pracy', (profile.formats || []).map(f => FORMAT_LABEL_I[f] || f).join(', ') || '—'],
+    ['Umiejętności', (profile.skills || []).join(', ') || '—'],
+    ['CV', cvText ? `Tak (${cvText.length} znaków)` : 'Brak dodanego CV']
+  ];
+
+  const pendingItems = items.filter(i => i.status === 'pending');
+  const earlier = items.filter(i => i.status !== 'pending');
+
+  const InviteCard = ({ inv }) => {
+    const st = INVITE_STATUS_LABEL[inv.status] || INVITE_STATUS_LABEL.pending;
+    return (
+      <article className="card" style={{ gap: 12 }}>
+        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
+          <div className="col" style={{ gap: 2 }}>
+            <span className="row gap-8"><strong style={{ fontSize: 16 }}>{inv.company}</strong><span className="kind">{INVITE_KIND_LABEL[inv.kind] || inv.kind}</span></span>
+            <span className="meta">{inv.job_title}</span>
+          </div>
+          <span className="st"><span className="dot" style={{ background: st.color }}></span>{st.label}</span>
+        </div>
+        {inv.message && <p className="inv-msg">„{inv.message}”</p>}
+        {inv.status === 'pending' && (
+          <div className="row gap-8" style={{ flexWrap: 'wrap' }}>
+            <button type="button" className="btn btn-primary" style={{ height: 40 }} disabled={busyId === inv.id} onClick={() => setConfirmFor(inv)}>Przyjmij</button>
+            <button type="button" className="btn btn-ghost" style={{ height: 40 }} disabled={busyId === inv.id} onClick={() => respond(inv, false)}>Odrzuć</button>
+            <span className="hint" style={{ alignSelf: 'center' }}>Po przyjęciu firma zobaczy Twoje imię, e-mail i CV.</span>
+          </div>
+        )}
+      </article>
+    );
+  };
+
+  return (
+    <>
+      <PageHead title="Zaproszenia">
+        <strong>{pendingItems.length} {plural(pendingItems.length, 'czeka', 'czekają', 'czeka')} na odpowiedź</strong>
+        <span className="muted"> · firmy znalazły Cię po anonimowym profilu</span>
+      </PageHead>
+
+      <div className="split" style={{ gap: 24 }}>
+        <div className="split-main">
+          {loading && <Loader text="Wczytywanie zaproszeń…" />}
+          {!loading && items.length === 0 && (
+            <div className="empty-state">
+              <div className="empty-state-title">Brak zaproszeń</div>
+              <span className="muted">Włącz „Widoczny dla pracodawców”, aby pracodawcy mogli Cię znaleźć.</span>
             </div>
-            <button className="btn btn-ghost btn-sm" onClick={onLogout}>Sign out</button>
+          )}
+          {pendingItems.length > 0 && (
+            <>
+              <h2 className="h2-md">Czeka na Ciebie</h2>
+              {pendingItems.map(inv => <InviteCard key={inv.id} inv={inv} />)}
+            </>
+          )}
+          {earlier.length > 0 && (
+            <>
+              <h2 className="h2-md" style={{ marginTop: pendingItems.length ? 10 : 0 }}>Wcześniej</h2>
+              {earlier.map(inv => <InviteCard key={inv.id} inv={inv} />)}
+            </>
+          )}
+        </div>
+
+        <aside className="split-side">
+          <section className="card" aria-labelledby="h-vis">
+            <div className="row" style={{ justifyContent: 'space-between', gap: 12 }}>
+              <h2 id="h-vis" className="h2-md">Widoczny dla pracodawców</h2>
+              <Toggle on={visible} label="Widoczny dla pracodawców" disabled={visibleBusy} onClick={toggleVisible} />
+            </div>
+            <p className="muted" style={{ fontSize: 13 }}>Firmy widzą tylko anonimową kartę:</p>
+            <ul className="privacy-list">
+              <li>poziom i umiejętności,</li>
+              <li>krótkie podsumowanie,</li>
+              <li>dopasowanie do ich oferty.</li>
+            </ul>
+            <p className="muted" style={{ fontSize: 13 }}>Imię, e-mail i CV — dopiero gdy przyjmiesz zaproszenie.</p>
+            <p className="note-line"><Icon.Shield style={{ flexShrink: 0 }} />AI tylko rekomenduje — decyzję podejmuje człowiek.</p>
+          </section>
+        </aside>
+      </div>
+
+      {confirmFor && (
+        <div className="modal-overlay" onClick={() => setConfirmFor(null)}>
+          <div className="modal-card" role="dialog" aria-modal="true" aria-labelledby="h-confirm" onClick={(e) => e.stopPropagation()}>
+            <h2 id="h-confirm" style={{ fontSize: 22 }}>Co zobaczy {confirmFor.company}</h2>
+            <p className="muted" style={{ fontSize: 13, margin: '8px 0 14px' }}>
+              Po przyjęciu zaproszenia firma zobaczy Twój pełny profil. Do tej pory widziała tylko anonimową kartę.
+            </p>
+            <div className="info-rows">
+              {shared.map(([label, value]) => (
+                <div key={label} className="info-row"><span>{label}</span><span>{value}</span></div>
+              ))}
+            </div>
+            <p className="muted" style={{ fontSize: 12, margin: '12px 0 0' }}>
+              Dostęp działa, dopóki Twój profil jest widoczny dla pracodawców. Możesz to wyłączyć w Ustawieniach.
+            </p>
+            <div className="row gap-8" style={{ justifyContent: 'flex-end', marginTop: 16 }}>
+              <button type="button" className="btn btn-ghost" onClick={() => setConfirmFor(null)}>Anuluj</button>
+              <button type="button" className="btn btn-primary" disabled={busyId === confirmFor.id}
+                onClick={() => respond(confirmFor, true)}>Przyjmij i udostępnij</button>
+            </div>
           </div>
         </div>
-      </section>
+      )}
+    </>
+  );
+}
+
+// ============ Rekomendacje — fullscreen vertical feed ============
+function RecommendationsFeed({ jobs = [], mySkills = [], savedIds, onSave, onClose, onOpenJob }) {
+  const [hidden, hideJob] = useHiddenJobs();
+  const [tab, setTab] = useStateH('all'); // all | new
+
+  const cards = useMemoH(() => {
+    let list = [...jobs].sort((a, b) => b.match - a.match);
+    if (tab === 'new') list = list.filter(j => j.featured);
+    return list.slice(0, 40);
+  }, [jobs, tab]);
+
+  useEffectH(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  if (cards.length === 0) {
+    return (
+      <div className="feed-overlay">
+        <div className="feed-scroll" style={{ display: 'flex' }}>
+          <div className="feed-slide">
+            <div className="feed-empty">
+              <h2>Brak ofert do pokazania</h2>
+              <span style={{ color: '#B7BFBA' }}>Wróć, gdy pojawią się nowe dopasowania.</span>
+              <button type="button" className="btn btn-ghost" onClick={onClose} style={{ color: '#F3F5F4', borderColor: 'rgba(255,255,255,0.2)' }}>Zamknij</button>
+            </div>
+          </div>
+        </div>
+        <button type="button" className="feed-close" aria-label="Zamknij" style={{ position: 'absolute', top: 16, right: 24 }} onClick={onClose}><Icon.X /></button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="feed-overlay">
+      <div className="feed-scroll">
+        {cards.map((c) => {
+          const { have, miss } = splitSkills(c, mySkills);
+          const isHidden = hidden.includes(c.id);
+          const isSaved = savedIds.includes(c.id);
+          return (
+            <section key={c.id} className="feed-slide">
+              <div className="feed-slide-inner">
+                <div className={`feed-card ${isHidden ? 'is-hidden-dim' : ''}`}>
+                  <span className="feed-reason"><Icon.Spark width={12} height={12} />Dopasowano do Twojego profilu</span>
+                  <div className="feed-match">
+                    <span className="pct">{c.match}%</span>
+                    <span className="lbl">dopasowania</span>
+                  </div>
+                  <h2 className="feed-title">{c.title}</h2>
+                  <span className="feed-meta">{[c.company, c.location, c.type, c.posted].filter(Boolean).join(' · ')}</span>
+                  <span className="feed-salary">{c.salary}</span>
+                  <div className="feed-skills">
+                    {have.slice(0, 4).map(k => <span key={k} className="feed-skill-have"><Icon.Check width={12} height={12} />{k}</span>)}
+                    {miss.slice(0, 3).map(k => <span key={k} className="feed-skill-miss">{k}</span>)}
+                  </div>
+                  <p className="feed-why">{c.why}</p>
+                  {c.featured && <div className="feed-badges"><span>NOWA</span></div>}
+                  {isHidden && <div className="feed-hidden-overlay">Ukryto — pokażemy mniej takich ofert</div>}
+                </div>
+                <div className="feed-actions">
+                  <button type="button" className="feed-action-btn" onClick={() => onSave(c.id)}>
+                    <span className={`circle ${isSaved ? 'is-mint' : ''}`}>{isSaved ? <Icon.Check width={20} height={20} /> : <Icon.Plus width={20} height={20} />}</span>
+                    <span className="lbl">{isSaved ? 'Zapisano' : 'Zapisz'}</span>
+                  </button>
+                  <button type="button" className="feed-action-btn" onClick={() => hideJob(c.id)}>
+                    <span className="circle"><Icon.X width={20} height={20} /></span><span className="lbl">Nie dla mnie</span>
+                  </button>
+                  <button type="button" className="feed-action-btn" onClick={() => onOpenJob(c)}>
+                    <span className="circle" style={{ fontWeight: 700, fontSize: 18 }}>i</span><span className="lbl">Szczegóły</span>
+                  </button>
+                  <button type="button" className="feed-action-btn" onClick={() => c.url && window.open(c.url, '_blank')}>
+                    <span className="circle is-light"><Icon.External width={20} height={20} /></span><span className="lbl">Aplikuj</span>
+                  </button>
+                </div>
+              </div>
+            </section>
+          );
+        })}
+      </div>
+
+      <div className="feed-topbar">
+        <Logo size={22} dark />
+        <div className="feed-tabs">
+          <button type="button" className={tab === 'all' ? 'is-on' : ''} onClick={() => setTab('all')}>Wszystkie</button>
+          <button type="button" className={tab === 'new' ? 'is-on' : ''} onClick={() => setTab('new')}>Nowe</button>
+        </div>
+        <div className="row gap-12">
+          <span className="feed-counter">{cards.length} ofert</span>
+          <button type="button" className="feed-close" aria-label="Zamknij" onClick={onClose}><Icon.X /></button>
+        </div>
+      </div>
+      <div className="feed-hints">↑ ↓ przewijaj · ESC zamknij</div>
     </div>
   );
 }
 
-Object.assign(window, { HomePage, SearchPage, ProfilePage, SavedPage, SettingsPage });
+Object.assign(window, { HomePage, SearchPage, ProfilePage, SavedPage, SettingsPage, InvitationsPage, RecommendationsFeed, PageHead, Toggle, COLLECTIONS, APP_TABS, readLocal, writeLocal, useJobStatuses, useHiddenJobs, useViewedJobs });

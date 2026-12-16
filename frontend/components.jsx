@@ -1,310 +1,593 @@
 /* global React */
 const { useState, useEffect, useMemo, useRef } = React;
 
-// ============ Icons ============
+// ============ Icons (inline SVG, no emoji — DESIGN.md §11) ============
+const svgBase = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
 const Icon = {
-  Search: (p) => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>,
-  Home: (p) => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M3 11.5 12 4l9 7.5" /><path d="M5 10v10h14V10" /></svg>,
-  Spark: (p) => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8" /></svg>,
-  Profile: (p) => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><circle cx="12" cy="8" r="4" /><path d="M4 21c.8-4.4 4.1-7 8-7s7.2 2.6 8 7" /></svg>,
-  Saved: (p) => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M6 4h12v17l-6-4-6 4z" /></svg>,
-  Bell: (p) => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M6 8a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7" /><path d="M10 20a2 2 0 0 0 4 0" /></svg>,
-  Pin: (p) => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M12 13v8" /><path d="M5 8a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4l-2 5H7L5 8z" /></svg>,
-  Money: (p) => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /></svg>,
-  Clock: (p) => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>,
-  Arrow: (p) => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></svg>,
-  Check: (p) => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M20 6 9 17l-5-5" /></svg>,
-  Bookmark: (p) => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M6 4h12v17l-6-4-6 4z" /></svg>,
-  X: (p) => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M18 6 6 18M6 6l12 12" /></svg>,
-  Filter: (p) => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M3 5h18" /><path d="M6 12h12" /><path d="M10 19h4" /></svg>,
-  AI: (p) => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p} style={{ stroke: "rgb(0, 0, 0)" }}><path d="M12 2v3M12 19v3M5 12H2M22 12h-3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" style={{ stroke: "rgb(0, 0, 0)" }} /><circle cx="12" cy="12" r="4" /></svg>,
-  Settings: (p) => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>,
-  Moon: (p) => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>,
-  Sun: (p) => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+  Search: (p) => <svg width="16" height="16" {...svgBase} {...p}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>,
+  Home: (p) => <svg width="16" height="16" {...svgBase} {...p}><path d="M3 11.5 12 4l9 7.5" /><path d="M5 10v10h14V10" /></svg>,
+  Briefcase: (p) => <svg width="16" height="16" {...svgBase} {...p}><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg>,
+  Profile: (p) => <svg width="16" height="16" {...svgBase} {...p}><circle cx="12" cy="8" r="4" /><path d="M4 21c.8-4.4 4.1-7 8-7s7.2 2.6 8 7" /></svg>,
+  Saved: (p) => <svg width="16" height="16" {...svgBase} {...p}><path d="M6 4h12v17l-6-4-6 4z" /></svg>,
+  Bookmark: (p) => <svg width="14" height="14" {...svgBase} {...p}><path d="M6 4h12v17l-6-4-6 4z" /></svg>,
+  Bell: (p) => <svg width="14" height="14" {...svgBase} {...p}><path d="M6 8a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7" /><path d="M10 20a2 2 0 0 0 4 0" /></svg>,
+  Arrow: (p) => <svg width="14" height="14" {...svgBase} {...p}><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></svg>,
+  ArrowLeft: (p) => <svg width="16" height="16" {...svgBase} {...p}><path d="M19 12H5" /><path d="m11 18-6-6 6-6" /></svg>,
+  Check: (p) => <svg width="14" height="14" {...svgBase} {...p}><path d="M20 6 9 17l-5-5" /></svg>,
+  X: (p) => <svg width="16" height="16" {...svgBase} {...p}><path d="M18 6 6 18M6 6l12 12" /></svg>,
+  Plus: (p) => <svg width="14" height="14" {...svgBase} {...p}><path d="M12 5v14M5 12h14" /></svg>,
+  Chevron: (p) => <svg width="14" height="14" {...svgBase} {...p}><path d="m6 9 6 6 6-6" /></svg>,
+  Filter: (p) => <svg width="14" height="14" {...svgBase} {...p}><path d="M3 5h18" /><path d="M6 12h12" /><path d="M10 19h4" /></svg>,
+  External: (p) => <svg width="14" height="14" {...svgBase} {...p}><path d="M14 4h6v6" /><path d="M20 4 10 14" /><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5" /></svg>,
+  Play: (p) => <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...p}><path d="M7 4v16l13-8z" /></svg>,
+  Spark: (p) => <svg width="14" height="14" {...svgBase} {...p}><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8" /></svg>,
+  AI: (p) => <svg width="16" height="16" {...svgBase} {...p}><path d="M12 2v3M12 19v3M5 12H2M22 12h-3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" /><circle cx="12" cy="12" r="4" /></svg>,
+  Settings: (p) => <svg width="16" height="16" {...svgBase} {...p}><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1" /></svg>,
+  Mail: (p) => <svg width="16" height="16" {...svgBase} {...p}><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg>,
+  Building: (p) => <svg width="16" height="16" {...svgBase} {...p}><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M9 8h2M13 8h2M9 12h2M13 12h2M10 21v-4h4v4" /></svg>,
+  Shield: (p) => <svg width="14" height="14" {...svgBase} {...p}><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z" /></svg>,
+  Bolt: (p) => <svg width="16" height="16" {...svgBase} {...p}><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></svg>,
+  Moon: (p) => <svg width="16" height="16" {...svgBase} {...p}><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" /></svg>,
+  Sun: (p) => <svg width="16" height="16" {...svgBase} {...p}><circle cx="12" cy="12" r="5" /><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" /></svg>,
+  Chat: (p) => <svg width="16" height="16" {...svgBase} {...p}><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" /></svg>,
+  Send: (p) => <svg width="16" height="16" {...svgBase} {...p}><path d="m22 2-7 20-4-9-9-4Z" /><path d="M22 2 11 13" /></svg>,
+  Edit: (p) => <svg width="14" height="14" {...svgBase} {...p}><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z" /></svg>,
+  Trash: (p) => <svg width="14" height="14" {...svgBase} {...p}><path d="M3 6h18" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg>,
+  Refresh: (p) => <svg width="14" height="14" {...svgBase} {...p}><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" /><path d="M16 16h5v5" /></svg>,
+  ListPlus: (p) => <svg width="16" height="16" {...svgBase} {...p}><path d="M11 12H3M16 6H3M16 18H3M18 9v6M21 12h-6" /></svg>
 };
 
-// ============ Logo ============
-function Logo({ size = 28 }) {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-      <img src="assets/logo.svg" alt="NextStep" height={size} style={{ height: size, width: 'auto', display: 'block' }} />
-      <div style={{ fontWeight: 700, fontSize: 17, letterSpacing: '-0.02em' }}>NextStep</div>
-    </div>);
+// ============ Status helpers (DESIGN.md §2 — application status colors, lighter tints on dark) ============
+const STATUS = {
+  saved:     { label: 'Zapisana',  color: 'var(--st-saved)' },
+  sent:      { label: 'Wysłana',   color: 'var(--st-sent)' },
+  interview: { label: 'Rozmowa',   color: 'var(--st-interview)' },
+  offer:     { label: 'Oferta',    color: 'var(--st-offer)' },
+  rejected:  { label: 'Odrzucona', color: 'var(--st-rejected)' }
+};
+const STATUS_ORDER = ['saved', 'sent', 'interview', 'offer', 'rejected'];
+
+const EMPLOYER_STATUS = {
+  pending:  { label: 'Oczekuje na weryfikację', color: 'var(--st-interview)' },
+  verified: { label: 'Zweryfikowane',           color: 'var(--st-offer)' },
+  rejected: { label: 'Odrzucone',               color: 'var(--st-rejected)' }
+};
+
+// ============ Helpers ============
+// "2026-12-14T18:14:34Z" -> "2 godz. temu"; anything that is not a date is returned as is.
+function relTime(value) {
+  if (!value) return '';
+  const ts = Date.parse(value);
+  if (Number.isNaN(ts)) return String(value);
+  const mins = Math.max(0, Math.round((Date.now() - ts) / 60000));
+  if (mins < 1) return 'przed chwilą';
+  if (mins < 60) return `${mins} min temu`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours} godz. temu`;
+  const days = Math.round(hours / 24);
+  if (days === 1) return 'wczoraj';
+  if (days < 14) return `${days} dni temu`;
+  if (days < 60) return `${Math.round(days / 7)} tyg. temu`;
+  return `${Math.round(days / 30)} mies. temu`;
 }
 
-// ============ Match Meter ============
-function MatchMeter({ pct = 80, size = 44, stroke = 4 }) {
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
-  const dash = c * (1 - pct / 100);
+// Splits job tags into the ones the user has and the missing ones (case-insensitive).
+function splitSkills(job, mySkills) {
+  const mine = new Set((mySkills || []).map((s) => String(s).toLowerCase()));
+  const tags = job.tags || [];
+  return {
+    have: tags.filter((t) => mine.has(String(t).toLowerCase())),
+    miss: tags.filter((t) => !mine.has(String(t).toLowerCase()))
+  };
+}
+
+// Salaries older than the v5 slider were stored divided by 10 (e.g. 200 meant 2 000 zł).
+function normalizeSalary(value) {
+  const n = Number(value) || 0;
+  return n > 0 && n < 1000 ? n * 10 : n;
+}
+function formatPln(value) {
+  return `${Number(value).toLocaleString('pl-PL').replace(/ /g, ' ')} zł`;
+}
+
+// Same four checks as the Profil screen checklist.
+function profileCompleteness(p) {
+  const done = [
+    !!p.role,
+    !!p.experience,
+    (p.skills || []).length >= 3,
+    (p.formats || []).length > 0 && !!p.salary
+  ].filter(Boolean).length;
+  return Math.round((done / 4) * 100);
+}
+
+function plural(n, one, few, many) {
+  if (n === 1) return one;
+  const last = n % 10;
+  const lastTwo = n % 100;
+  if (last >= 2 && last <= 4 && !(lastTwo >= 12 && lastTwo <= 14)) return few;
+  return many;
+}
+
+function initialsOf(user) {
+  return (user.name || user.username || user.email || '?').split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase();
+}
+
+// ============ Logo ============
+function Logo({ size = 28, dark = false }) {
+  // Wordmark "NextStep" with the snake as the S; the snake alone is shown where space is tight (see .logo-mark in styles.css)
+  const v = dark ? '-white' : '';
+  const h = Math.round(size * 0.85);
   return (
-    <div className="meter" style={{ width: size, height: size }}>
-      <svg width={size} height={size}>
-        <circle className="track" cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke} fill="none" />
-        <circle className="fill" cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke} fill="none"
-          strokeLinecap="round" strokeDasharray={c} strokeDashoffset={dash} />
-      </svg>
-      <div className="label">{pct}%</div>
-    </div>);
+    <div className="logo-row">
+      <img className="logo-word" src={`assets/logo-wordmark${v}.svg`} alt="NextStep" style={{ height: h, width: 'auto', display: 'block' }} />
+      <img className="logo-mark" src={`assets/logo-mark${v}.svg`} alt="NextStep" style={{ height: size, width: 'auto' }} />
+    </div>
+  );
 }
 
 // ============ Avatar ============
 function Avatar({ name = 'AB', size = 36 }) {
-  const initials = name.split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase();
-  return <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.36, backgroundColor: "rgb(222, 222, 222)", color: "rgb(0, 0, 0)" }}>{initials}</span>;
+  const initials = (name || '?').split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase();
+  return <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.36 }}>{initials}</span>;
 }
 
-// ============ Chip ============
-function Chip({ on, onClick, children, removable, onRemove }) {
+// ============ Match column (big % + coverage bar) ============
+function MatchCol({ value }) {
   return (
-    <button type="button" className={`chip ${on ? 'is-on' : ''}`} onClick={onClick}>
-      {on && <Icon.Check />}
-      <span>{children}</span>
-      {removable &&
-        <span onClick={(e) => { e.stopPropagation(); onRemove && onRemove(); }} style={{ marginLeft: 2, opacity: 0.7, display: 'inline-flex' }}>
-          <Icon.X width={12} height={12} />
-        </span>
-      }
-    </button>);
+    <div className="mcol">
+      <span className={`pct ${value >= 80 ? 'hi' : 'lo'}`}>{value}%</span>
+      <span className="bar"><span className="bar-in" style={{ width: `${value}%` }}></span></span>
+    </div>
+  );
 }
 
 // ============ Sidebar ============
-function Sidebar({ page, onNav, user }) {
-  const items = [
-    { id: 'home', label: 'Home', icon: <Icon.Home /> },
-    { id: 'search', label: 'Search', icon: <Icon.Search /> },
-    { id: 'saved', label: 'Saved', icon: <Icon.Saved /> },
-    { id: 'profile', label: 'Profile', icon: <Icon.Profile /> },
-    { id: 'settings', label: 'Settings', icon: <Icon.Settings /> }
-  ];
-
+function SidebarShell({ children }) {
   return (
-    <aside className="sidebar">
-      <div className="brand">
-        <Logo size={28} />
-      </div>
-      <nav className="col gap-4" style={{ flex: 1 }}>
-        {items.map((it) =>
-          <div key={it.id}
-            className={`nav-item ${page === it.id ? 'is-active' : ''}`}
-            onClick={() => onNav(it.id)}>
-            <span className="dot"></span>
-            {it.icon}
-            <span>{it.label}</span>
-          </div>
-        )}
-      </nav>
-      <div className="row gap-10" style={{ padding: '12px 8px', borderTop: '1px solid rgba(15,67,23,0.10)' }}>
-        <Avatar name={user.name} size={32} />
-        <div className="col" style={{ lineHeight: 1.2, minWidth: 0, flex: 1 }}>
-          <div style={{ fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.name}</div>
-          <div style={{ fontSize: 11, color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.role || user.title || 'Candidate'}</div>
-        </div>
-      </div>
-    </aside>);
+    <aside className="sidebar" aria-label="Menu główne">
+      <div className="brand-row"><Logo size={24} /></div>
+      {children}
+    </aside>
+  );
 }
 
-// ============ Job Card (editorial list row) ============
-function JobCard({ job, saved, onSave, onOpen }) {
+function UserRow({ user }) {
   return (
-    <div className="job-row" onClick={onOpen}>
-      <div className="job-row-main">
-        <div className="job-row-title">{job.title}</div>
-        <div className="job-row-meta">
-          <span className="job-row-company">{job.company}</span>
-          <span aria-hidden="true">·</span>
-          <span>{job.location}</span>
-          <span aria-hidden="true">·</span>
-          <span>{job.salary}</span>
-        </div>
-      </div>
-      <div className="job-row-side">
-        <button
-          type="button"
-          className={`job-row-save ${saved ? 'is-on' : ''}`}
-          onClick={(e) => { e.stopPropagation(); onSave && onSave(); }}
-          aria-label={saved ? 'Remove from saved' : 'Save'}>
-          <Icon.Bookmark />
-        </button>
-        <span className="job-row-pct">{job.match}%</span>
-        <span className="job-row-arrow"><Icon.Arrow /></span>
-      </div>
-    </div>);
-}
-
-// ============ Job Detail Modal ============
-function JobDetail({ job, onClose, saved, onSave }) {
-  if (!job) return null;
-
-  const getDomainName = (url) => {
-    try {
-      const domain = new URL(url).hostname;
-      return domain.replace('www.', '');
-    } catch (e) {
-      return 'website';
-    }
-  };
-
-  return (
-    <div style={{
-      position: 'fixed', inset: 0, background: 'rgba(0, 0, 0, 0.6)',
-      zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center',
-      padding: 24, backdropFilter: 'blur(4px)'
-    }} onClick={onClose}>
-      
-      <div 
-        className="job-modal" 
-        onClick={(e) => e.stopPropagation()}
-        style={{
-          background: '#1C1C1C',
-          border: '1px solid #333',
-          borderRadius: 16,
-          padding: 32,
-          width: '100%',
-          maxWidth: 640,
-          color: '#E0E0E0',
-          fontFamily: 'system-ui, -apple-system, sans-serif'
-        }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16 }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0, flex: 1 }}>
-            <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.05em', color: '#888', textTransform: 'uppercase' }}>
-              {job.match}% match
-            </div>
-            <h2 style={{ fontSize: 24, fontWeight: 500, color: '#FFF', margin: 0, lineHeight: 1.2 }}>
-              {job.title}
-            </h2>
-            <div style={{ fontSize: 14, color: '#A0A0A0' }}>
-              {job.company} · {job.location} · {job.type}
-            </div>
-          </div>
-          <button 
-            onClick={onClose} 
-            style={{ 
-              background: 'transparent', border: 'none', color: '#888', cursor: 'pointer', padding: 4 
-            }}
-          >
-            <Icon.X size={20} />
-          </button>
-        </div>
-
-        <div style={{
-          marginTop: 24, padding: 16, background: '#262626', 
-          border: '1px solid #333', borderRadius: 8,
-          display: 'flex', flexDirection: 'column', gap: 8
-        }}>
-          <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.05em', color: '#888', textTransform: 'uppercase' }}>
-            Why this match
-          </span>
-          <span style={{ fontSize: 14, color: '#D4D4D4', lineHeight: 1.5 }}>
-            {job.why}
-          </span>
-        </div>
-
-        <div style={{ display: 'flex', gap: 12, marginTop: 24, flexWrap: 'wrap' }}>
-          {[
-            { label: 'Salary', value: job.salary || 'Negotiable' },
-            { label: 'Format', value: job.type || 'remote' },
-            { label: 'Posted', value: job.posted || 'Recently' }
-          ].map((stat, idx) => (
-            <div key={idx} style={{ 
-              flex: 1, minWidth: 140, background: '#262626', 
-              border: '1px solid #333', borderRadius: 8, padding: '12px 16px',
-              display: 'flex', flexDirection: 'column', gap: 4
-            }}>
-              <div style={{ fontSize: 12, color: '#888' }}>{stat.label}</div>
-              <div style={{ fontSize: 16, fontWeight: 500, color: '#FFF' }}>{stat.value}</div>
-            </div>
-          ))}
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 24 }}>
-          <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.05em', color: '#888', textTransform: 'uppercase' }}>
-            About the role
-          </div>
-          <div style={{ fontSize: 14, color: '#D4D4D4', lineHeight: 1.6 }}>
-            {job.description || `View full job description on ${getDomainName(job.url)}.`}
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 24 }}>
-          <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.05em', color: '#888', textTransform: 'uppercase' }}>
-            Key skills
-          </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {job.tags?.map((t) => (
-              <span key={t} style={{ 
-                padding: '4px 12px', background: 'transparent', 
-                border: '1px solid #444', borderRadius: 100, 
-                fontSize: 13, color: '#CCC' 
-              }}>
-                {t}
-              </span>
-            ))}
-          </div>
-        </div>
-
-        <div style={{
-          marginTop: 24, padding: '16px 20px',
-          background: '#1A2A20',
-          border: '1px solid #233A2B',
-          borderRadius: 12,
-          display: 'flex', gap: 12, alignItems: 'flex-start',
-          textAlign: 'left'
-        }}>
-          <span style={{ color: '#72B87D', flexShrink: 0, marginTop: 2 }}>
-            <Icon.Spark size={18} />
-          </span>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-start' }}>
-            <div style={{ fontWeight: 500, fontSize: 14, color: '#72B87D', margin: 0 }}>
-              AI tailors your resume
-            </div>
-            <div style={{ fontSize: 13, color: '#72B87D', opacity: 0.8, lineHeight: 1.5, margin: 0 }}>
-              We'll highlight relevant projects and skills, and reframe your experience to fit the role.
-            </div>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', gap: 12, marginTop: 32, justifyContent: 'flex-end', alignItems: 'center' }}>
-          <button 
-            onClick={onSave}
-            style={{
-              display: 'flex', alignItems: 'center', gap: 8,
-              background: 'transparent', border: 'none', color: '#A0A0A0',
-              cursor: 'pointer', padding: '8px 16px', fontSize: 14, fontWeight: 500
-            }}
-          >
-            <Icon.Bookmark size={16} /> {saved ? 'Saved' : 'Save'}
-          </button>
-          
-          <button 
-            onClick={() => job.url && window.open(job.url, '_blank')}
-            style={{
-              display: 'flex', alignItems: 'center', gap: 8,
-              background: '#FFF', color: '#000',
-              border: 'none', borderRadius: 100,
-              padding: '10px 20px', fontSize: 14, fontWeight: 500,
-              cursor: 'pointer'
-            }}
-          >
-            View on {getDomainName(job.url)} <Icon.Arrow size={16} />
-          </button>
-        </div>
-
+    <div className="sidebar-user">
+      <Avatar name={initialsOf(user)} size={32} />
+      <div className="who">
+        <span className="name">{user.name || user.username || 'Użytkownik'}</span>
+        <span className="email">{user.email}</span>
       </div>
     </div>
   );
 }
 
+function Sidebar({ page, onNav, user, completeness = 0, onOpenRecs, pendingInvitations = 0, unreadMessages = 0 }) {
+  const items = [
+    { id: 'home', label: 'Home', icon: <Icon.Home /> },
+    { id: 'search', label: 'Oferty', icon: <Icon.Briefcase /> },
+    { id: 'saved', label: 'Aplikacje', icon: <Icon.Saved /> },
+    { id: 'invitations', label: 'Zaproszenia', icon: <Icon.Mail />, badge: pendingInvitations },
+    { id: 'my-jobs', label: 'Własne oferty', icon: <Icon.ListPlus /> },
+    { id: 'chat', label: 'Wiadomości', icon: <Icon.Chat />, badge: unreadMessages },
+    { id: 'profile', label: 'Profil', icon: <Icon.Profile /> },
+    { id: 'settings', label: 'Ustawienia', icon: <Icon.Settings /> }
+  ];
+
+  return (
+    <SidebarShell>
+      <nav className="nav-list">
+        {items.map((it) =>
+          <button key={it.id} type="button"
+            className={`nav-item ${page === it.id ? 'is-active' : ''}`}
+            aria-current={page === it.id ? 'page' : undefined}
+            onClick={() => onNav(it.id)}>
+            {it.icon}{it.label}
+            {it.badge > 0 && <span className="cnt" aria-label={`${it.badge} oczekujących`}>{it.badge}</span>}
+            {it.tag && !it.badge && <span className="nav-stage-tag">{it.tag}</span>}
+          </button>
+        )}
+        <button type="button" className="recs-btn" onClick={onOpenRecs}><Icon.Play />Rekomendacje</button>
+      </nav>
+      <div className="sidebar-spacer"></div>
+      <button type="button" className="completeness-card" onClick={() => onNav('profile')}>
+        <span className="completeness-row">
+          <span style={{ fontWeight: 600 }}>Profil uzupełniony</span>
+          <span className="muted">{completeness}%</span>
+        </span>
+        <span className="bar"><span className="bar-in" style={{ width: `${completeness}%` }}></span></span>
+      </button>
+      <UserRow user={user} />
+    </SidebarShell>);
+}
+
+// ============ Employer / Recruiter Sidebar (F4, F9, DESIGN.md §10) ============
+function EmployerSidebar({ page, onNav, user, company, hasCompanyVacancies = true, pendingClaims = 0, unreadMessages = 0 }) {
+  const isLegacy = user && user.account_type === 'employer';
+  const rec = (user && user.recruiter) || null;
+  const isCompany = !isLegacy && !!rec && rec.kind === 'company';
+  const items = [];
+  if (isLegacy) {
+    items.push({ id: 'jobs', label: 'Oferty firmy', icon: <Icon.Briefcase /> });
+    items.push({ id: 'company', label: 'Profil firmy', icon: <Icon.Building /> });
+  } else if (isCompany && hasCompanyVacancies) {
+    items.push({ id: 'company-jobs', label: 'Oferty firmy', icon: <Icon.Briefcase />, badge: pendingClaims });
+  }
+  items.push({ id: 'my-jobs', label: 'Własne oferty', icon: <Icon.ListPlus /> });
+  if (!isLegacy) {
+    items.push({ id: 'talent-search', label: 'Wyszukiwanie AI', icon: <Icon.AI /> });
+    items.push({ id: 'offers', label: 'Oferty wysłane', icon: <Icon.Send /> });
+    items.push({ id: 'chat', label: 'Czat', icon: <Icon.Chat />, badge: unreadMessages });
+  }
+  items.push({ id: 'settings', label: 'Ustawienia', icon: <Icon.Settings /> });
+
+  const st = company ? EMPLOYER_STATUS[company.status] : null;
+
+  return (
+    <SidebarShell>
+      <nav className="nav-list" aria-label="Nawigacja rekrutera">
+        {items.map((it) =>
+          <button key={it.id} type="button"
+            className={`nav-item ${page === it.id ? 'is-active' : ''}`}
+            aria-current={page === it.id ? 'page' : undefined}
+            onClick={() => onNav(it.id)}>
+            {it.icon}{it.label}
+            {it.badge > 0 && <span className="cnt" aria-label={`${it.badge} do potwierdzenia`}>{it.badge}</span>}
+            {it.tag && !it.badge && <span className="nav-stage-tag">{it.tag}</span>}
+          </button>
+        )}
+      </nav>
+      <div className="sidebar-spacer"></div>
+      <div className="company-card">
+        {isLegacy ? (
+          <>
+            <span className="company-card-name">{company ? company.company : 'Brak profilu firmy'}</span>
+            {st && <span className="st" style={{ fontSize: 12, color: 'var(--muted)' }}><span className="dot" style={{ background: st.color }}></span>{st.label}</span>}
+          </>
+        ) : isCompany ? (
+          <>
+            <span className="company-card-name">{rec.company_name || rec.email_domain || 'Konto firmowe'}</span>
+            <span className="st" style={{ fontSize: 12, color: 'var(--muted)' }}>
+              <span className="dot" style={{ background: 'var(--st-offer)' }}></span>Konto firmowe
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="company-card-name">Rekruter niezależny</span>
+            <span className="st" style={{ fontSize: 12, color: 'var(--muted)' }}>
+              <span className="dot" style={{ background: 'var(--indic)' }}></span>Panel rekrutera
+            </span>
+          </>
+        )}
+      </div>
+      <UserRow user={user} />
+    </SidebarShell>);
+}
+
+// ============ Milestone 2 placeholder card (F4) ============
+function Stage2Stub({ title, badge = 'W budowie (Etap 2)', description, actions = [] }) {
+  return (
+    <>
+      <PageHead title={title}>
+        <span className="stage-badge">{badge}</span>
+      </PageHead>
+      <div className="card card-lg stub-card" role="region" aria-label={title}>
+        <div className="stub-icon" aria-hidden="true"><Icon.AI width="22" height="22" /></div>
+        <h2 style={{ fontSize: 22, fontWeight: 700, margin: 0 }}>{title}</h2>
+        <p className="muted" style={{ maxWidth: 520, lineHeight: 1.55, margin: 0 }}>{description}</p>
+        {actions.length > 0 && (
+          <div className="row gap-8" style={{ flexWrap: 'wrap', marginTop: 8 }}>
+            {actions.map((a, i) => (
+              <button key={i} type="button" className={`btn ${a.primary ? 'btn-primary' : 'btn-ghost'}`} onClick={a.onClick}>
+                {a.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+// ============ Company logo tile (rounded square, colour derived from the company name) ============
+const LOGO_TILES = [
+  { bg: '#1F4D3A', fg: '#FFFFFF' }, { bg: '#D92D20', fg: '#FFFFFF' }, { bg: '#1B4F8F', fg: '#FFFFFF' },
+  { bg: '#0B1F12', fg: '#96FF99' }, { bg: '#6941C6', fg: '#FFFFFF' }, { bg: '#B54708', fg: '#FFFFFF' },
+  { bg: '#0E7090', fg: '#FFFFFF' }, { bg: '#C11574', fg: '#FFFFFF' }, { bg: '#344054', fg: '#FFFFFF' }
+];
+
+function CompanyLogo({ name, letter, url, size = 64 }) {
+  const [broken, setBroken] = React.useState(false);
+  React.useEffect(() => { setBroken(false); }, [url]);
+  if (url && !broken) {
+    return (
+      <span className="co-logo co-logo-img" style={{ width: size, height: size }}>
+        <img src={url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+      </span>
+    );
+  }
+
+  const label = (letter || name || '?').trim();
+  const glyph = (label[0] || '?').toUpperCase();
+  const hash = Array.from(name || label).reduce((sum, ch) => (sum * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  const tile = LOGO_TILES[hash % LOGO_TILES.length];
+  return (
+    <span className="co-logo" aria-hidden="true"
+      style={{ width: size, height: size, background: tile.bg, color: tile.fg, fontSize: Math.round(size * 0.5) }}>{glyph}</span>
+  );
+}
+
+// ============ Job Row (DESIGN.md §11 option 2) ============
+function JobRow({ job, mySkills, saved, status, onSave, onOpen, onHide, detailed = true, seen = false }) {
+  const st = status ? STATUS[status] : null;
+  const { have, miss } = splitSkills(job, mySkills);
+  return (
+    <div className={`job is-click ${seen ? 'is-seen' : ''}`} onClick={onOpen} role="button" tabIndex={0}
+      onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onOpen(); } }}>
+      <CompanyLogo name={job.company} letter={job.logo} url={job.logoUrl} />
+      <MatchCol value={job.match} />
+      <div className="jm">
+        <div className="jt-line">
+          <span className="jt">{job.title}</span>
+          {job.featured && <span className="badge">NOWA</span>}
+          {job.employerOnSkillproof && <span className="badge badge-outline">Pracodawca na SkillProof</span>}
+        </div>
+        <div className="meta">{[job.company, job.location, job.type, job.posted].filter(Boolean).join(' · ')}</div>
+        {detailed && (have.length > 0 || miss.length > 0) && (
+          <div className="sk">
+            {have.length > 0 && <span className="have">✓ {have.slice(0, 3).join(', ')}</span>}
+            {miss.length > 0 && <span className="miss">{have.length > 0 ? ' · ' : ''}brak: {miss.slice(0, 3).join(', ')}</span>}
+          </div>
+        )}
+      </div>
+      <div className="rcol">
+        <span className="sal">{job.salary}</span>
+        <div className="rcol-actions">
+          {onHide && (
+            <button type="button" className="ico plain" aria-label="Nie interesuje mnie"
+              onClick={(e) => { e.stopPropagation(); onHide(); }}><Icon.X /></button>
+          )}
+          {st ? (
+            <span className="st" style={{ padding: '0 8px' }}><span className="dot" style={{ background: st.color }}></span>{st.label}</span>
+          ) : (
+            <button type="button" className="dd" style={{ height: 36 }}
+              onClick={(e) => { e.stopPropagation(); onSave && onSave(); }}>
+              <Icon.Bookmark />{saved ? 'Zapisano' : 'Zapisz'}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>);
+}
+
+// ============ Job page (DESIGN.md §6 Oferta, §11) ============
+function JobPage({ job, list = [], jobs = [], backLabel, onBack, onOpen, mySkills, saved, onSave, status, onStatusChange, onAddSkill, onDirectApply, applying }) {
+  const getDomainName = (url) => {
+    try { return new URL(url).hostname.replace('www.', ''); }
+    catch (e) { return 'praca.pl'; }
+  };
+  const domain = getDomainName(job.url);
+  const { have, miss } = splitSkills(job, mySkills);
+  const total = have.length + miss.length;
+  const idx = list.findIndex((j) => j.id === job.id);
+  const prev = idx > 0 ? list[idx - 1] : null;
+  const next = idx >= 0 && idx < list.length - 1 ? list[idx + 1] : null;
+
+  const similar = useMemo(() => {
+    const tags = new Set((job.tags || []).map((t) => String(t).toLowerCase()));
+    return jobs
+      .filter((j) => j.id !== job.id)
+      .map((j) => ({ j, shared: (j.tags || []).filter((t) => tags.has(String(t).toLowerCase())).length }))
+      .filter((x) => x.shared > 0)
+      .sort((a, b) => b.shared - a.shared || b.j.match - a.j.match)
+      .slice(0, 3)
+      .map((x) => x.j);
+  }, [job.id, jobs]);
+
+  const missLine = miss.length === 0
+    ? 'Masz wszystkie wymagane umiejętności.'
+    : miss.length === 1 ? `Brakuje tylko ${miss[0]}. Reszta się zgadza.` : `Brakuje: ${miss.join(', ')}.`;
+
+  return (
+    <>
+      <div className="job-page-top">
+        <button type="button" className="back-link" onClick={onBack}><Icon.ArrowLeft />{backLabel}</button>
+        {idx >= 0 && (
+          <div className="job-page-nav">
+            <span>{idx + 1} z {list.length}</span>
+            <button type="button" className="btn btn-ghost" disabled={!prev} onClick={() => prev && onOpen(prev)}>‹ Poprzednia</button>
+            <button type="button" className="btn btn-ghost" disabled={!next} onClick={() => next && onOpen(next)}>Następna ›</button>
+          </div>
+        )}
+      </div>
+
+      <div className="job-page-layout">
+        <div className="job-page-main">
+          <section className="card card-lg">
+            <div className="row gap-8" style={{ flexWrap: 'wrap' }}>
+              {job.featured && <span className="badge">NOWA</span>}
+              {job.employerOnSkillproof && <span className="badge badge-outline">Pracodawca na SkillProof</span>}
+              <span className="hint">Dodano {job.posted || 'niedawno'} · źródło: {job.sourceName || domain}</span>
+            </div>
+            <div className="job-page-headline">
+              <CompanyLogo name={job.company} letter={job.logo} url={job.logoUrl} size={72} />
+              <div className="col gap-6" style={{ minWidth: 0 }}>
+                <h1 className="job-page-title">{job.title}</h1>
+                <p className="muted" style={{ fontSize: 15 }}>{[job.company, job.location, job.type].filter(Boolean).join(' · ')}</p>
+              </div>
+            </div>
+            <div className="row gap-6" style={{ flexWrap: 'wrap' }}>
+              <span className="tagx" style={{ fontWeight: 600 }}>{job.salary || 'do negocjacji'}</span>
+              {job.type && <span className="tagx">{job.type}</span>}
+              {job.level && <span className="tagx">{job.level}</span>}
+            </div>
+          </section>
+
+          <section className="card card-lg" aria-labelledby="h-why">
+            <h2 id="h-why" className="h2-lg">Dlaczego {job.match}% dopasowania</h2>
+            {total > 0 ? (
+              <>
+                <div className="col gap-6">
+                  <div className="row" style={{ justifyContent: 'space-between', fontSize: 13 }}>
+                    <span>Wymagane umiejętności</span><strong>{have.length} z {total}</strong>
+                  </div>
+                  <span className="bar bar-full" style={{ height: 6 }}><span className="bar-in" style={{ width: `${(have.length / total) * 100}%` }}></span></span>
+                </div>
+                <div className="srows">
+                  {have.map((s) => (
+                    <div key={s} className="srow">
+                      <span className="row gap-10"><span className="okm"><Icon.Check width={12} height={12} strokeWidth={3} /></span>{s}</span>
+                      <span className="hint">Masz · w profilu</span>
+                    </div>
+                  ))}
+                  {miss.map((s) => (
+                    <div key={s} className="srow">
+                      <span className="row gap-10"><span className="nom"></span>{s}</span>
+                      {onAddSkill && <button type="button" className="dd" style={{ height: 30 }} onClick={() => onAddSkill(s)}>Mam to — dodaj do profilu</button>}
+                    </div>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <p className="muted">Oferta nie wymienia konkretnych technologii.</p>
+            )}
+          </section>
+
+          <section className="card card-lg" aria-labelledby="h-about">
+            <h2 id="h-about" className="h2-lg">O ofercie</h2>
+            {job.description && <div className="job-desc">{job.description}</div>}
+            {job.url && (
+              <a href={job.url} target="_blank" rel="noopener noreferrer" className="row gap-6" style={{ fontSize: 14, fontWeight: 600, alignSelf: 'flex-start' }}>
+                Pełny opis na {domain}<Icon.External />
+              </a>
+            )}
+          </section>
+
+          {similar.length > 0 && (
+            <section className="panel" aria-labelledby="h-sim">
+              <div className="ph"><h2 id="h-sim" className="h2-md">Podobne oferty</h2></div>
+              {similar.map((j) => (
+                <div key={j.id} className="job is-click" style={{ padding: '12px 18px' }} onClick={() => onOpen(j)}>
+                  <span className={`mp ${j.match >= 80 ? 'hi' : 'lo'}`}>{j.match}%</span>
+                  <span className="jm jm-tight"><span className="jt" style={{ fontSize: 15 }}>{j.title}</span><span className="meta">{j.company} · {j.location}</span></span>
+                  <span className="sal" style={{ fontSize: 14 }}>{j.salary}</span>
+                </div>
+              ))}
+            </section>
+          )}
+        </div>
+
+        <aside className="job-page-side" aria-label="Podsumowanie oferty">
+          <div className="row gap-8" style={{ alignItems: 'baseline' }}>
+            <span className="big" style={{ fontSize: 52 }}>{job.match}%</span>
+            <span className="muted" style={{ fontSize: 14 }}>dopasowania</span>
+          </div>
+          <p className="hint" style={{ fontSize: 13 }}>{missLine}</p>
+          {job.can_apply_direct ? (
+            <button type="button" className="btn btn-primary" style={{ width: '100%' }}
+              disabled={job.applied || applying}
+              onClick={() => onDirectApply && onDirectApply(job)}>
+              {job.applied ? <><Icon.Check />Aplikowano przez NextStep</> : applying ? 'Wysyłanie aplikacji…' : <><Icon.Send />Aplikuj bezpośrednio przez NextStep</>}
+            </button>
+          ) : (
+            <a href={job.url || '#'} target="_blank" rel="noopener noreferrer" className="btn btn-primary" style={{ width: '100%' }}>
+              Aplikuj na {domain}<Icon.External />
+            </a>
+          )}
+          <button type="button" className="btn btn-ghost" style={{ width: '100%' }} onClick={onSave}>
+            <Icon.Bookmark />{saved ? 'Zapisano' : 'Zapisz'}
+          </button>
+          {onStatusChange && (
+            <div className="side-sep">
+              <span style={{ fontSize: 13, fontWeight: 600 }}>Status aplikacji</span>
+              {STATUS_ORDER.map((key) => (
+                <button key={key} type="button" className={`stage ${status === key ? 'on' : ''}`}
+                  aria-pressed={status === key} onClick={() => onStatusChange(key)}>
+                  <span className="dot" style={{ background: STATUS[key].color }}></span>
+                  <span style={{ flex: 1 }}>{STATUS[key].label}</span>
+                  {status === key && <Icon.Check />}
+                </button>
+              ))}
+              <span className="hint">Zmień status, gdy coś się wydarzy — wszystko zobaczysz w Aplikacjach.</span>
+            </div>
+          )}
+        </aside>
+      </div>
+    </>
+  );
+}
+
+// ============ Shared UI states ============
+// Closes a modal / overlay on Escape.
+function useEscape(onClose) {
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+}
+
+// Friendly error block with an optional retry button (network / server failures).
+function ErrorState({ title = 'Coś poszło nie tak', text = 'Sprawdź połączenie z internetem i spróbuj ponownie.', onRetry, retryLabel = 'Spróbuj ponownie' }) {
+  return (
+    <div className="empty-state" role="alert">
+      <span className="empty-state-title">{title}</span>
+      <span className="muted">{text}</span>
+      {onRetry && <button type="button" className="btn btn-ghost" style={{ marginTop: 8 }} onClick={onRetry}>{retryLabel}</button>}
+    </div>
+  );
+}
+
+// Last line of defence: an exception while rendering must never leave a white screen.
+class ErrorBoundary extends React.Component {
+  constructor(props) { super(props); this.state = { failed: false }; }
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error) { console.error('UI error:', error); }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, background: 'var(--bg)', color: 'var(--ink)' }}>
+        <ErrorState title="Coś poszło nie tak" text="Aplikacja napotkała nieoczekiwany błąd. Odśwież stronę, aby wrócić do pracy."
+          onRetry={() => window.location.reload()} retryLabel="Odśwież stronę" />
+      </div>
+    );
+  }
+}
+
 // ============ Toast ============
-function Toast({ message, onDone }) {
+function Toast({ message, actionLabel, onAction, onDone }) {
   useEffect(() => {
     if (!message) return;
-    const t = setTimeout(() => onDone(), 2400);
+    const t = setTimeout(() => onDone(), 3200);
     return () => clearTimeout(t);
   }, [message]);
   if (!message) return null;
-  return <div className="toast"><Icon.Check /> {message}</div>;
+  return (
+    <div className="toast" role="status">
+      <Icon.Check /> {message}
+      {actionLabel && onAction && (
+        <button className="undo-btn" onClick={() => { onAction(); onDone(); }}>{actionLabel}</button>
+      )}
+    </div>
+  );
 }
 
-Object.assign(window, { Icon, Logo, MatchMeter, Avatar, Chip, Sidebar, JobCard, JobDetail, Toast });
+// ============ Loader ============
+// The static copy of the fullscreen variant lives in app.html; keep the markup in sync.
+function Loader({ text, fullscreen }) {
+  return (
+    <div className={fullscreen ? 'loader loader-full' : 'loader'} role="status">
+      <div className="loader-snake" aria-hidden="true">
+        <span className="loader-tongue"><svg viewBox="-1 -4 17 11"><path d="M0 0Q4.5 1.8 9 1L14 -2.2M9 1L13.5 5.5" fill="none" stroke="#F2545B" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg></span>
+        <img className="loader-ghost" src="assets/logo-mark.svg" alt="" />
+        <div className="loader-reveal"><div><img src="assets/logo-mark.svg" alt="" /></div></div>
+      </div>
+      <div className="loader-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+      {text && <span className="loader-text">{text}</span>}
+    </div>
+  );
+}
+
+Object.assign(window, { Loader, CompanyLogo, useEscape, ErrorState, ErrorBoundary, Icon, Logo, Avatar, MatchCol, Sidebar, EmployerSidebar, EMPLOYER_STATUS, JobRow, JobPage, Toast, STATUS, STATUS_ORDER, relTime, splitSkills, normalizeSalary, formatPln, initialsOf, plural, profileCompleteness });

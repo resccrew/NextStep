@@ -14,11 +14,21 @@ from users.pagination import SavedVacancyPagination
 from users.models import SavedVacancy, SearchPreference, UserProfile
 from .serializers import (
     OnboardingSerializer, RegisterSerializer, CustomTokenObtainPairSerializer,
-    CVSerializer, SavedVacancySerializer, SearchPreferenceSerializer, SettingsSerializer, ChangePasswordSerializer
+    CVSerializer, SavedVacancySerializer, SearchPreferenceSerializer, SettingsSerializer, ChangePasswordSerializer,
+    build_user_payload
 )
 
 load_dotenv()
 User = get_user_model()
+
+class MeView(APIView):
+    """Always-fresh user snapshot (theme, search_preference, saved_vacancies, profile fields).
+    The frontend reads this on every page load instead of trusting its own localStorage
+    copy, which otherwise only reflects whatever was true at the last login."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        return Response(build_user_payload(request.user))
 
 class GoogleLoginView(APIView):
     permission_classes = [AllowAny]
@@ -65,6 +75,9 @@ class GoogleLoginView(APIView):
                     'email': user.email,
                     'name': f"{user.first_name} {user.last_name}".strip() or user.username,
                     'onboarding_done': user.onboarding_done,
+                    'account_type': user.account_type,
+                    'visible_to_employers': profile.visible_to_employers if profile else False,
+                    'theme': profile.theme if profile else 'dark',
                     'role': profile.role if profile else None,
                     'experience': profile.experience if profile else None,
                     'skills': profile.skills if profile else [],
@@ -76,7 +89,7 @@ class GoogleLoginView(APIView):
             }, status=status.HTTP_200_OK)
 
         except ValueError:
-            return Response({'error': 'Недійсний токен Google'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'error': 'Nieprawidłowy token Google.'}, status=status.HTTP_400_BAD_REQUEST)
 
 
 class SavedVacancyListCreateView(generics.ListCreateAPIView):
@@ -138,6 +151,7 @@ class RegisterView(generics.CreateAPIView):
                 'email': user.email,
                 'name': f"{user.first_name} {user.last_name}".strip() or user.username,
                 'onboarding_done': user.onboarding_done,
+                'account_type': user.account_type,
             }
         }, status=status.HTTP_201_CREATED)
 
@@ -150,14 +164,14 @@ class ChangePasswordView(APIView):
             user = request.user
             if not user.check_password(serializer.validated_data.get("old_password")):
                 return Response(
-                    {"old_password": ["The current password is incorrect."]}, 
+                    {"old_password": ["Obecne hasło jest nieprawidłowe."]}, 
                     status=status.HTTP_400_BAD_REQUEST
                 )
             
             user.set_password(serializer.validated_data.get("new_password"))
             user.save()
             
-            return Response({"message": "Password changed successfully."}, status=status.HTTP_200_OK)
+            return Response({"message": "Hasło zostało zmienione."}, status=status.HTTP_200_OK)
             
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 

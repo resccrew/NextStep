@@ -107,6 +107,10 @@ class TheProtocolScraper(BaseScraper):
         posted_date = parse_scraped_date(posted_el.get_text(strip=True)) if posted_el else None
 
         logo = company[0].upper() if company and company != "Unknown" else "T"
+        logo_img = soup.find("img", attrs={"data-test": "icon-companyLogo"})
+        logo_url = (logo_img.get("src", "") if logo_img else "").replace("width=80", "width=128")
+        if not logo_url.startswith("https://"):
+            logo_url = ""
         exp = extract_experience(full_text)
         level = infer_level(title, full_text, exp['min'])
         # tags_ = []
@@ -122,6 +126,7 @@ class TheProtocolScraper(BaseScraper):
             "title": title,
             "company": company,
             "logo": logo,
+            "logo_url": logo_url,
             "location": location_display,
             "salary": salary,
             "type": "Full-time",
