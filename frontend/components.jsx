@@ -34,7 +34,11 @@ const Icon = {
   Edit: (p) => <svg width="14" height="14" {...svgBase} {...p}><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z" /></svg>,
   Trash: (p) => <svg width="14" height="14" {...svgBase} {...p}><path d="M3 6h18" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg>,
   Refresh: (p) => <svg width="14" height="14" {...svgBase} {...p}><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" /><path d="M16 16h5v5" /></svg>,
-  ListPlus: (p) => <svg width="16" height="16" {...svgBase} {...p}><path d="M11 12H3M16 6H3M16 18H3M18 9v6M21 12h-6" /></svg>
+  ListPlus: (p) => <svg width="16" height="16" {...svgBase} {...p}><path d="M11 12H3M16 6H3M16 18H3M18 9v6M21 12h-6" /></svg>,
+  Users: (p) => <svg width="16" height="16" {...svgBase} {...p}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>,
+  Star: ({ filled, ...p }) => <svg width="14" height="14" {...svgBase} fill={filled ? 'currentColor' : 'none'} {...p}><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" /></svg>,
+  ChevronLeft: (p) => <svg width="14" height="14" {...svgBase} {...p}><path d="m15 18-6-6 6-6" /></svg>,
+  ChevronRight: (p) => <svg width="14" height="14" {...svgBase} {...p}><path d="m9 18 6-6-6-6" /></svg>
 };
 
 // ============ Status helpers (DESIGN.md §2 — application status colors, lighter tints on dark) ============
@@ -212,29 +216,32 @@ function EmployerSidebar({ page, onNav, user, company, hasCompanyVacancies = tru
   if (isLegacy) {
     items.push({ id: 'jobs', label: 'Oferty firmy', icon: <Icon.Briefcase /> });
     items.push({ id: 'company', label: 'Profil firmy', icon: <Icon.Building /> });
-  } else if (isCompany && hasCompanyVacancies) {
-    items.push({ id: 'company-jobs', label: 'Oferty firmy', icon: <Icon.Briefcase />, badge: pendingClaims });
+  } else {
+    items.push({ id: 'candidates', label: 'Kandydaci', icon: <Icon.Users /> });
+    if (isCompany && hasCompanyVacancies) {
+      items.push({ id: 'company-jobs', label: 'Oferty firmy', icon: <Icon.Briefcase />, badge: pendingClaims });
+    }
   }
   items.push({ id: 'my-jobs', label: 'Własne oferty', icon: <Icon.ListPlus /> });
   if (!isLegacy) {
-    items.push({ id: 'talent-search', label: 'Wyszukiwanie AI', icon: <Icon.AI /> });
     items.push({ id: 'offers', label: 'Oferty wysłane', icon: <Icon.Send /> });
     items.push({ id: 'chat', label: 'Czat', icon: <Icon.Chat />, badge: unreadMessages });
   }
   items.push({ id: 'settings', label: 'Ustawienia', icon: <Icon.Settings /> });
 
   const st = company ? EMPLOYER_STATUS[company.status] : null;
+  const isActive = (id) => page === id || (id === 'candidates' && page === 'talent-search');
 
   return (
     <SidebarShell>
       <nav className="nav-list" aria-label="Nawigacja rekrutera">
         {items.map((it) =>
           <button key={it.id} type="button"
-            className={`nav-item ${page === it.id ? 'is-active' : ''}`}
-            aria-current={page === it.id ? 'page' : undefined}
+            className={`nav-item ${isActive(it.id) ? 'is-active' : ''}`}
+            aria-current={isActive(it.id) ? 'page' : undefined}
             onClick={() => onNav(it.id)}>
             {it.icon}{it.label}
-            {it.badge > 0 && <span className="cnt" aria-label={`${it.badge} do potwierdzenia`}>{it.badge}</span>}
+            {it.badge > 0 && <span className="cnt" aria-label={`${it.badge} oczekujących`}>{it.badge}</span>}
             {it.tag && !it.badge && <span className="nav-stage-tag">{it.tag}</span>}
           </button>
         )}

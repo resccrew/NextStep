@@ -228,8 +228,8 @@ function ChatPage({ user, initialConvId = null, onUnreadChange, onNav, onToast }
           <p className="muted" style={{ margin: 0, maxWidth: 500, lineHeight: 1.55 }}>
             Wątek czatu tworzy się automatycznie w momencie wysłania oferty do kandydata.
           </p>
-          <button type="button" className="btn btn-primary" style={{ marginTop: 8 }} onClick={() => onNav && onNav('talent-search')}>
-            <Icon.AI />Znajdź kandydatów AI
+          <button type="button" className="btn btn-primary" style={{ marginTop: 8 }} onClick={() => onNav && onNav('candidates')}>
+            <Icon.Users />Przeglądaj kandydatów
           </button>
         </div>
       </>

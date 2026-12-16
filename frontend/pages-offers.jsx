@@ -204,8 +204,8 @@ function RecruiterOffersPage({ user, draftCtx, onClearDraft, onOpenChat, onNav, 
           <section className="card card-lg" style={{ gap: 12 }} aria-label="Odbiorcy oferty">
             <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
               <h2 className="sec-title" style={{ margin: 0 }}>Odbiorcy ({checkedIds.length})</h2>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => onNav && onNav('talent-search')}>
-                <Icon.AI />Wybierz kandydatów z wyszukiwania AI
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => onNav && onNav('candidates')}>
+                <Icon.Users />Wybierz kandydatów
               </button>
             </div>
             {recipients.length === 0 ? (
@@ -309,8 +309,8 @@ function RecruiterOffersPage({ user, draftCtx, onClearDraft, onOpenChat, onNav, 
                   onClick={() => setStatusFilter(t.id)}>{t.label}</button>
               ))}
             </div>
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => onNav && onNav('talent-search')}>
-              <Icon.AI />Znajdź kandydatów
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => onNav && onNav('candidates')}>
+              <Icon.Users />Przeglądaj kandydatów
             </button>
           </div>
 
@@ -325,8 +325,8 @@ function RecruiterOffersPage({ user, draftCtx, onClearDraft, onOpenChat, onNav, 
               <p className="muted" style={{ margin: 0, maxWidth: 480, lineHeight: 1.5 }}>
                 Zaznacz dopasowanych kandydatów w Wyszukiwaniu AI lub na liście kandydatów dla oferty i wyślij im spersonalizowaną propozycję.
               </p>
-              <button type="button" className="btn btn-primary" style={{ marginTop: 6 }} onClick={() => onNav && onNav('talent-search')}>
-                <Icon.AI />Wyszukaj kandydatów AI
+              <button type="button" className="btn btn-primary" style={{ marginTop: 6 }} onClick={() => onNav && onNav('candidates')}>
+                <Icon.Users />Przeglądaj kandydatów
               </button>
             </div>
           ) : (

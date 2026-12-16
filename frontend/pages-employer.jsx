@@ -1,5 +1,5 @@
-/* global React, Icon, Loader, ErrorState, EMPLOYER_STATUS, PageHead, MatchCol, plural, relTime */
-const { useState: useStateE, useEffect: useEffectE, useRef: useRefE, useCallback: useCallbackE } = React;
+/* global React, Icon, Loader, ErrorState, EMPLOYER_STATUS, PageHead, MatchCol, Avatar, plural, relTime */
+const { useState: useStateE, useEffect: useEffectE, useMemo: useMemoE, useRef: useRefE, useCallback: useCallbackE } = React;
 
 const AI_DISCLAIMER_FALLBACK = 'AI tylko rekomenduje — decyzję podejmuje człowiek.';
 const LEVEL_LABEL = { junior: 'Junior', middle: 'Mid-level', senior: 'Senior', lead: 'Lead / Expert' };
@@ -949,97 +949,277 @@ function RecruiterCompanyJobsPage({ user, onToast, onNav, onMetaChange, onOpenCa
   );
 }
 
-// ============ F12: Candidate profile drawer (respects anonymity / privacy) ============
-function CandidateProfileDrawer({ candidate, onClose, onCreateOffer }) {
+// ============ Custom animated checkbox (no native square) ============
+function CustomCheckbox({ checked, onChange, label, id }) {
+  return (
+    <label className={`ns-check ${checked ? 'is-checked' : ''}`} onClick={(e) => e.stopPropagation()}>
+      <input id={id} type="checkbox" checked={!!checked} onChange={onChange} aria-label={label} />
+      <span className="ns-check-box" aria-hidden="true">
+        <Icon.Check width={12} height={12} strokeWidth={3} />
+      </span>
+    </label>
+  );
+}
+
+// ============ Shimmer skeleton list while candidates load ============
+function CandidateSkeletonList({ count = 5 }) {
+  return (
+    <div className="panel" aria-busy="true" aria-label="Wczytywanie kandydatów">
+      {Array.from({ length: count }).map((_, i) => (
+        <div key={i} className="cand-skel-row">
+          <span className="skel cand-skel-chk"></span>
+          <div className="cand-skel-match">
+            <span className="skel" style={{ width: 42, height: 22, borderRadius: 6 }}></span>
+            <span className="skel" style={{ width: 44, height: 4, borderRadius: 99 }}></span>
+          </div>
+          <div className="col gap-8" style={{ flex: 1, minWidth: 0 }}>
+            <div className="row gap-8">
+              <span className="skel" style={{ width: '34%', height: 18, borderRadius: 6 }}></span>
+              <span className="skel" style={{ width: 78, height: 18, borderRadius: 99 }}></span>
+            </div>
+            <span className="skel" style={{ width: '58%', height: 13, borderRadius: 6 }}></span>
+            <span className="skel" style={{ width: '74%', height: 12, borderRadius: 6 }}></span>
+          </div>
+          <div className="row gap-6">
+            <span className="skel" style={{ width: 34, height: 34, borderRadius: 99 }}></span>
+            <span className="skel" style={{ width: 76, height: 34, borderRadius: 99 }}></span>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const OFFER_STATUS_CAND = {
+  sent:     { label: 'Oferta wysłana',    color: 'var(--st-sent)' },
+  viewed:   { label: 'Oferta wyświetlona', color: 'var(--st-interview)' },
+  accepted: { label: 'Oferta przyjęta',   color: 'var(--st-offer)' },
+  declined: { label: 'Oferta odrzucona',  color: 'var(--st-rejected)' }
+};
+
+// ============ F12: Candidate profile drawer (mirror of JobPage: prev/next, keys, skill coverage, sticky side) ============
+function CandidateProfileDrawer({
+  candidate, list = [], onSelect, onClose, onCreateOffer, onOpenChat,
+  shortlisted = false, onToggleShortlist, aiDisclaimer
+}) {
+  const idx = candidate ? list.findIndex((c) => c.id === candidate.id) : -1;
+  const prev = idx > 0 ? list[idx - 1] : null;
+  const next = idx >= 0 && idx < list.length - 1 ? list[idx + 1] : null;
+
+  useEffectE(() => {
+    if (!candidate) return undefined;
+    const onKey = (e) => {
+      const tag = (e.target && e.target.tagName) || '';
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return;
+      if (e.key === 'Escape') { e.preventDefault(); onClose && onClose(); }
+      else if (e.key === 'ArrowLeft' && prev && onSelect) { e.preventDefault(); onSelect(prev); }
+      else if (e.key === 'ArrowRight' && next && onSelect) { e.preventDefault(); onSelect(next); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [candidate && candidate.id, prev && prev.id, next && next.id, onClose, onSelect]);
+
   if (!candidate) return null;
   const isApplied = candidate.source === 'applied';
+  const have = candidate.matched_skills || [];
+  const miss = candidate.missing_skills || [];
+  const totalReq = have.length + miss.length;
+  const coveragePct = totalReq > 0 ? Math.round((have.length / totalReq) * 100) : (candidate.match_percent || 0);
+  const extraSkills = (candidate.skills || []).filter(
+    (s) => !have.some((h) => h.toLowerCase() === s.toLowerCase())
+  );
+  const offerSt = candidate.offer_status ? OFFER_STATUS_CAND[candidate.offer_status] : null;
+
   return (
     <div className="modal-overlay drawer-overlay" role="dialog" aria-modal="true"
       aria-label={`Profil: ${candidate.display_name}`}
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="drawer-panel">
+      <div className="drawer-panel drawer-panel-wide">
         <div className="drawer-head">
-          <div className="row gap-10" style={{ alignItems: 'center' }}>
-            <MatchCol value={candidate.match_percent || 0} />
-            <div className="col gap-4">
-              <h2 style={{ fontSize: 20, fontWeight: 700, margin: 0 }}>{candidate.display_name}</h2>
-              <span className="muted" style={{ fontSize: 13 }}>{candidate.role}</span>
-            </div>
+          <div className="row gap-8" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
+            {idx >= 0 && (
+              <div className="drawer-nav" aria-label="Nawigacja po liście kandydatów">
+                <span className="drawer-counter">{idx + 1} z {list.length}</span>
+                <button type="button" className="btn btn-ghost btn-sm" disabled={!prev}
+                  title="Poprzedni kandydat (←)"
+                  onClick={() => prev && onSelect && onSelect(prev)}>
+                  <Icon.ChevronLeft />Poprzedni
+                </button>
+                <button type="button" className="btn btn-ghost btn-sm" disabled={!next}
+                  title="Następny kandydat (→)"
+                  onClick={() => next && onSelect && onSelect(next)}>
+                  Następny<Icon.ChevronRight />
+                </button>
+                <span className="drawer-kbd-hint mono" aria-hidden="true">← → Esc</span>
+              </div>
+            )}
           </div>
-          <button type="button" className="icon-btn" aria-label="Zamknij profil" onClick={onClose}>
+          <button type="button" className="ico plain" title="Zamknij (Esc)" aria-label="Zamknij profil" onClick={onClose}>
             <Icon.X />
           </button>
         </div>
 
-        <div className="drawer-body">
-          <div className="row gap-8" style={{ flexWrap: 'wrap' }}>
-            <span className={`cand-source-badge ${isApplied ? 'is-applied' : 'is-open'}`}>
-              {isApplied ? 'Aplikował na ofertę' : 'Otwarty na oferty'}
-            </span>
-            {candidate.experience && <span className="tag">{LEVEL_LABEL[candidate.experience] || candidate.experience}</span>}
-            {candidate.location && <span className="tag">{candidate.location}</span>}
-            {candidate.salary > 0 && <span className="tag">~{Number(candidate.salary).toLocaleString('pl-PL')} zł</span>}
-          </div>
+        <div className="drawer-body drawer-body-grid" key={candidate.id}>
+          <div className="drawer-main col gap-18">
+            <section className="card" style={{ gap: 12 }}>
+              <div className="row gap-8" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
+                <span className={`cand-source-badge ${isApplied ? 'is-applied' : 'is-open'}`}>
+                  {isApplied ? 'APLIKOWAŁ' : 'OTWARTY NA OFERTY'}
+                </span>
+                {candidate.certificate_grade && (
+                  <span className="badge badge-outline">CERTYFIKAT {candidate.certificate_grade}</span>
+                )}
+                {candidate.is_new && <span className="badge">NOWY</span>}
+                {candidate.created_at && <span className="hint">Aktywny {relTime(candidate.created_at)}</span>}
+              </div>
 
-          {candidate.why && (
-            <div className="pending-banner" role="note">
-              <Icon.AI />
-              <span>{candidate.why}</span>
-            </div>
-          )}
-
-          <section className="col gap-8">
-            <h3 className="sec-title" style={{ margin: 0 }}>Umiejętności</h3>
-            {(candidate.matched_skills || []).length > 0 && (
-              <div className="col gap-4">
-                <span className="muted" style={{ fontSize: 12 }}>Pasujące do wymagań</span>
-                <div className="tags">
-                  {candidate.matched_skills.map((s) => <span key={s} className="tag tag-hi">{s}</span>)}
+              <div className="row gap-14" style={{ alignItems: 'center' }}>
+                <Avatar name={candidate.is_anonymous ? 'KN' : candidate.display_name} size={52} />
+                <div className="col gap-4" style={{ minWidth: 0 }}>
+                  <h2 style={{ fontSize: 24, fontWeight: 700, lineHeight: 1.15 }}>{candidate.display_name}</h2>
+                  <span className="muted" style={{ fontSize: 14 }}>{candidate.role}</span>
                 </div>
               </div>
-            )}
-            {(candidate.missing_skills || []).length > 0 && (
-              <div className="col gap-4">
-                <span className="muted" style={{ fontSize: 12 }}>Brakujące z wymagań</span>
-                <div className="tags">
-                  {candidate.missing_skills.map((s) => <span key={s} className="tag tag-miss">{s}</span>)}
-                </div>
-              </div>
-            )}
-            {(candidate.skills || []).length > 0 && (
-              <div className="col gap-4">
-                <span className="muted" style={{ fontSize: 12 }}>Wszystkie umiejętności</span>
-                <div className="tags">
-                  {candidate.skills.map((s) => <span key={s} className="tag">{s}</span>)}
-                </div>
-              </div>
-            )}
-          </section>
 
-          {(candidate.formats || []).length > 0 && (
-            <section className="col gap-6">
-              <h3 className="sec-title" style={{ margin: 0 }}>Preferowany tryb pracy</h3>
-              <div className="tags">
-                {candidate.formats.map((f) => <span key={f} className="tag">{FORMAT_LABEL_E[f] || f}</span>)}
+              <div className="row gap-6" style={{ flexWrap: 'wrap' }}>
+                {candidate.experience && <span className="tagx" style={{ fontWeight: 600 }}>{LEVEL_LABEL[candidate.experience] || candidate.experience}</span>}
+                {candidate.years_exp && <span className="tagx">{candidate.years_exp} doświadczenia</span>}
+                {candidate.location && <span className="tagx">{candidate.location}</span>}
+                {(candidate.formats || []).map((f) => <span key={f} className="tagx">{FORMAT_LABEL_E[f] || f}</span>)}
+                {!candidate.is_anonymous && candidate.salary > 0 && (
+                  <span className="tagx" style={{ fontWeight: 600 }}>~{Number(candidate.salary).toLocaleString('pl-PL')} zł</span>
+                )}
               </div>
             </section>
-          )}
 
-          <section className="col gap-6">
-            <h3 className="sec-title" style={{ margin: 0 }}>Kontakt i CV</h3>
-            {candidate.is_anonymous ? (
-              <div className="privacy-box">
-                <Icon.Shield />
-                <span>Profil jest anonimowy. Imię, e-mail i pełne CV otworzą się automatycznie, gdy kandydat zaakceptuje Twoją ofertę.</span>
-              </div>
-            ) : (
-              <div className="card" style={{ gap: 6 }}>
-                <div><strong>{candidate.name}</strong></div>
-                {candidate.email && <div className="muted" style={{ fontSize: 13 }}>{candidate.email}</div>}
-                {candidate.cv_text && <p style={{ margin: '6px 0 0', fontSize: 14, lineHeight: 1.5, color: 'var(--ink2)' }}>{candidate.cv_text}</p>}
+            <section className="card" aria-labelledby="cand-why-h" style={{ gap: 14 }}>
+              <h3 id="cand-why-h" className="h2-md">Dlaczego {candidate.match_percent || 0}% dopasowania</h3>
+              {candidate.why && (
+                <div className="pending-banner" role="note">
+                  <Icon.AI />
+                  <span>{candidate.why}</span>
+                </div>
+              )}
+              {totalReq > 0 && (
+                <div className="col gap-6">
+                  <div className="row" style={{ justifyContent: 'space-between', fontSize: 13 }}>
+                    <span className="muted">Pokrycie kluczowych umiejętności</span>
+                    <strong>{have.length} z {totalReq} ({coveragePct}%)</strong>
+                  </div>
+                  <span className="bar bar-full" style={{ height: 6 }}>
+                    <span className="bar-in" style={{ width: `${coveragePct}%` }}></span>
+                  </span>
+                </div>
+              )}
+              {(have.length > 0 || miss.length > 0) && (
+                <div className="srows">
+                  {have.map((s) => (
+                    <div key={`h-${s}`} className="srow">
+                      <span className="row gap-10">
+                        <span className="okm"><Icon.Check width={12} height={12} strokeWidth={3} /></span>
+                        <span style={{ fontWeight: 500 }}>{s}</span>
+                      </span>
+                      <span className="hint" style={{ color: 'var(--accent)' }}>Spełnia wymaganie</span>
+                    </div>
+                  ))}
+                  {miss.map((s) => (
+                    <div key={`m-${s}`} className="srow">
+                      <span className="row gap-10">
+                        <span className="nom"></span>
+                        <span className="muted">{s}</span>
+                      </span>
+                      <span className="hint">Brak w profilu</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {extraSkills.length > 0 && (
+                <div className="col gap-8">
+                  <span className="eyebrow">Dodatkowe umiejętności w profilu</span>
+                  <div className="row gap-6" style={{ flexWrap: 'wrap' }}>
+                    {extraSkills.map((s) => <span key={s} className="chip-n">{s}</span>)}
+                  </div>
+                </div>
+              )}
+            </section>
+
+            <section className="card" style={{ gap: 10 }}>
+              <h3 className="h2-md">Kontakt i CV</h3>
+              {candidate.is_anonymous ? (
+                <div className="privacy-box">
+                  <Icon.Shield />
+                  <span>Profil jest anonimowy. Imię, e-mail i pełne CV otworzą się automatycznie, gdy kandydat zaakceptuje Twoją ofertę.</span>
+                </div>
+              ) : (
+                <div className="col gap-10">
+                  <div className="info-rows">
+                    <div className="info-row"><span>Imię i nazwisko</span><strong>{candidate.name}</strong></div>
+                    {candidate.email && <div className="info-row"><span>E-mail</span><span>{candidate.email}</span></div>}
+                    {candidate.salary > 0 && <div className="info-row"><span>Oczekiwania</span><span>~{Number(candidate.salary).toLocaleString('pl-PL')} zł</span></div>}
+                  </div>
+                  {candidate.cv_text && (
+                    <div className="cv-box">{candidate.cv_text}</div>
+                  )}
+                </div>
+              )}
+            </section>
+          </div>
+
+          <aside className="drawer-side" aria-label="Akcje dla kandydata">
+            <div className="row gap-8" style={{ alignItems: 'baseline' }}>
+              <span className="big">{candidate.match_percent || 0}%</span>
+              <span className="muted" style={{ fontSize: 13 }}>dopasowania</span>
+            </div>
+
+            {onCreateOffer && (
+              <button type="button" className="btn btn-primary" style={{ width: '100%' }}
+                onClick={() => { onCreateOffer([candidate]); onClose(); }}>
+                <Icon.Send />Wyślij ofertę AI
+              </button>
+            )}
+
+            {candidate.conversation_id && onOpenChat && (
+              <button type="button" className="btn btn-sec" style={{ width: '100%' }}
+                onClick={() => { onOpenChat(candidate.conversation_id); onClose(); }}>
+                <Icon.Chat />Otwórz czat
+              </button>
+            )}
+
+            {onToggleShortlist && (
+              <button type="button"
+                className={`btn btn-ghost shortlist-btn ${shortlisted ? 'is-starred' : ''}`}
+                style={{ width: '100%' }}
+                aria-pressed={shortlisted}
+                onClick={() => onToggleShortlist(candidate)}>
+                <Icon.Star filled={shortlisted} />
+                {shortlisted ? 'Na shortliście' : 'Dodaj do shortlisty'}
+              </button>
+            )}
+
+            {offerSt && (
+              <div className="side-sep">
+                <span className="eyebrow">Status oferty</span>
+                <span className="st" style={{ padding: '4px 0' }}>
+                  <span className="dot" style={{ background: offerSt.color }}></span>
+                  {offerSt.label}
+                </span>
               </div>
             )}
-          </section>
+
+            <div className="side-sep">
+              <span className="eyebrow">Prywatność</span>
+              <span className="hint" style={{ lineHeight: 1.5 }}>
+                {candidate.is_anonymous
+                  ? 'Kandydat pozostaje anonimowy do momentu akceptacji oferty.'
+                  : 'Kandydat udostępnił pełne dane kontaktowe i CV.'}
+              </span>
+            </div>
+
+            <div className="note-line">
+              <Icon.Shield />
+              <span>{aiDisclaimer || AI_DISCLAIMER_FALLBACK}</span>
+            </div>
+          </aside>
         </div>
 
         <div className="drawer-foot">
@@ -1055,215 +1235,206 @@ function CandidateProfileDrawer({ candidate, onClose, onCreateOffer }) {
   );
 }
 
-// ============ F11: Filterable, selectable candidate list (shared by F10 & F13) ============
+// ============ Kandydaci — Full-featured recruiter catalog (mirror of Oferty / SearchPage) ============
 const EXP_RANK = { junior: 1, middle: 2, senior: 3, lead: 4 };
-
-function TalentResultsList({ results = [], aiDisclaimer, showSourceFilter = false, sourceFilter = 'all', onSourceFilterChange, onCreateOffer }) {
-  const [minMatch, setMinMatch] = useStateE(0);
-  const [levelFilter, setLevelFilter] = useStateE('all');
-  const [formatFilter, setFormatFilter] = useStateE('all');
-  const [sortBy, setSortBy] = useStateE('match'); // match | experience
-  const [selectedIds, setSelectedIds] = useStateE([]);
-  const [activeCand, setActiveCand] = useStateE(null);
-
-  useEffectE(() => {
-    setSelectedIds((prev) => prev.filter((id) => results.some((c) => c.id === id)));
-  }, [results]);
-
-  const filtered = results
-    .filter((c) => (c.match_percent || 0) >= minMatch)
-    .filter((c) => levelFilter === 'all' || c.experience === levelFilter)
-    .filter((c) => formatFilter === 'all' || (c.formats || []).includes(formatFilter))
-    .slice()
-    .sort((a, b) => {
-      if (sortBy === 'experience') return (EXP_RANK[b.experience] || 0) - (EXP_RANK[a.experience] || 0) || (b.match_percent - a.match_percent);
-      return (b.match_percent || 0) - (a.match_percent || 0);
-    });
-
-  const allSelected = filtered.length > 0 && filtered.every((c) => selectedIds.includes(c.id));
-  const toggleOne = (id) => setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  const toggleAll = () => {
-    if (allSelected) setSelectedIds((prev) => prev.filter((id) => !filtered.some((c) => c.id === id)));
-    else setSelectedIds((prev) => Array.from(new Set([...prev, ...filtered.map((c) => c.id)])));
-  };
-
-  const selectedList = results.filter((c) => selectedIds.includes(c.id));
-
-  return (
-    <div className="col gap-14">
-      <div className="ai-disclaimer-bar" role="note">
-        <Icon.Shield />
-        <span>{aiDisclaimer || AI_DISCLAIMER_FALLBACK}</span>
-      </div>
-
-      <div className="cand-filters">
-        {showSourceFilter && onSourceFilterChange && (
-          <div className="seg" role="tablist" aria-label="Źródło kandydatów">
-            {[
-              { id: 'all', label: 'Wszyscy' },
-              { id: 'applied', label: 'Aplikowali' },
-              { id: 'open', label: 'Otwarci na oferty' }
-            ].map((t) => (
-              <button key={t.id} type="button" role="tab" aria-selected={sourceFilter === t.id}
-                className={sourceFilter === t.id ? 'on' : ''}
-                onClick={() => onSourceFilterChange(t.id)}>
-                {t.label}
-              </button>
-            ))}
-          </div>
-        )}
-
-        <label className="filter-pill">
-          <span>Min. %</span>
-          <select value={minMatch} onChange={(e) => setMinMatch(Number(e.target.value))} aria-label="Minimalny procent dopasowania">
-            <option value={0}>Wszystkie</option>
-            <option value={50}>50%+</option>
-            <option value={70}>70%+</option>
-            <option value={80}>80%+</option>
-          </select>
-        </label>
-
-        <label className="filter-pill">
-          <span>Poziom</span>
-          <select value={levelFilter} onChange={(e) => setLevelFilter(e.target.value)} aria-label="Poziom doświadczenia">
-            <option value="all">Wszystkie</option>
-            <option value="junior">Junior</option>
-            <option value="middle">Mid-level</option>
-            <option value="senior">Senior</option>
-            <option value="lead">Lead / Expert</option>
-          </select>
-        </label>
-
-        <label className="filter-pill">
-          <span>Format</span>
-          <select value={formatFilter} onChange={(e) => setFormatFilter(e.target.value)} aria-label="Format pracy">
-            <option value="all">Wszystkie</option>
-            <option value="remote">Zdalnie</option>
-            <option value="hybrid">Hybrydowo</option>
-            <option value="office">Biuro</option>
-          </select>
-        </label>
-
-        <label className="filter-pill">
-          <span>Sortuj</span>
-          <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} aria-label="Sortowanie kandydatów">
-            <option value="match">% dopasowania</option>
-            <option value="experience">Doświadczenie</option>
-          </select>
-        </label>
-
-        {filtered.length > 0 && (
-          <label className="select-all-chk">
-            <input type="checkbox" checked={allSelected} onChange={toggleAll} />
-            <span>Zaznacz wszystkich ({filtered.length})</span>
-          </label>
-        )}
-      </div>
-
-      {filtered.length === 0 ? (
-        <div className="card card-lg" style={{ alignItems: 'center', textAlign: 'center', gap: 10 }}>
-          <p className="muted" style={{ margin: 0 }}>Brak kandydatów spełniających wybrane filtry.</p>
-          <button type="button" className="btn btn-ghost btn-sm"
-            onClick={() => { setMinMatch(0); setLevelFilter('all'); setFormatFilter('all'); onSourceFilterChange && onSourceFilterChange('all'); }}>
-            Wyczyść filtry
-          </button>
-        </div>
-      ) : (
-        <div className="col gap-12" style={{ paddingBottom: selectedList.length > 0 ? 76 : 0 }}>
-          {filtered.map((cand) => {
-            const checked = selectedIds.includes(cand.id);
-            const isApplied = cand.source === 'applied';
-            return (
-              <article key={cand.id} className={`card cand-card ${checked ? 'is-selected' : ''}`} data-candidate-id={cand.id}>
-                <div className="cand-row">
-                  <label className="cand-chk" aria-label={`Wybierz ${cand.display_name}`}>
-                    <input type="checkbox" checked={checked} onChange={() => toggleOne(cand.id)} />
-                  </label>
-                  <MatchCol value={cand.match_percent || 0} />
-                  <div className="col gap-6" style={{ flex: 1, minWidth: 0 }}>
-                    <div className="row gap-8" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
-                      <h3 className="vac-card-title">{cand.display_name}</h3>
-                      <span className={`cand-source-badge ${isApplied ? 'is-applied' : 'is-open'}`}>
-                        {isApplied ? 'Aplikował' : 'Otwarty na oferty'}
-                      </span>
-                    </div>
-                    <div className="vac-meta">
-                      <span>{cand.role}</span>
-                      {cand.experience && <><span>·</span><span>{LEVEL_LABEL[cand.experience] || cand.experience}</span></>}
-                      {cand.location && <><span>·</span><span>{cand.location}</span></>}
-                      {(cand.formats || []).length > 0 && <><span>·</span><span>{cand.formats.map((f) => FORMAT_LABEL_E[f] || f).join(', ')}</span></>}
-                    </div>
-                    {cand.why && <p className="vac-desc">{cand.why}</p>}
-                    <div className="tags">
-                      {(cand.matched_skills || []).map((s) => <span key={`m-${s}`} className="tag tag-hi">{s}</span>)}
-                      {(cand.skills || []).filter((s) => !(cand.matched_skills || []).includes(s)).slice(0, 4).map((s) => (
-                        <span key={`o-${s}`} className="tag">{s}</span>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="row gap-8 vac-actions">
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setActiveCand(cand)}>
-                      Zobacz profil
-                    </button>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      )}
-
-      {selectedList.length > 0 && (
-        <div className="bulk-bar" role="region" aria-label="Zaznaczeni kandydaci">
-          <div className="row gap-10" style={{ alignItems: 'center' }}>
-            <strong>Wybrano {selectedList.length} {plural(selectedList.length, 'kandydata', 'kandydatów', 'kandydatów')}</strong>
-            <button type="button" className="link-btn" style={{ fontSize: 13 }} onClick={() => setSelectedIds([])}>Wyczyść</button>
-          </div>
-          <button type="button" className="btn btn-primary" onClick={() => onCreateOffer && onCreateOffer(selectedList)}>
-            <Icon.Send />Utwórz ofertę ({selectedList.length})
-          </button>
-        </div>
-      )}
-
-      <CandidateProfileDrawer candidate={activeCand} onClose={() => setActiveCand(null)} onCreateOffer={onCreateOffer} />
-    </div>
-  );
-}
-
-// ============ F10: Free-text AI talent search ============
-const TALENT_EXAMPLES = [
-  'Szukam Senior Frontend Developera (React, TypeScript, Next.js) do pracy zdalnej',
-  'Potrzebuję DevOps Engineera z AWS, Kubernetes i Terraform, poziom Senior',
-  'QA Automation z Playwright i TypeScript, hybrydowo we Wrocławiu'
+const CAND_LEVEL_FILTERS = [
+  { id: 'junior', label: 'Junior' },
+  { id: 'middle', label: 'Mid' },
+  { id: 'senior', label: 'Senior' },
+  { id: 'lead', label: 'Lead' }
+];
+const CAND_FORMAT_FILTERS = [
+  { id: 'remote', label: 'Zdalnie' },
+  { id: 'hybrid', label: 'Hybrydowo' },
+  { id: 'office', label: 'Biuro' }
+];
+const CAND_MATCH_FILTERS = [60, 75, 85];
+const CAND_SORTS = [
+  { id: 'match', label: 'Dopasowanie' },
+  { id: 'recent', label: 'Najnowsze' },
+  { id: 'experience', label: 'Poziom' }
+];
+const CAND_QUICK_SUGGESTIONS = [
+  'Senior React TypeScript zdalnie',
+  'DevOps AWS Kubernetes',
+  'Java Spring Boot Kraków',
+  'QA Playwright TypeScript',
+  'Lead Full-Stack zdalnie',
+  'Python ML AWS',
+  'Product Designer Figma'
 ];
 
-function TalentSearchPage({ onToast, onCreateOffer }) {
+function readLocalIds(key) {
+  try {
+    const arr = JSON.parse(localStorage.getItem(key) || '[]');
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) { return []; }
+}
+
+function CandidatesCatalogPage({
+  user, initialJob = null, initialMode = 'ai', onBack, onToast, onCreateOffer, onOpenChat
+}) {
+  const shortlistKey = `ns_cand_shortlist_${(user && user.id) || 'anon'}`;
+  const hiddenKey = `ns_cand_hidden_${(user && user.id) || 'anon'}`;
+
+  const [contextJobId, setContextJobId] = useStateE(initialJob ? initialJob.id : '');
+  const [contextJobs, setContextJobs] = useStateE(initialJob ? [initialJob] : []);
+  const [mode, setMode] = useStateE(initialMode === 'classic' ? 'classic' : 'ai'); // ai | classic
   const [query, setQuery] = useStateE('');
-  const [busy, setBusy] = useStateE(false);
-  const [error, setError] = useStateE('');
+  const [activeAiQuery, setActiveAiQuery] = useStateE('');
   const [searchId, setSearchId] = useStateE(null);
   const [parsed, setParsed] = useStateE(null);
   const [skillDraft, setSkillDraft] = useStateE('');
+
   const [results, setResults] = useStateE([]);
   const [aiDisclaimer, setAiDisclaimer] = useStateE(AI_DISCLAIMER_FALLBACK);
-  const [hasSearched, setHasSearched] = useStateE(false);
+  const [loading, setLoading] = useStateE(true);
+  const [aiBusy, setAiBusy] = useStateE(false);
+  const [loadError, setLoadError] = useStateE('');
 
-  const runSearch = async (overrideParsed) => {
-    const q = query.trim();
-    if (!q && !overrideParsed) { setError('Opisz, kogo szukasz.'); return; }
-    setBusy(true); setError('');
-    const payload = overrideParsed ? { query: q || parsed.role, parsed: overrideParsed } : { query: q };
-    const res = await window.NSApi.post('/api/recruiting/talent-search/', payload);
-    setBusy(false);
+  const [collection, setCollection] = useStateE('all'); // all | top | applied | open | remote | shortlist
+  const [levelFilter, setLevelFilter] = useStateE('all');
+  const [formatFilter, setFormatFilter] = useStateE('all');
+  const [minMatch, setMinMatch] = useStateE(0);
+  const [view, setView] = useStateE('detailed'); // detailed | compact
+  const [sortBy, setSortBy] = useStateE('match'); // match | recent | experience
+  const [sortOpen, setSortOpen] = useStateE(false);
+
+  const [selectedIds, setSelectedIds] = useStateE([]);
+  const [shortlistIds, setShortlistIds] = useStateE(() => readLocalIds(shortlistKey));
+  const [hiddenIds, setHiddenIds] = useStateE(() => readLocalIds(hiddenKey));
+  const [activeCand, setActiveCand] = useStateE(null);
+
+  useEffectE(() => {
+    setShortlistIds(readLocalIds(shortlistKey));
+    setHiddenIds(readLocalIds(hiddenKey));
+  }, [shortlistKey, hiddenKey]);
+
+  useEffectE(() => {
+    try { localStorage.setItem(shortlistKey, JSON.stringify(shortlistIds)); } catch (e) {}
+  }, [shortlistKey, shortlistIds]);
+
+  useEffectE(() => {
+    try { localStorage.setItem(hiddenKey, JSON.stringify(hiddenIds)); } catch (e) {}
+  }, [hiddenKey, hiddenIds]);
+
+  useEffectE(() => {
+    if (initialJob && initialJob.id) {
+      setContextJobId(initialJob.id);
+      setContextJobs((prev) => (prev.some((j) => j.id === initialJob.id) ? prev : [initialJob, ...prev]));
+    }
+  }, [initialJob && initialJob.id]);
+
+  // Close sort menu on outside click
+  useEffectE(() => {
+    if (!sortOpen) return undefined;
+    const close = () => setSortOpen(false);
+    document.addEventListener('click', close);
+    return () => document.removeEventListener('click', close);
+  }, [sortOpen]);
+
+  // Load recruiter's confirmed + own jobs for the context selector
+  useEffectE(() => {
+    let cancelled = false;
+    (async () => {
+      const [cRes, mRes] = await Promise.all([
+        window.NSApi.get('/api/recruiting/claims/?status=confirmed'),
+        window.NSApi.get('/api/recruiting/my-jobs/')
+      ]);
+      if (cancelled) return;
+      const merged = [];
+      const seen = new Set();
+      if (initialJob && initialJob.id) { merged.push(initialJob); seen.add(initialJob.id); }
+      if (cRes.ok) {
+        window.NSApi.listOf(cRes.data).forEach((cl) => {
+          if (cl.job && !seen.has(cl.job.id)) { merged.push(cl.job); seen.add(cl.job.id); }
+        });
+      }
+      if (mRes.ok) {
+        window.NSApi.listOf(mRes.data).forEach((j) => {
+          if (!seen.has(j.id)) { merged.push(j); seen.add(j.id); }
+        });
+      }
+      setContextJobs(merged);
+    })();
+    return () => { cancelled = true; };
+  }, [user && user.id]);
+
+  const activeJob = useMemoE(
+    () => contextJobs.find((j) => String(j.id) === String(contextJobId)) || null,
+    [contextJobs, contextJobId]
+  );
+
+  // Fetch base candidates for current contextJobId & mode
+  const loadCatalog = useCallbackE(async () => {
+    setLoading(true);
+    setLoadError('');
+    const endpoint = contextJobId
+      ? `/api/recruiting/jobs/${contextJobId}/candidates/?mode=${mode}&source=all`
+      : `/api/recruiting/candidates/?mode=${mode}&source=all`;
+    const res = await window.NSApi.get(endpoint);
+    setLoading(false);
     if (!res.ok) {
-      setError(res.error.message || 'Nie udało się wyszukać kandydatów.');
+      setLoadError(res.error.message || 'Nie udało się wczytać listy kandydatów.');
+      return;
+    }
+    setResults(res.data.results || []);
+    setAiDisclaimer(res.data.ai_disclaimer || AI_DISCLAIMER_FALLBACK);
+  }, [contextJobId, mode]);
+
+  useEffectE(() => {
+    if (!activeAiQuery) loadCatalog();
+  }, [loadCatalog, activeAiQuery]);
+
+  // Run free-text AI search (F10 integrated into Kandydaci)
+  const runAiSearch = async (rawQuery, overrideParsed) => {
+    const q = String(rawQuery !== undefined ? rawQuery : query).trim();
+    if (!q && !overrideParsed) {
+      setActiveAiQuery('');
+      setParsed(null);
+      setSearchId(null);
+      loadCatalog();
+      return;
+    }
+    if (mode === 'classic' && !overrideParsed) {
+      setActiveAiQuery('');
+      setParsed(null);
+      return;
+    }
+    setAiBusy(true);
+    setLoadError('');
+    const payload = overrideParsed ? { query: q || (parsed && parsed.role) || '', parsed: overrideParsed } : { query: q };
+    const res = await window.NSApi.post('/api/recruiting/talent-search/', payload);
+    setAiBusy(false);
+    if (!res.ok) {
+      setLoadError(res.error.message || 'Nie udało się przeanalizować zapytania AI.');
       return;
     }
     setSearchId(res.data.id || null);
     setParsed(res.data.parsed || null);
+    setActiveAiQuery(q || (res.data.parsed && res.data.parsed.role) || 'Zapytanie AI');
     setResults(res.data.results || []);
     setAiDisclaimer(res.data.ai_disclaimer || AI_DISCLAIMER_FALLBACK);
-    setHasSearched(true);
+    if (contextJobId) setContextJobId('');
+  };
+
+  const clearAiSearch = () => {
+    setQuery('');
+    setActiveAiQuery('');
+    setParsed(null);
+    setSearchId(null);
+  };
+
+  const handleModeSwitch = (nextMode) => {
+    if (nextMode === mode) return;
+    setMode(nextMode);
+    if (nextMode === 'classic') {
+      setActiveAiQuery('');
+      setParsed(null);
+      setSearchId(null);
+    } else if (query.trim()) {
+      runAiSearch(query.trim());
+    }
   };
 
   const addParsedSkill = () => {
@@ -1280,166 +1451,662 @@ function TalentSearchPage({ onToast, onCreateOffer }) {
     setParsed((p) => ({ ...p, skills: (p.skills || []).filter((s) => s !== skill) }));
   };
 
+  const toggleParsedFormat = (fmt) => {
+    if (!parsed) return;
+    setParsed((p) => {
+      const cur = Array.isArray(p.formats) ? p.formats : [];
+      return { ...p, formats: cur.includes(fmt) ? cur.filter((x) => x !== fmt) : [...cur, fmt] };
+    });
+  };
+
+  // Visible candidates (excluding hidden + classic text match if not in active AI query)
+  const visibleBase = useMemoE(() => {
+    const q = query.trim().toLowerCase();
+    return results.filter((c) => {
+      if (hiddenIds.includes(c.id)) return false;
+      if (q && !activeAiQuery) {
+        const hay = [
+          c.display_name, c.role, c.location, LEVEL_LABEL[c.experience] || c.experience,
+          ...(c.skills || []), ...(c.formats || []).map((f) => FORMAT_LABEL_E[f] || f)
+        ].join(' ').toLowerCase();
+        return q.split(/\s+/).every((tok) => hay.includes(tok));
+      }
+      return true;
+    });
+  }, [results, hiddenIds, query, activeAiQuery]);
+
+  // Collection counts
+  const collectionCounts = useMemoE(() => ({
+    all: visibleBase.length,
+    top: visibleBase.filter((c) => (c.match_percent || 0) >= 80).length,
+    applied: visibleBase.filter((c) => c.source === 'applied').length,
+    open: visibleBase.filter((c) => c.source === 'open_to_offers').length,
+    remote: visibleBase.filter((c) => (c.formats || []).includes('remote')).length,
+    shortlist: visibleBase.filter((c) => shortlistIds.includes(c.id)).length
+  }), [visibleBase, shortlistIds]);
+
+  // Apply collection first so filter-chip counts accurately show what's in the current tab
+  const inCollection = useMemoE(() => {
+    if (collection === 'top') return visibleBase.filter((c) => (c.match_percent || 0) >= 80);
+    if (collection === 'applied') return visibleBase.filter((c) => c.source === 'applied');
+    if (collection === 'open') return visibleBase.filter((c) => c.source === 'open_to_offers');
+    if (collection === 'remote') return visibleBase.filter((c) => (c.formats || []).includes('remote'));
+    if (collection === 'shortlist') return visibleBase.filter((c) => shortlistIds.includes(c.id));
+    return visibleBase;
+  }, [visibleBase, collection, shortlistIds]);
+
+  // Dynamic counts inside each filter chip (never blind-click into empty!)
+  const levelCounts = useMemoE(() => {
+    const base = inCollection
+      .filter((c) => formatFilter === 'all' || (c.formats || []).includes(formatFilter))
+      .filter((c) => (c.match_percent || 0) >= minMatch);
+    return {
+      junior: base.filter((c) => c.experience === 'junior').length,
+      middle: base.filter((c) => c.experience === 'middle').length,
+      senior: base.filter((c) => c.experience === 'senior').length,
+      lead: base.filter((c) => c.experience === 'lead').length
+    };
+  }, [inCollection, formatFilter, minMatch]);
+
+  const formatCounts = useMemoE(() => {
+    const base = inCollection
+      .filter((c) => levelFilter === 'all' || c.experience === levelFilter)
+      .filter((c) => (c.match_percent || 0) >= minMatch);
+    return {
+      remote: base.filter((c) => (c.formats || []).includes('remote')).length,
+      hybrid: base.filter((c) => (c.formats || []).includes('hybrid')).length,
+      office: base.filter((c) => (c.formats || []).includes('office')).length
+    };
+  }, [inCollection, levelFilter, minMatch]);
+
+  const matchCounts = useMemoE(() => {
+    const base = inCollection
+      .filter((c) => levelFilter === 'all' || c.experience === levelFilter)
+      .filter((c) => formatFilter === 'all' || (c.formats || []).includes(formatFilter));
+    const map = {};
+    CAND_MATCH_FILTERS.forEach((m) => { map[m] = base.filter((c) => (c.match_percent || 0) >= m).length; });
+    return map;
+  }, [inCollection, levelFilter, formatFilter]);
+
+  const filtered = useMemoE(() => {
+    return inCollection
+      .filter((c) => levelFilter === 'all' || c.experience === levelFilter)
+      .filter((c) => formatFilter === 'all' || (c.formats || []).includes(formatFilter))
+      .filter((c) => (c.match_percent || 0) >= minMatch)
+      .slice()
+      .sort((a, b) => {
+        if (sortBy === 'recent') return Date.parse(b.created_at || 0) - Date.parse(a.created_at || 0) || (b.match_percent - a.match_percent);
+        if (sortBy === 'experience') return (EXP_RANK[b.experience] || 0) - (EXP_RANK[a.experience] || 0) || (b.match_percent - a.match_percent);
+        return (b.match_percent || 0) - (a.match_percent || 0);
+      });
+  }, [inCollection, levelFilter, formatFilter, minMatch, sortBy]);
+
+  // Keep selectedIds valid when list changes
+  useEffectE(() => {
+    setSelectedIds((prev) => prev.filter((id) => results.some((c) => c.id === id) && !hiddenIds.includes(id)));
+  }, [results, hiddenIds]);
+
+  const allSelected = filtered.length > 0 && filtered.every((c) => selectedIds.includes(c.id));
+  const toggleOne = (id) => setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  const toggleAll = () => {
+    if (allSelected) setSelectedIds((prev) => prev.filter((id) => !filtered.some((c) => c.id === id)));
+    else setSelectedIds((prev) => Array.from(new Set([...prev, ...filtered.map((c) => c.id)])));
+  };
+
+  const toggleShortlist = (cand) => {
+    const exists = shortlistIds.includes(cand.id);
+    setShortlistIds((prev) => (exists ? prev.filter((x) => x !== cand.id) : [cand.id, ...prev]));
+    onToast && onToast(exists ? `Usunięto ${cand.display_name} z shortlisty.` : `Dodano ${cand.display_name} do shortlisty.`);
+  };
+
+  const handleHide = (cand) => {
+    setHiddenIds((prev) => (prev.includes(cand.id) ? prev : [...prev, cand.id]));
+    setSelectedIds((prev) => prev.filter((x) => x !== cand.id));
+    if (activeCand && activeCand.id === cand.id) setActiveCand(null);
+    onToast && onToast(`Ukryto profil ${cand.display_name}.`, 'Cofnij', () => {
+      setHiddenIds((prev) => prev.filter((x) => x !== cand.id));
+    });
+  };
+
+  const clearAllFilters = () => {
+    setCollection('all');
+    setLevelFilter('all');
+    setFormatFilter('all');
+    setMinMatch(0);
+    clearAiSearch();
+  };
+
+  const hasActives = levelFilter !== 'all' || formatFilter !== 'all' || minMatch > 0 || collection !== 'all' || !!activeAiQuery;
+  const selectedList = results.filter((c) => selectedIds.includes(c.id));
+
+  const sendOfferFor = (cands) => {
+    if (!onCreateOffer) return;
+    onCreateOffer({
+      candidates: cands,
+      job: activeJob || null,
+      talentSearch: parsed ? { id: searchId, query: activeAiQuery || query, parsed } : null
+    });
+  };
+
+  const totalAvail = visibleBase.length;
+  const match80 = visibleBase.filter((c) => (c.match_percent || 0) >= 80).length;
+  const appliedCount = visibleBase.filter((c) => c.source === 'applied').length;
+  const listAnimKey = `${collection}-${levelFilter}-${formatFilter}-${minMatch}-${sortBy}-${contextJobId}-${activeAiQuery}`;
+
+  const COLLECTIONS_CAND = [
+    { id: 'all', label: 'Wszyscy' },
+    { id: 'top', label: 'Najlepsze 80%+' },
+    { id: 'applied', label: 'Aplikowali' },
+    { id: 'open', label: 'Otwarci na oferty' },
+    { id: 'remote', label: 'Remote' },
+    { id: 'shortlist', label: 'Shortlista' }
+  ];
+
   return (
     <>
-      <PageHead title="Wyszukiwanie kandydatów AI">
-        <span className="muted">Opisz własnymi słowami kogo szukasz — AI rozpozna wymagania i wskaże dopasowanych kandydatów otwartych na oferty.</span>
-      </PageHead>
-
-      <form className="card card-lg" style={{ gap: 14, marginBottom: 18 }} onSubmit={(e) => { e.preventDefault(); runSearch(); }}>
-        <div className="field">
-          <label htmlFor="talent-query" className="field-label">Kogo szukasz i co będzie robić?</label>
-          <textarea id="talent-query" className="textarea" rows="3"
-            placeholder="np. Szukam Senior Frontend Developera z Reactem i TypeScriptem do rozwijania aplikacji SaaS, praca zdalna…"
-            value={query} onChange={(e) => setQuery(e.target.value)} />
-        </div>
-        <div className="tags">
-          {TALENT_EXAMPLES.map((ex, i) => (
-            <button key={i} type="button" className="tag tag-pick" onClick={() => setQuery(ex)}>
-              {ex}
-            </button>
-          ))}
-        </div>
-        {error && <div className="auth2-error" role="alert">{error}</div>}
-        <div className="row" style={{ justifyContent: 'flex-end' }}>
-          <button type="submit" className={`btn btn-primary ${busy ? 'is-busy' : ''}`} disabled={busy}>
-            <Icon.AI />{busy ? 'Analizuję zapytanie…' : 'Szukaj kandydatów AI'}
+      {onBack && (
+        <div className="job-page-top">
+          <button type="button" className="back-link" onClick={onBack}>
+            <Icon.ArrowLeft />Wróć do ofert
           </button>
         </div>
-      </form>
-
-      {parsed && (
-        <section className="card parsed-box" style={{ marginBottom: 18 }} aria-label="Rozpoznane wymagania AI">
-          <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
-            <div className="row gap-8" style={{ alignItems: 'center' }}>
-              <span className="stage-badge">Rozpoznane przez AI</span>
-              <span className="muted" style={{ fontSize: 13 }}>Możesz poprawić kryteria i ponownie wyszukać.</span>
-            </div>
-            <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => runSearch(parsed)}>
-              <Icon.Refresh />Zastosuj i szukaj ponownie
-            </button>
-          </div>
-
-          <div className="vac-grid-3">
-            <div className="field">
-              <label htmlFor="parsed-role" className="field-label">Rola</label>
-              <input id="parsed-role" className="input" value={parsed.role || ''}
-                onChange={(e) => setParsed((p) => ({ ...p, role: e.target.value }))} />
-            </div>
-            <div className="field">
-              <label htmlFor="parsed-exp" className="field-label">Poziom</label>
-              <select id="parsed-exp" className="input" value={parsed.experience || ''}
-                onChange={(e) => setParsed((p) => ({ ...p, experience: e.target.value }))}>
-                <option value="">Dowolny</option>
-                <option value="junior">Junior</option>
-                <option value="middle">Mid-level</option>
-                <option value="senior">Senior</option>
-                <option value="lead">Lead / Expert</option>
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="parsed-loc" className="field-label">Lokalizacja</label>
-              <input id="parsed-loc" className="input" placeholder="Dowolna" value={parsed.location || ''}
-                onChange={(e) => setParsed((p) => ({ ...p, location: e.target.value }))} />
-            </div>
-          </div>
-
-          <div className="field">
-            <span className="field-label">Umiejętności</span>
-            <div className="tags">
-              {(parsed.skills || []).map((s) => (
-                <span key={s} className="tag tag-hi">
-                  {s}
-                  <button type="button" className="tagx" aria-label={`Usuń ${s}`} onClick={() => removeParsedSkill(s)}>×</button>
-                </span>
-              ))}
-              <div className="row gap-6" style={{ alignItems: 'center' }}>
-                <input className="input" style={{ height: 30, width: 150, fontSize: 13 }} placeholder="Dodaj skill…"
-                  value={skillDraft} onChange={(e) => setSkillDraft(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addParsedSkill(); } }} />
-                <button type="button" className="btn btn-ghost btn-sm" style={{ height: 30 }} onClick={addParsedSkill}>+</button>
-              </div>
-            </div>
-          </div>
-        </section>
       )}
 
-      {busy && <Loader text="Dopasowujemy kandydatów otwartych na oferty…" />}
-
-      {!busy && hasSearched && (
-        <TalentResultsList
-          results={results}
-          aiDisclaimer={aiDisclaimer}
-          onCreateOffer={(selected) => onCreateOffer && onCreateOffer({
-            candidates: selected,
-            talentSearch: { id: searchId, query, parsed },
-            job: null
-          })}
-        />
-      )}
-    </>
-  );
-}
-
-// ============ F13: Job-based candidates matching (Classic / AI + source filter) ============
-function JobCandidatesPage({ job, onBack, onToast, onCreateOffer }) {
-  const [mode, setMode] = useStateE('ai'); // classic | ai
-  const [source, setSource] = useStateE('all'); // all | applied | open
-  const [loading, setLoading] = useStateE(true);
-  const [error, setError] = useStateE('');
-  const [results, setResults] = useStateE([]);
-  const [aiDisclaimer, setAiDisclaimer] = useStateE(AI_DISCLAIMER_FALLBACK);
-
-  const load = useCallbackE(async () => {
-    setLoading(true); setError('');
-    const res = await window.NSApi.get(`/api/recruiting/jobs/${job.id}/candidates/?mode=${mode}&source=${source}`);
-    setLoading(false);
-    if (!res.ok) {
-      setError(res.error.message || 'Nie udało się wczytać kandydatów dla tej oferty.');
-      return;
-    }
-    setResults(res.data.results || []);
-    setAiDisclaimer(res.data.ai_disclaimer || AI_DISCLAIMER_FALLBACK);
-  }, [job.id, mode, source]);
-
-  useEffectE(() => { load(); }, [load]);
-
-  return (
-    <>
-      <button type="button" className="back-link" onClick={onBack}>
-        <Icon.ArrowLeft />Wróć do ofert
-      </button>
-      <PageHead title={`Kandydaci: ${job.title}`} right={
-        <div className="seg" role="tablist" aria-label="Tryb dopasowania">
-          <button type="button" role="tab" aria-selected={mode === 'classic'} className={mode === 'classic' ? 'on' : ''}
-            onClick={() => setMode('classic')}>Classic</button>
-          <button type="button" role="tab" aria-selected={mode === 'ai'} className={mode === 'ai' ? 'on' : ''}
-            onClick={() => setMode('ai')}>AI</button>
-        </div>
-      }>
-        <span className="muted">
-          {[job.location, job.salary].filter(Boolean).join(' · ')}
+      <PageHead
+        title={activeJob ? `Kandydaci: ${activeJob.title}` : 'Kandydaci'}
+        right={
+          <div className="row gap-10" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
+            <span className="status-inline">
+              <span className="live-dot"></span>Baza NextStep · na żywo
+            </span>
+            {contextJobs.length > 0 && (
+              <label className="context-select-pill" title="Wybierz kontekst dopasowania kandydatów">
+                <Icon.Briefcase width={14} height={14} />
+                <select
+                  aria-label="Kontekst dopasowania kandydatów"
+                  value={contextJobId}
+                  onChange={(e) => {
+                    setContextJobId(e.target.value);
+                    setActiveAiQuery('');
+                    setParsed(null);
+                  }}>
+                  <option value="">Wszyscy kandydaci</option>
+                  {contextJobs.map((j) => (
+                    <option key={j.id} value={j.id}>Oferta: {j.title}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+        }>
+        <span className="status-summary-line">
+          Dostępnych <strong>{totalAvail} {plural(totalAvail, 'kandydat', 'kandydatów', 'kandydatów')}</strong>
+          <span className="muted"> · {match80} z dopasowaniem 80%+ · {appliedCount} aplikowało bezpośrednio</span>
         </span>
       </PageHead>
 
-      {loading ? (
-        <Loader text={mode === 'ai' ? 'AI analizuje kandydatów pod kątem oferty…' : 'Wyszukiwanie kandydatów po tagach…'} />
-      ) : error ? (
-        <ErrorState title="Nie udało się pobrać kandydatów" text={error} onRetry={load} />
+      {/* Smart search + AI / Classic segmented switch */}
+      <section className="col gap-10" aria-label="Wyszukiwanie kandydatów">
+        <form className="search-row" onSubmit={(e) => { e.preventDefault(); runAiSearch(); }}>
+          <div className="search-field">
+            <Icon.Search width={18} height={18} style={{ color: 'var(--muted)', flexShrink: 0 }} />
+            <label htmlFor="cand-search" className="sr">Szukaj kandydatów</label>
+            <input
+              id="cand-search"
+              placeholder={mode === 'ai'
+                ? 'Opisz kogo szukasz (np. Senior React TypeScript zdalnie) albo wpisz technologię…'
+                : 'Filtruj po roli, technologii, mieście lub poziomie…'}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            {query && (
+              <button type="button" className="clear-btn" title="Wyczyść wyszukiwanie" aria-label="Wyczyść wyszukiwanie"
+                onClick={clearAiSearch}>
+                <Icon.X width={14} height={14} />
+              </button>
+            )}
+            <div className="seg" role="group" aria-label="Tryb wyszukiwania kandydatów">
+              <button type="button" className={mode === 'ai' ? 'on' : ''} aria-pressed={mode === 'ai'}
+                onClick={() => handleModeSwitch('ai')}>
+                <Icon.Spark width={12} height={12} />Dopasowanie AI
+              </button>
+              <button type="button" className={mode === 'classic' ? 'on' : ''} aria-pressed={mode === 'classic'}
+                onClick={() => handleModeSwitch('classic')}>
+                Filtry klasyczne
+              </button>
+            </div>
+            <button type="submit" className={`btn btn-sec btn-sm ${aiBusy ? 'is-busy' : ''}`}
+              disabled={aiBusy || (mode === 'ai' && !query.trim() && !activeAiQuery)}>
+              {aiBusy ? 'Analizuję…' : 'Szukaj'}
+            </button>
+          </div>
+        </form>
+
+        <p className="mode-help">
+          {mode === 'ai'
+            ? 'AI rozumie naturalny opis roli i wyciąga kluczowe kryteria, porządkując kandydatów według dopasowania.'
+            : 'Filtry klasyczne zawężają listę dokładnie po wpisanych słowach, poziomie, formacie i minimalnym dopasowaniu.'}
+        </p>
+
+        {/* Live quick suggestion chips */}
+        <div className="row gap-6" style={{ flexWrap: 'wrap', alignItems: 'center' }} aria-label="Popularne wyszukiwania">
+          <span className="hint" style={{ marginRight: 2 }}>Podpowiedzi:</span>
+          {CAND_QUICK_SUGGESTIONS.map((s) => (
+            <button key={s} type="button" className={`quick-chip ${query === s ? 'is-on' : ''}`}
+              onClick={() => {
+                setQuery(s);
+                if (mode === 'ai') runAiSearch(s);
+              }}>
+              {s}
+            </button>
+          ))}
+        </div>
+
+        {/* Editable AI parsed criteria directly beneath search (F10 integrated) */}
+        {mode === 'ai' && parsed && (
+          <section className="card parsed-box" aria-label="Rozpoznane kryteria AI">
+            <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+              <div className="row gap-8" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                <span className="stage-badge"><Icon.AI width={13} height={13} />Rozpoznane przez AI</span>
+                <span className="muted" style={{ fontSize: 13 }}>Popraw kryteria poniżej i przelicz dopasowanie.</span>
+              </div>
+              <div className="row gap-8">
+                <button type="button" className="btn btn-ghost btn-sm" onClick={clearAiSearch}>Wyczyść AI</button>
+                <button type="button" className={`btn btn-primary btn-sm ${aiBusy ? 'is-busy' : ''}`} disabled={aiBusy}
+                  onClick={() => runAiSearch(query, parsed)}>
+                  <Icon.Refresh />Zastosuj i przelicz
+                </button>
+              </div>
+            </div>
+
+            <div className="vac-grid-3">
+              <div className="field">
+                <label htmlFor="parsed-role" className="field-label" style={{ fontSize: 12 }}>Rola</label>
+                <input id="parsed-role" className="input" style={{ height: 36 }} value={parsed.role || ''}
+                  onChange={(e) => setParsed((p) => ({ ...p, role: e.target.value }))} />
+              </div>
+              <div className="field">
+                <label htmlFor="parsed-exp" className="field-label" style={{ fontSize: 12 }}>Poziom</label>
+                <select id="parsed-exp" className="input" style={{ height: 36 }} value={parsed.experience || ''}
+                  onChange={(e) => setParsed((p) => ({ ...p, experience: e.target.value }))}>
+                  <option value="">Dowolny</option>
+                  <option value="junior">Junior</option>
+                  <option value="middle">Mid-level</option>
+                  <option value="senior">Senior</option>
+                  <option value="lead">Lead / Expert</option>
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="parsed-loc" className="field-label" style={{ fontSize: 12 }}>Lokalizacja</label>
+                <input id="parsed-loc" className="input" style={{ height: 36 }} placeholder="Dowolna" value={parsed.location || ''}
+                  onChange={(e) => setParsed((p) => ({ ...p, location: e.target.value }))} />
+              </div>
+            </div>
+
+            <div className="row gap-14" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
+              <div className="row gap-6" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
+                <span className="hint" style={{ fontWeight: 600 }}>Format:</span>
+                {CAND_FORMAT_FILTERS.map((f) => {
+                  const on = (parsed.formats || []).includes(f.id);
+                  return (
+                    <button key={f.id} type="button" className={on ? 'chip-on' : 'chip-off'}
+                      aria-pressed={on} onClick={() => toggleParsedFormat(f.id)}>
+                      {f.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="row gap-6" style={{ flexWrap: 'wrap', alignItems: 'center', flex: 1 }}>
+                <span className="hint" style={{ fontWeight: 600 }}>Umiejętności:</span>
+                {(parsed.skills || []).map((s) => (
+                  <span key={s} className="chip-on">
+                    {s}
+                    <button type="button" className="chip-rm" aria-label={`Usuń ${s}`} onClick={() => removeParsedSkill(s)}>
+                      <Icon.X width={11} height={11} />
+                    </button>
+                  </span>
+                ))}
+                <div className="row gap-6" style={{ alignItems: 'center' }}>
+                  <input className="input" style={{ height: 30, width: 136, fontSize: 12, padding: '0 10px' }}
+                    placeholder="Dodaj skill…" value={skillDraft}
+                    onChange={(e) => setSkillDraft(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addParsedSkill(); } }} />
+                  <button type="button" className="dd" style={{ height: 30, padding: '0 10px' }}
+                    title="Dodaj umiejętność" onClick={addParsedSkill}>
+                    <Icon.Plus width={12} height={12} />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+      </section>
+
+      {/* Collection tabs with live counts */}
+      <div className="cand-tabs" role="tablist" aria-label="Kolekcje kandydatów">
+        {COLLECTIONS_CAND.map((c) => (
+          <button key={c.id} type="button" role="tab"
+            aria-selected={collection === c.id}
+            className={`cand-tab ${collection === c.id ? 'is-active' : ''}`}
+            data-collection={c.id}
+            onClick={() => setCollection(c.id)}>
+            <span>{c.label}</span>
+            <span className="cand-tab-cnt">{collectionCounts[c.id] ?? 0}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* Filter chips with counts inside + View toggle (Szczegóły/Kompakt) + Sort */}
+      <div className="cand-toolbar">
+        <div className="cand-chip-groups">
+          <div className="pill-group" role="group" aria-label="Filtr poziomu">
+            {CAND_LEVEL_FILTERS.map((l) => {
+              const on = levelFilter === l.id;
+              return (
+                <button key={l.id} type="button" className={`dd dd-chip ${on ? 'on' : ''}`}
+                  aria-pressed={on} data-filter-level={l.id}
+                  onClick={() => setLevelFilter(on ? 'all' : l.id)}>
+                  {l.label}<span className="chip-cnt">{levelCounts[l.id] ?? 0}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <span className="toolbar-sep" aria-hidden="true"></span>
+
+          <div className="pill-group" role="group" aria-label="Filtr formatu pracy">
+            {CAND_FORMAT_FILTERS.map((f) => {
+              const on = formatFilter === f.id;
+              return (
+                <button key={f.id} type="button" className={`dd dd-chip ${on ? 'on' : ''}`}
+                  aria-pressed={on} data-filter-format={f.id}
+                  onClick={() => setFormatFilter(on ? 'all' : f.id)}>
+                  {f.label}<span className="chip-cnt">{formatCounts[f.id] ?? 0}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <span className="toolbar-sep" aria-hidden="true"></span>
+
+          <div className="pill-group" role="group" aria-label="Minimalne dopasowanie">
+            {CAND_MATCH_FILTERS.map((m) => {
+              const on = minMatch === m;
+              return (
+                <button key={m} type="button" className={`dd dd-chip ${on ? 'on' : ''}`}
+                  aria-pressed={on} data-filter-match={m}
+                  onClick={() => setMinMatch(on ? 0 : m)}>
+                  {m}%+<span className="chip-cnt">{matchCounts[m] ?? 0}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="row gap-8 cand-toolbar-right">
+          <div className="seg" role="group" aria-label="Widok listy kandydatów">
+            <button type="button" className={view === 'detailed' ? 'on' : ''} aria-pressed={view === 'detailed'}
+              onClick={() => setView('detailed')}>Szczegóły</button>
+            <button type="button" className={view === 'compact' ? 'on' : ''} aria-pressed={view === 'compact'}
+              onClick={() => setView('compact')}>Kompakt</button>
+          </div>
+
+          <div style={{ position: 'relative' }}>
+            <button type="button" className="sort-btn" aria-haspopup="menu" aria-expanded={sortOpen}
+              onClick={(e) => { e.stopPropagation(); setSortOpen((o) => !o); }}>
+              <span className="muted">Sortuj:</span>
+              <strong style={{ fontWeight: 600 }}>{(CAND_SORTS.find((s) => s.id === sortBy) || CAND_SORTS[0]).label}</strong>
+              <Icon.Chevron />
+            </button>
+            {sortOpen && (
+              <div className="menu-pop right" role="menu">
+                {CAND_SORTS.map((s) => (
+                  <button key={s.id} type="button" role="menuitem"
+                    className={`menu-item ${sortBy === s.id ? 'is-on' : ''}`}
+                    onClick={() => { setSortBy(s.id); setSortOpen(false); }}>
+                    {s.label}{sortBy === s.id && <Icon.Check style={{ marginLeft: 'auto' }} />}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Active filters removable chips + Select all */}
+      <div className="actives-row" style={{ justifyContent: 'space-between' }}>
+        <div className="row gap-6" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
+          {hasActives ? (
+            <>
+              <span className="muted" style={{ fontSize: 13 }}>Aktywne:</span>
+              {activeAiQuery && (
+                <button type="button" className="chip-n" onClick={clearAiSearch}>
+                  AI: {activeAiQuery.slice(0, 32)}{activeAiQuery.length > 32 ? '…' : ''}<Icon.X width={12} height={12} />
+                </button>
+              )}
+              {collection !== 'all' && (
+                <button type="button" className="chip-n" onClick={() => setCollection('all')}>
+                  {(COLLECTIONS_CAND.find((c) => c.id === collection) || {}).label}<Icon.X width={12} height={12} />
+                </button>
+              )}
+              {levelFilter !== 'all' && (
+                <button type="button" className="chip-n" onClick={() => setLevelFilter('all')}>
+                  {LEVEL_LABEL[levelFilter] || levelFilter}<Icon.X width={12} height={12} />
+                </button>
+              )}
+              {formatFilter !== 'all' && (
+                <button type="button" className="chip-n" onClick={() => setFormatFilter('all')}>
+                  {FORMAT_LABEL_E[formatFilter] || formatFilter}<Icon.X width={12} height={12} />
+                </button>
+              )}
+              {minMatch > 0 && (
+                <button type="button" className="chip-n" onClick={() => setMinMatch(0)}>
+                  {minMatch}%+<Icon.X width={12} height={12} />
+                </button>
+              )}
+              <button type="button" className="reset-link" onClick={clearAllFilters}>Wyczyść filtry</button>
+            </>
+          ) : (
+            <span className="hint">Pokazujemy {filtered.length} {plural(filtered.length, 'kandydata', 'kandydatów', 'kandydatów')}</span>
+          )}
+        </div>
+
+        {filtered.length > 0 && (
+          <div className="row gap-8 select-all-wrap" onClick={toggleAll}>
+            <CustomCheckbox checked={allSelected} onChange={toggleAll} label="Zaznacz wszystkich widocznych kandydatów" />
+            <span className="hint" style={{ color: 'var(--ink2)', fontWeight: 500, cursor: 'pointer' }}>
+              Zaznacz wszystkich ({filtered.length})
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Results list / Skeleton / Error / Empty */}
+      {loading || aiBusy ? (
+        <CandidateSkeletonList count={5} />
+      ) : loadError ? (
+        <ErrorState title="Nie udało się wczytać kandydatów" text={loadError} onRetry={loadCatalog} />
+      ) : filtered.length === 0 ? (
+        <div className="empty-state" data-empty-candidates="true">
+          <div className="stub-icon" aria-hidden="true"><Icon.Users width={22} height={22} /></div>
+          <span className="empty-state-title">Brak kandydatów dla wybranych filtrów</span>
+          <span className="muted" style={{ maxWidth: 440 }}>
+            {collection === 'shortlist'
+              ? 'Twoja shortlista jest pusta. Kliknij ikonę gwiazdki przy kandydacie, aby zapisać go na później.'
+              : 'Spróbuj poluzować kryteria poziomu, formatu albo minimalnego dopasowania.'}
+          </span>
+          <button type="button" className="btn btn-ghost" style={{ marginTop: 8 }} onClick={clearAllFilters}>
+            Wyczyść filtry
+          </button>
+        </div>
       ) : (
-        <TalentResultsList
-          results={results}
-          aiDisclaimer={aiDisclaimer}
-          showSourceFilter
-          sourceFilter={source}
-          onSourceFilterChange={setSource}
-          onCreateOffer={(selected) => onCreateOffer && onCreateOffer({
-            candidates: selected,
-            job,
-            talentSearch: null
+        <div className="panel cand-panel" key={listAnimKey}
+          style={{ marginBottom: selectedList.length > 0 ? 78 : 0 }}
+          aria-label="Lista kandydatów">
+          {filtered.map((cand, i) => {
+            const checked = selectedIds.includes(cand.id);
+            const starred = shortlistIds.includes(cand.id);
+            const isApplied = cand.source === 'applied';
+            const have = cand.matched_skills || [];
+            const miss = cand.missing_skills || [];
+            const offerSt = cand.offer_status ? OFFER_STATUS_CAND[cand.offer_status] : null;
+            const metaParts = [
+              cand.role,
+              LEVEL_LABEL[cand.experience] || cand.experience,
+              (cand.formats || []).map((f) => FORMAT_LABEL_E[f] || f).join(', '),
+              cand.location,
+              cand.years_exp,
+              !cand.is_anonymous && cand.salary ? `~${Number(cand.salary).toLocaleString('pl-PL')} zł` : ''
+            ].filter(Boolean);
+
+            return (
+              <div
+                key={cand.id}
+                className={`job is-click cand-row-v5 cand-list-item ${checked ? 'is-selected' : ''}`}
+                style={{ '--stagger-i': Math.min(i, 8) }}
+                data-candidate-id={cand.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => setActiveCand(cand)}
+                onKeyDown={(e) => {
+                  if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    setActiveCand(cand);
+                  }
+                }}>
+                <CustomCheckbox
+                  checked={checked}
+                  onChange={() => toggleOne(cand.id)}
+                  label={`Wybierz ${cand.display_name}`}
+                />
+                <MatchCol value={cand.match_percent || 0} />
+
+                <div className="jm">
+                  <div className="jt-line">
+                    <span className="jt">{cand.display_name}</span>
+                    <span className={`cand-source-badge ${isApplied ? 'is-applied' : 'is-open'}`}>
+                      {isApplied ? 'APLIKOWAŁ' : 'OTWARTY NA OFERTY'}
+                    </span>
+                    {cand.certificate_grade && (
+                      <span className="badge badge-outline">CERTYFIKAT {cand.certificate_grade}</span>
+                    )}
+                    {cand.is_new && <span className="badge">NOWY</span>}
+                    {offerSt && (
+                      <span className="st" style={{ fontSize: 12, color: 'var(--muted)' }}>
+                        <span className="dot" style={{ background: offerSt.color }}></span>{offerSt.label}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="meta">{metaParts.join(' · ')}</div>
+
+                  {view === 'detailed' && (
+                    <>
+                      {(have.length > 0 || miss.length > 0 || (cand.skills || []).length > 0) && (
+                        <div className="sk cand-skill-line">
+                          {have.length > 0 ? (
+                            <span className="have">✓ {have.slice(0, 4).join(', ')}</span>
+                          ) : (
+                            <span className="have">✓ {(cand.skills || []).slice(0, 4).join(', ')}</span>
+                          )}
+                          {miss.length > 0 && (
+                            <span className="miss"> · brak: {miss.slice(0, 3).join(', ')}</span>
+                          )}
+                        </div>
+                      )}
+                      {cand.why && <div className="cand-why-line">{cand.why}</div>}
+                    </>
+                  )}
+                </div>
+
+                <div className="cand-row-actions" onClick={(e) => e.stopPropagation()}>
+                  <button type="button"
+                    className={`ico plain shortlist-btn ${starred ? 'is-starred' : ''}`}
+                    title={starred ? 'Usuń z shortlisty' : 'Dodaj do shortlisty'}
+                    aria-label={starred ? `Usuń ${cand.display_name} z shortlisty` : `Dodaj ${cand.display_name} do shortlisty`}
+                    aria-pressed={starred}
+                    onClick={() => toggleShortlist(cand)}>
+                    <Icon.Star filled={starred} />
+                  </button>
+                  <button type="button" className="btn btn-sec btn-sm"
+                    title="Utwórz spersonalizowaną ofertę AI"
+                    onClick={() => sendOfferFor([cand])}>
+                    <Icon.Send width={13} height={13} />Oferta
+                  </button>
+                  <button type="button" className="btn btn-ghost btn-sm"
+                    onClick={() => setActiveCand(cand)}>
+                    Profil
+                  </button>
+                  <button type="button" className="ico plain"
+                    title="Ukryj kandydata"
+                    aria-label={`Ukryj ${cand.display_name}`}
+                    onClick={() => handleHide(cand)}>
+                    <Icon.X />
+                  </button>
+                </div>
+              </div>
+            );
           })}
-        />
+        </div>
       )}
+
+      <div className="ai-disclaimer-bar" role="note">
+        <Icon.Shield />
+        <span>{aiDisclaimer || AI_DISCLAIMER_FALLBACK}</span>
+      </div>
+
+      {/* Floating bulk selection bar */}
+      {selectedList.length > 0 && (
+        <div className="bulk-bar" role="region" aria-label="Zaznaczeni kandydaci">
+          <div className="row gap-10" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
+            <span className="bulk-count-pill">{selectedList.length}</span>
+            <strong>Wybrano {selectedList.length} {plural(selectedList.length, 'kandydata', 'kandydatów', 'kandydatów')}</strong>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={toggleAll}>
+              {allSelected ? 'Odznacz wszystkich' : 'Zaznacz wszystkich'}
+            </button>
+            <button type="button" className="link-btn" style={{ fontSize: 13 }} onClick={() => setSelectedIds([])}>
+              Wyczyść
+            </button>
+          </div>
+          <button type="button" className="btn btn-primary" onClick={() => sendOfferFor(selectedList)}>
+            <Icon.Send />Utwórz ofertę ({selectedList.length})
+          </button>
+        </div>
+      )}
+
+      <CandidateProfileDrawer
+        candidate={activeCand}
+        list={filtered}
+        onSelect={setActiveCand}
+        onClose={() => setActiveCand(null)}
+        onCreateOffer={sendOfferFor}
+        onOpenChat={onOpenChat}
+        shortlisted={!!(activeCand && shortlistIds.includes(activeCand.id))}
+        onToggleShortlist={toggleShortlist}
+        aiDisclaimer={aiDisclaimer}
+      />
     </>
   );
 }
+
+// Back-compatible wrappers for F10 (#/talent-search) & F13 (job candidates)
+function TalentSearchPage(props) {
+  return <CandidatesCatalogPage {...props} initialMode="ai" />;
+}
+
+function JobCandidatesPage({ job, onBack, onToast, onCreateOffer, onOpenChat, user }) {
+  return (
+    <CandidatesCatalogPage
+      user={user}
+      initialJob={job}
+      initialMode="ai"
+      onBack={onBack}
+      onToast={onToast}
+      onCreateOffer={onCreateOffer}
+      onOpenChat={onOpenChat}
+    />
+  );
+}
+
+Object.assign(window, { CandidatesCatalogPage, TalentSearchPage, JobCandidatesPage, CandidateProfileDrawer, RecruiterCompanyJobsPage });
