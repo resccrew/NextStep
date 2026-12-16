@@ -1,11 +1,43 @@
-/* global React, ReactDOM, Icon, LoginPage, OnboardingPage, HomePage, SearchPage, ProfilePage, SavedPage, SettingsPage, InvitationsPage, CompanyProfilePage, CompanyJobsPage, CandidatesPage, RecommendationsFeed, Sidebar, EmployerSidebar, JobPage, Toast, ErrorState, ErrorBoundary, Loader, JOBS, STATUS, useJobStatuses, relTime, profileCompleteness */
+/* global React, ReactDOM, Icon, LoginPage, OnboardingPage, HomePage, SearchPage, ProfilePage, SavedPage, SettingsPage, InvitationsPage, CompanyProfilePage, CompanyJobsPage, CandidatesPage, RecommendationsFeed, Sidebar, EmployerSidebar, VerifyEmailStep, Stage2Stub, MyJobsPage, RecruiterCompanyJobsPage, TalentSearchPage, JobCandidatesPage, RecruiterOffersPage, CandidateOffersPage, ChatPage, JobPage, Toast, ErrorState, ErrorBoundary, Loader, JOBS, STATUS, useJobStatuses, relTime, profileCompleteness */
 const { useState, useEffect, useMemo, useCallback, useRef } = React;
 
 const SESSION_EXPIRED = 'Sesja wygasła. Zaloguj się ponownie.';
+
+// ---- Hash routing (F1): '#/my-jobs/12/edit' <-> page state 'my-jobs/12/edit'. ----
+const AUTH_ROUTES = ['login', 'register', 'reset-password', 'verify-email'];
+const readHashRoute = () => decodeURIComponent(window.location.hash.replace(/^#\/?/, '')).split('?')[0].replace(/\/+$/, '');
+const routeBase = (route) => String(route || '').split('/')[0];
+// 'recruiter' is the new contract; 'employer' is the legacy employer account (back-compat).
+const isRecruiterType = (u) => !!u && ['recruiter', 'employer'].includes(u.account_type);
+const CANDIDATE_ROUTES = ['home', 'search', 'saved', 'invitations', 'my-jobs', 'chat', 'profile', 'settings'];
+const RECRUITER_ROUTES = ['company-jobs', 'jobs', 'company', 'my-jobs', 'talent-search', 'offers', 'chat', 'settings'];
+const defaultRouteFor = (u) => {
+  if (!u) return 'search';
+  if (u.account_type === 'employer') return 'jobs';
+  if (u.account_type === 'recruiter') {
+    return u.recruiter && u.recruiter.kind === 'company' ? 'company-jobs' : 'my-jobs';
+  }
+  return 'search';
+};
+// Company recruiters must confirm the e-mail code (F3) before they see the cabinet.
+const needsEmailCode = (u) => !!u && u.account_type === 'recruiter' && !!u.recruiter && u.recruiter.kind === 'company' && u.recruiter.email_verified === false;
+// Deep link opened while logged out: remembered here and used after login.
+let deepLinkRoute = (() => { const r = readHashRoute(); return r && !AUTH_ROUTES.includes(routeBase(r)) ? r : ''; })();
+// Write the route into the address bar; replace instead of push when coming from an auth screen or nothing.
+function writeHashRoute(route, { replace = false } = {}) {
+  const target = `#/${route}`;
+  if (window.location.hash === target) return;
+  const fromAuth = !readHashRoute() || AUTH_ROUTES.includes(routeBase(readHashRoute()));
+  const url = `${window.location.pathname}${window.location.search}${target}`;
+  if (replace || fromAuth) window.history.replaceState(null, '', url);
+  else window.history.pushState(null, '', url);
+}
 const SHOW_DEV_TOOLS = new URLSearchParams(window.location.search).has('dev');
 const PAGE_TITLES = {
   home: 'Home', search: 'Oferty', saved: 'Aplikacje', invitations: 'Zaproszenia', profile: 'Profil',
-  settings: 'Ustawienia', jobs: 'Oferty firmy', company: 'Profil firmy'
+  settings: 'Ustawienia', jobs: 'Oferty firmy', company: 'Profil firmy',
+  'company-jobs': 'Oferty firmy', 'my-jobs': 'Własne oferty',
+  'talent-search': 'Wyszukiwanie AI', offers: 'Oferty wysłane', chat: 'Czat'
 };
 
 const WORK_MODE_LABEL = { remote: 'Zdalnie', hybrid: 'Hybrydowo', office: 'Biuro' };
@@ -48,6 +80,10 @@ function App() {
   const [authError, setAuthError] = useState(false);
   const [authNotice, setAuthNotice] = useState('');
   const [authAttempt, setAuthAttempt] = useState(0);
+  const [authRoute, setAuthRoute] = useState(() => {
+    const base = routeBase(readHashRoute());
+    return ['register', 'reset-password'].includes(base) ? base : 'login';
+  });
   const [page, setPage] = useState('search');
   const [feedOpen, setFeedOpen] = useState(false);
   const [toast, setToast] = useState({ msg: '', actionLabel: '', action: null });
@@ -56,6 +92,11 @@ function App() {
   const [employerProfile, setEmployerProfile] = useState(null);
   const [employerLoading, setEmployerLoading] = useState(false);
   const [candidateJob, setCandidateJob] = useState(null);
+  const [companyMeta, setCompanyMeta] = useState({ hasVacancies: true, pendingClaims: 0 });
+  const [offerDraftCtx, setOfferDraftCtx] = useState(null);
+  const [activeConvId, setActiveConvId] = useState(null);
+  const [unreadMessages, setUnreadMessages] = useState(0);
+  const [applyingJobId, setApplyingJobId] = useState(null);
   const [jobCtx, setJobCtx] = useState(null);
   const [pendingInvitations, setPendingInvitations] = useState(0);
 
@@ -77,6 +118,14 @@ function App() {
     setUser(prev => ({ ...prev, ...patch }));
     const saved = JSON.parse(localStorage.getItem('nextstep_user') || 'null');
     if (saved) localStorage.setItem('nextstep_user', JSON.stringify({ ...saved, ...patch }));
+  };
+
+  // Deep link from the address bar wins; otherwise each role starts on its own default screen.
+  const initialRouteFor = (u) => {
+    const fromHash = readHashRoute();
+    if (fromHash && !AUTH_ROUTES.includes(routeBase(fromHash))) return fromHash;
+    if (deepLinkRoute) { const r = deepLinkRoute; deepLinkRoute = ''; return r; }
+    return defaultRouteFor(u);
   };
 
   const showToast = useCallback((msg, actionLabel, action) => {
@@ -129,7 +178,7 @@ function App() {
         localStorage.setItem('nextstep_user', JSON.stringify(meData));
 
         setUser(meData);
-        if (meData.account_type === 'employer') setPage('jobs');
+        setPage(initialRouteFor(meData));
         setProfile(prev => ({ ...prev, ...meData }));
         if (meData.saved_vacancies) setSavedVacancies(meData.saved_vacancies);
         if (meData.theme) setTheme(meData.theme);
@@ -138,7 +187,7 @@ function App() {
           setSearchQuery(pref.query || '');
           setProfile(prev => ({ ...prev, searchPreference: pref }));
         }
-        setNeedsOnboarding(meData.account_type !== 'employer' && !meData.onboarding_done);
+        setNeedsOnboarding(!isRecruiterType(meData) && !meData.onboarding_done);
       } catch (err) {
         setAuthError(true);
       } finally {
@@ -304,7 +353,9 @@ function App() {
       match: matchScore,
       why,
       featured: matchScore >= 85,
-      employerOnSkillproof: !!j.employer_on_skillproof
+      employerOnSkillproof: !!j.employer_on_skillproof,
+      can_apply_direct: !!j.can_apply_direct,
+      applied: !!j.applied
     };
   };
 
@@ -313,6 +364,8 @@ function App() {
     setAuthNotice(typeof notice === 'string' ? notice : 'Wylogowano.');
     setUser(null);
     setPage('search');
+    setAuthRoute('login');
+    writeHashRoute('login', { replace: true });
     setEmployerProfile(null);
     setCandidateJob(null);
     setJobCtx(null);
@@ -340,44 +393,45 @@ function App() {
     });
   };
 
-  const fetchWithAuth = async (url, options = {}) => {
-    const accessToken = localStorage.getItem('access_token') || (user && (user.access_token || user.access));
-    const headers = {
-      'Content-Type': 'application/json',
-      ...options.headers,
-      ...(accessToken ? { 'Authorization': `Bearer ${accessToken}` } : {})
+  // F1: one API client for the whole app (api.js) — Bearer JWT, shared refresh on 401, mock mode.
+  const fetchWithAuth = (url, options = {}) => window.NSApi.fetchWithAuth(url, options);
+
+  useEffect(() => {
+    const onExpired = () => { if (userRef.current) handleLogout(SESSION_EXPIRED); };
+    window.addEventListener('nextstep:session-expired', onExpired);
+    return () => window.removeEventListener('nextstep:session-expired', onExpired);
+  }, []);
+
+  // Keep page state and the address bar in sync, so reload and back/forward work.
+  const userRef = useRef(null);
+  userRef.current = user;
+  const verifyPending = needsEmailCode(user);
+  useEffect(() => {
+    if (authLoading) return;
+    if (!user) writeHashRoute(authRoute, { replace: true });
+    else if (verifyPending) writeHashRoute('verify-email', { replace: true });
+    else if (!needsOnboarding) writeHashRoute(page);
+  }, [page, user?.id, needsOnboarding, authLoading, authRoute, verifyPending]);
+  useEffect(() => {
+    const onRoute = () => {
+      const route = readHashRoute();
+      if (!userRef.current) {
+        const base = routeBase(route);
+        setAuthRoute(['register', 'reset-password'].includes(base) ? base : 'login');
+        return;
+      }
+      if (!route || AUTH_ROUTES.includes(routeBase(route))) return;
+      setJobCtx(null);
+      setCandidateJob(null);
+      setPage(prev => (prev === route ? prev : route));
     };
-
-    const response = await fetch(url, { ...options, headers });
-    if (response.status !== 401) return response;
-
-    const refreshToken = localStorage.getItem('refresh_token');
-    if (!refreshToken) {
-      handleLogout(SESSION_EXPIRED);
-      return response;
-    }
-
-    let refreshRes;
-    try {
-      refreshRes = await fetch(`${window.API_BASE}/api/users/token/refresh/`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refresh: refreshToken })
-      });
-    } catch (error) {
-      return response; // server unreachable: keep the session, the caller shows a network message
-    }
-    if (!refreshRes.ok) {
-      handleLogout(SESSION_EXPIRED);
-      return response;
-    }
-
-    const data = await refreshRes.json();
-    localStorage.setItem('access_token', data.access);
-    const savedUser = JSON.parse(localStorage.getItem('nextstep_user') || '{}');
-    localStorage.setItem('nextstep_user', JSON.stringify({ ...savedUser, access: data.access }));
-    return fetch(url, { ...options, headers: { ...headers, 'Authorization': `Bearer ${data.access}` } });
-  };
+    window.addEventListener('popstate', onRoute);
+    window.addEventListener('hashchange', onRoute);
+    return () => {
+      window.removeEventListener('popstate', onRoute);
+      window.removeEventListener('hashchange', onRoute);
+    };
+  }, []);
 
   const fetchAllJobs = async () => {
     let url = `${window.API_BASE}/api/jobs/?page_size=100`;
@@ -401,20 +455,73 @@ function App() {
 
   const savedIds = useMemo(() => savedVacancies.map(sv => sv.job), [savedVacancies]);
 
-  const isEmployer = user?.account_type === 'employer';
+  const isLegacyEmployer = user?.account_type === 'employer';
+  const isRecruiter = isRecruiterType(user);
+  const isCompanyRecruiter = user?.account_type === 'recruiter' && user?.recruiter?.kind === 'company';
+  const isIndependentRecruiter = user?.account_type === 'recruiter' && user?.recruiter?.kind === 'independent';
+
+  useEffect(() => {
+    if (!isCompanyRecruiter) return;
+    const rec = user.recruiter || {};
+    const scraping = rec.company_scrape_status === 'pending' || rec.company_scrape_status === 'in_progress';
+    setCompanyMeta((prev) => ({ ...prev, hasVacancies: scraping ? true : rec.has_vacancies !== false }));
+  }, [user?.id, isCompanyRecruiter, user?.recruiter?.has_vacancies, user?.recruiter?.company_scrape_status]);
+
+  // F4: role-based route guard (soft redirect + toast).
+  useEffect(() => {
+    if (!user || authLoading || verifyPending || needsOnboarding) return;
+    const base = routeBase(page);
+    if (!isRecruiter && RECRUITER_ROUTES.includes(base) && !CANDIDATE_ROUTES.includes(base)) {
+      setPage('search');
+      writeHashRoute('search', { replace: true });
+      showToast('Ta sekcja jest dostępna tylko dla rekruterów.');
+      return;
+    }
+    if (isRecruiter && CANDIDATE_ROUTES.includes(base) && !RECRUITER_ROUTES.includes(base)) {
+      const target = defaultRouteFor(user);
+      setPage(target);
+      writeHashRoute(target, { replace: true });
+      showToast('Przekierowano do panelu rekrutera.');
+      return;
+    }
+    if (isIndependentRecruiter && ['company-jobs', 'jobs', 'company'].includes(base)) {
+      setPage('my-jobs');
+      writeHashRoute('my-jobs', { replace: true });
+      showToast('Oferty firmy są dostępne tylko dla kont firmowych.');
+      return;
+    }
+    if (isCompanyRecruiter && ['jobs', 'company'].includes(base)) {
+      setPage('company-jobs');
+      writeHashRoute('company-jobs', { replace: true });
+    }
+  }, [page, user?.id, authLoading, verifyPending, needsOnboarding, isRecruiter, isCompanyRecruiter, isIndependentRecruiter]);
 
   const countPending = (list) => (Array.isArray(list) ? list.filter(i => i.status === 'pending').length : 0);
 
   useEffect(() => {
-    if (!user || user.isDevMock || isEmployer) return;
-    fetchWithAuth(`${window.API_BASE}/api/users/invitations/`)
-      .then(res => res.ok ? res.json() : [])
-      .then(data => setPendingInvitations(countPending(data)))
+    if (!user || user.isDevMock || isLegacyEmployer) return;
+    window.NSApi.get('/api/chat/conversations/')
+      .then((res) => {
+        if (!res.ok) return;
+        const list = window.NSApi.listOf(res.data);
+        setUnreadMessages(list.reduce((sum, c) => sum + (Number(c.unread_count) || 0), 0));
+      })
       .catch(() => {});
-  }, [user?.id]);
+  }, [user?.id, isLegacyEmployer]);
 
   useEffect(() => {
-    if (!user || user.isDevMock || !isEmployer) return;
+    if (!user || user.isDevMock || isRecruiter) return;
+    window.NSApi.get('/api/recruiting/offers/')
+      .then((res) => {
+        if (!res.ok) return;
+        const list = window.NSApi.listOf(res.data);
+        setPendingInvitations(list.filter((o) => o.status === 'sent' || o.status === 'viewed').length);
+      })
+      .catch(() => {});
+  }, [user?.id, isRecruiter]);
+
+  useEffect(() => {
+    if (!user || user.isDevMock || !isLegacyEmployer) return;
     setEmployerLoading(true);
     fetchWithAuth(`${window.API_BASE}/api/employers/profile/`)
       .then(res => {
@@ -425,14 +532,14 @@ function App() {
       .then(data => setEmployerProfile(data))
       .catch(() => showToast('Nie udało się wczytać profilu firmy. Odśwież stronę.'))
       .finally(() => setEmployerLoading(false));
-  }, [user?.id]);
+  }, [user?.id, isLegacyEmployer]);
 
   useEffect(() => {
     if (!user) return;
 
     if (user.isDevMock) return;
 
-    if (isEmployer) return;
+    if (isRecruiter) return;
 
     setIsLoadingJobs(true);
     setJobsError(false);
@@ -459,10 +566,10 @@ function App() {
     localStorage.setItem('nextstep_user', JSON.stringify(userData));
 
     setUser({ ...userData, title: userData.role || userData.title || '' });
-    setPage(userData.account_type === 'employer' ? 'jobs' : 'search');
+    setPage(initialRouteFor(userData));
     setCandidateJob(null);
 
-    if (userData.account_type !== 'employer' && !userData.isDevMock) {
+    if (!isRecruiterType(userData) && !userData.isDevMock) {
       setProfile(prev => ({
         ...prev,
         role: userData.role || prev.role,
@@ -482,7 +589,23 @@ function App() {
       setProfile(prev => ({ ...prev, searchPreference: pref }));
     }
 
-    setNeedsOnboarding(userData.account_type !== 'employer' && !userData.onboarding_done && !userData.isDevMock);
+    setNeedsOnboarding(!isRecruiterType(userData) && !userData.onboarding_done && !userData.isDevMock);
+  };
+
+  const handleDirectApply = async (job) => {
+    if (!job || job.applied || applyingJobId) return;
+    setApplyingJobId(job.id);
+    const res = await window.NSApi.post('/api/recruiting/applications/', { job: job.id });
+    setApplyingJobId(null);
+    if (!res.ok) {
+      showToast(res.error.message || 'Nie udało się wysłać aplikacji.');
+      return;
+    }
+    setJobs((prev) => prev.map((j) => (j.id === job.id ? { ...j, applied: true } : j)));
+    setSearchResults((prev) => prev.map((j) => (j.id === job.id ? { ...j, applied: true } : j)));
+    setJobCtx((prev) => (prev && prev.job.id === job.id ? { ...prev, job: { ...prev.job, applied: true } } : prev));
+    changeJobStatus(job.id, 'sent');
+    showToast('Aplikacja wysłana bezpośrednio przez NextStep.');
   };
 
   const handleSaveOnboarding = (p) => {
@@ -609,9 +732,9 @@ function App() {
   };
 
   useEffect(() => {
-    const base = isEmployer ? `${PAGE_TITLES[page] || 'Pracodawca'}` : (jobCtx ? jobCtx.job.title : (PAGE_TITLES[page] || 'NextStep'));
+    const base = isRecruiter ? `${PAGE_TITLES[page] || 'Rekruter'}` : (jobCtx ? jobCtx.job.title : (PAGE_TITLES[page] || 'NextStep'));
     document.title = user ? `${base} — NextStep` : 'Logowanie — NextStep';
-  }, [user, page, jobCtx, isEmployer]);
+  }, [user, page, jobCtx, isRecruiter]);
 
   if (authError) {
     return (
@@ -630,7 +753,8 @@ function App() {
   if (!user) {
     return (
       <>
-        <LoginPage onLogin={handleLogin} notice={authNotice} onNoticeSeen={() => setAuthNotice('')} />
+        <LoginPage onLogin={handleLogin} notice={authNotice} onNoticeSeen={() => setAuthNotice('')}
+          route={authRoute} onRoute={(r) => { setAuthRoute(r); writeHashRoute(r); }} />
         {SHOW_DEV_TOOLS && (
           <DevJump
             onLogin={() => handleLogin({ name: 'Dev User', email: 'dev@nextstep.local', isDevMock: true })}
@@ -638,6 +762,18 @@ function App() {
           />
         )}
       </>
+    );
+  }
+
+  if (verifyPending) {
+    return (
+      <VerifyEmailStep user={user} onLogout={() => handleLogout('Wylogowano.')}
+        onVerified={(fresh) => {
+          const recruiter = { ...(user.recruiter || {}), ...((fresh && fresh.recruiter) || {}), email_verified: true };
+          handleUserPatch({ ...(fresh || {}), recruiter });
+          setPage('company-jobs');
+          showToast('Adres e-mail potwierdzony. Szukamy ofert Twojej firmy.');
+        }} />
     );
   }
 
@@ -655,29 +791,59 @@ function App() {
   const completeness = profileCompleteness(profile);
 
 
-  if (isEmployer) {
+  if (isRecruiter) {
+    const goRecruiter = (p) => { setCandidateJob(null); setPage(p); window.scrollTo(0, 0); };
     const employerToast = (
       <Toast message={toast.msg} actionLabel={toast.actionLabel} onAction={toast.action}
         onDone={() => setToast({ msg: '', actionLabel: '', action: null })} />
     );
     let employerContent;
-    if (page === 'company') {
+    if (page === 'company' && isLegacyEmployer) {
       employerContent = <CompanyProfilePage company={employerProfile} loading={employerLoading}
         fetchWithAuth={fetchWithAuth} onCreated={setEmployerProfile} onToast={showToast} />;
     } else if (page === 'settings') {
       employerContent = <SettingsPage user={user} theme={theme} onThemeChange={setTheme}
         onLogout={handleLogout} onToast={showToast} fetchWithAuth={fetchWithAuth} isEmployer />;
+    } else if (page === 'my-jobs') {
+      employerContent = typeof MyJobsPage !== 'undefined'
+        ? <MyJobsPage user={user} onToast={showToast}
+            onOpenCandidates={(j) => { setCandidateJob(j); window.scrollTo(0, 0); }} />
+        : <Stage2Stub title="Własne oferty" description="Zarządzanie własnymi ofertami pracy." />;
+    } else if (page === 'talent-search') {
+      employerContent = <TalentSearchPage onToast={showToast}
+        onCreateOffer={(ctx) => { setOfferDraftCtx(ctx); goRecruiter('offers'); }} />;
+    } else if (page === 'offers') {
+      employerContent = <RecruiterOffersPage user={user} draftCtx={offerDraftCtx}
+        onClearDraft={() => setOfferDraftCtx(null)}
+        onOpenChat={(convId) => { setActiveConvId(convId); goRecruiter('chat'); }}
+        onNav={goRecruiter} onToast={showToast} />;
+    } else if (page === 'chat') {
+      employerContent = <ChatPage user={user} initialConvId={activeConvId}
+        onUnreadChange={setUnreadMessages} onNav={goRecruiter} onToast={showToast} />;
     } else if (candidateJob) {
-      employerContent = <CandidatesPage job={candidateJob} fetchWithAuth={fetchWithAuth}
-        onToast={showToast} onBack={() => { setCandidateJob(null); window.scrollTo(0, 0); }} />;
+      employerContent = isLegacyEmployer
+        ? <CandidatesPage job={candidateJob} fetchWithAuth={fetchWithAuth}
+            onToast={showToast} onBack={() => { setCandidateJob(null); window.scrollTo(0, 0); }} />
+        : <JobCandidatesPage job={candidateJob} onToast={showToast}
+            onBack={() => { setCandidateJob(null); window.scrollTo(0, 0); }}
+            onCreateOffer={(ctx) => { setOfferDraftCtx(ctx); goRecruiter('offers'); }} />;
+    } else if (isCompanyRecruiter) {
+      employerContent = typeof RecruiterCompanyJobsPage !== 'undefined'
+        ? <RecruiterCompanyJobsPage user={user} onToast={showToast} onNav={goRecruiter}
+            onMetaChange={(meta) => setCompanyMeta((prev) => ({ ...prev, ...meta }))}
+            onOpenCandidates={(j) => { setCandidateJob(j); window.scrollTo(0, 0); }} />
+        : <Stage2Stub title="Oferty firmy" description="Wyszukiwanie i potwierdzanie ofert Twojej firmy." />;
     } else {
       employerContent = <CompanyJobsPage company={employerProfile} fetchWithAuth={fetchWithAuth}
         onToast={showToast} onOpenCandidates={(j) => { setCandidateJob(j); window.scrollTo(0, 0); }} />;
     }
     return (
-      <div className="shell" data-screen-label={`NextStep — pracodawca — ${page}`}>
-        <EmployerSidebar page={page} onNav={(p) => { setCandidateJob(null); setPage(p); window.scrollTo(0, 0); }} user={user}
-          company={employerProfile} />
+      <div className="shell" data-screen-label={`NextStep — rekruter — ${page}`}>
+        <EmployerSidebar page={page} onNav={goRecruiter} user={user}
+          company={employerProfile}
+          hasCompanyVacancies={companyMeta.hasVacancies}
+          pendingClaims={companyMeta.pendingClaims}
+          unreadMessages={unreadMessages} />
         <main className="main">
           <div key={`${page}-${candidateJob ? 'c' : 'l'}`} className={`main-inner ${page === 'settings' ? 'is-narrow' : ''}`}>{employerContent}</div>
         </main>
@@ -740,8 +906,20 @@ function App() {
       onLogout={handleLogout} onToast={showToast} fetchWithAuth={fetchWithAuth}
       onUserPatch={handleUserPatch} />;
   } else if (page === 'invitations') {
-    content = <InvitationsPage user={user} profile={profile} fetchWithAuth={fetchWithAuth}
-      onToast={showToast} onUserPatch={handleUserPatch} onChanged={(list) => setPendingInvitations(countPending(list))} />;
+    content = typeof CandidateOffersPage !== 'undefined'
+      ? <CandidateOffersPage user={user}
+          onOpenChat={(convId) => { setActiveConvId(convId); goPage('chat'); }}
+          onToast={showToast}
+          onChanged={(list) => setPendingInvitations(list.filter((o) => o.status === 'sent' || o.status === 'viewed').length)} />
+      : <InvitationsPage user={user} profile={profile} fetchWithAuth={fetchWithAuth}
+          onToast={showToast} onUserPatch={handleUserPatch} onChanged={(list) => setPendingInvitations(countPending(list))} />;
+  } else if (page === 'my-jobs') {
+    content = typeof MyJobsPage !== 'undefined'
+      ? <MyJobsPage user={user} onToast={showToast} />
+      : <Stage2Stub title="Własne oferty" description="Twórz i publikuj własne ogłoszenia o pracę." />;
+  } else if (page === 'chat') {
+    content = <ChatPage user={user} initialConvId={activeConvId}
+      onUnreadChange={setUnreadMessages} onNav={goPage} onToast={showToast} />;
   } else {
     content = <ErrorState title="Nie znaleziono strony" text="Ta podstrona nie istnieje albo została przeniesiona."
       onRetry={() => goPage('home')} retryLabel="Wróć do Home" />;
@@ -752,7 +930,7 @@ function App() {
   return (
     <div className="shell" data-screen-label={`NextStep — ${page}`}>
       <Sidebar page={page} onNav={goPage} user={user} completeness={completeness}
-        onOpenRecs={() => setFeedOpen(true)} pendingInvitations={pendingInvitations} />
+        onOpenRecs={() => setFeedOpen(true)} pendingInvitations={pendingInvitations} unreadMessages={unreadMessages} />
       <main className="main">
         <div key={page} className={`main-inner ${page === 'settings' && !jobCtx ? 'is-narrow' : ''}`}>
           {jobCtx && (
@@ -764,7 +942,9 @@ function App() {
               onSave={() => toggleSave(jobCtx.job.id)}
               status={statuses[jobCtx.job.id]}
               onStatusChange={(st) => changeJobStatus(jobCtx.job.id, st)}
-              onAddSkill={addSkillToProfile} />
+              onAddSkill={addSkillToProfile}
+              onDirectApply={handleDirectApply}
+              applying={applyingJobId === jobCtx.job.id} />
           )}
           <div style={{ display: jobCtx ? 'none' : 'contents' }}>
             {needsJobs && isLoadingJobs ? (

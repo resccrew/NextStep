@@ -28,7 +28,13 @@ const Icon = {
   Shield: (p) => <svg width="14" height="14" {...svgBase} {...p}><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z" /></svg>,
   Bolt: (p) => <svg width="16" height="16" {...svgBase} {...p}><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></svg>,
   Moon: (p) => <svg width="16" height="16" {...svgBase} {...p}><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" /></svg>,
-  Sun: (p) => <svg width="16" height="16" {...svgBase} {...p}><circle cx="12" cy="12" r="5" /><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" /></svg>
+  Sun: (p) => <svg width="16" height="16" {...svgBase} {...p}><circle cx="12" cy="12" r="5" /><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" /></svg>,
+  Chat: (p) => <svg width="16" height="16" {...svgBase} {...p}><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" /></svg>,
+  Send: (p) => <svg width="16" height="16" {...svgBase} {...p}><path d="m22 2-7 20-4-9-9-4Z" /><path d="M22 2 11 13" /></svg>,
+  Edit: (p) => <svg width="14" height="14" {...svgBase} {...p}><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z" /></svg>,
+  Trash: (p) => <svg width="14" height="14" {...svgBase} {...p}><path d="M3 6h18" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg>,
+  Refresh: (p) => <svg width="14" height="14" {...svgBase} {...p}><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" /><path d="M16 16h5v5" /></svg>,
+  ListPlus: (p) => <svg width="16" height="16" {...svgBase} {...p}><path d="M11 12H3M16 6H3M16 18H3M18 9v6M21 12h-6" /></svg>
 };
 
 // ============ Status helpers (DESIGN.md §2 — application status colors, lighter tints on dark) ============
@@ -158,12 +164,14 @@ function UserRow({ user }) {
   );
 }
 
-function Sidebar({ page, onNav, user, completeness = 0, onOpenRecs, pendingInvitations = 0 }) {
+function Sidebar({ page, onNav, user, completeness = 0, onOpenRecs, pendingInvitations = 0, unreadMessages = 0 }) {
   const items = [
     { id: 'home', label: 'Home', icon: <Icon.Home /> },
     { id: 'search', label: 'Oferty', icon: <Icon.Briefcase /> },
     { id: 'saved', label: 'Aplikacje', icon: <Icon.Saved /> },
     { id: 'invitations', label: 'Zaproszenia', icon: <Icon.Mail />, badge: pendingInvitations },
+    { id: 'my-jobs', label: 'Własne oferty', icon: <Icon.ListPlus /> },
+    { id: 'chat', label: 'Wiadomości', icon: <Icon.Chat />, badge: unreadMessages },
     { id: 'profile', label: 'Profil', icon: <Icon.Profile /> },
     { id: 'settings', label: 'Ustawienia', icon: <Icon.Settings /> }
   ];
@@ -178,6 +186,7 @@ function Sidebar({ page, onNav, user, completeness = 0, onOpenRecs, pendingInvit
             onClick={() => onNav(it.id)}>
             {it.icon}{it.label}
             {it.badge > 0 && <span className="cnt" aria-label={`${it.badge} oczekujących`}>{it.badge}</span>}
+            {it.tag && !it.badge && <span className="nav-stage-tag">{it.tag}</span>}
           </button>
         )}
         <button type="button" className="recs-btn" onClick={onOpenRecs}><Icon.Play />Rekomendacje</button>
@@ -194,34 +203,92 @@ function Sidebar({ page, onNav, user, completeness = 0, onOpenRecs, pendingInvit
     </SidebarShell>);
 }
 
-// ============ Employer Sidebar (DESIGN.md §10) ============
-function EmployerSidebar({ page, onNav, user, company }) {
-  const items = [
-    { id: 'jobs', label: 'Oferty firmy', icon: <Icon.Briefcase /> },
-    { id: 'company', label: 'Profil firmy', icon: <Icon.Building /> },
-    { id: 'settings', label: 'Ustawienia', icon: <Icon.Settings /> }
-  ];
+// ============ Employer / Recruiter Sidebar (F4, F9, DESIGN.md §10) ============
+function EmployerSidebar({ page, onNav, user, company, hasCompanyVacancies = true, pendingClaims = 0, unreadMessages = 0 }) {
+  const isLegacy = user && user.account_type === 'employer';
+  const rec = (user && user.recruiter) || null;
+  const isCompany = !isLegacy && !!rec && rec.kind === 'company';
+  const items = [];
+  if (isLegacy) {
+    items.push({ id: 'jobs', label: 'Oferty firmy', icon: <Icon.Briefcase /> });
+    items.push({ id: 'company', label: 'Profil firmy', icon: <Icon.Building /> });
+  } else if (isCompany && hasCompanyVacancies) {
+    items.push({ id: 'company-jobs', label: 'Oferty firmy', icon: <Icon.Briefcase />, badge: pendingClaims });
+  }
+  items.push({ id: 'my-jobs', label: 'Własne oferty', icon: <Icon.ListPlus /> });
+  if (!isLegacy) {
+    items.push({ id: 'talent-search', label: 'Wyszukiwanie AI', icon: <Icon.AI /> });
+    items.push({ id: 'offers', label: 'Oferty wysłane', icon: <Icon.Send /> });
+    items.push({ id: 'chat', label: 'Czat', icon: <Icon.Chat />, badge: unreadMessages });
+  }
+  items.push({ id: 'settings', label: 'Ustawienia', icon: <Icon.Settings /> });
+
   const st = company ? EMPLOYER_STATUS[company.status] : null;
 
   return (
     <SidebarShell>
-      <nav className="nav-list">
+      <nav className="nav-list" aria-label="Nawigacja rekrutera">
         {items.map((it) =>
           <button key={it.id} type="button"
             className={`nav-item ${page === it.id ? 'is-active' : ''}`}
             aria-current={page === it.id ? 'page' : undefined}
             onClick={() => onNav(it.id)}>
             {it.icon}{it.label}
+            {it.badge > 0 && <span className="cnt" aria-label={`${it.badge} do potwierdzenia`}>{it.badge}</span>}
+            {it.tag && !it.badge && <span className="nav-stage-tag">{it.tag}</span>}
           </button>
         )}
       </nav>
       <div className="sidebar-spacer"></div>
       <div className="company-card">
-        <span className="company-card-name">{company ? company.company : 'Brak profilu firmy'}</span>
-        {st && <span className="st" style={{ fontSize: 12, color: 'var(--muted)' }}><span className="dot" style={{ background: st.color }}></span>{st.label}</span>}
+        {isLegacy ? (
+          <>
+            <span className="company-card-name">{company ? company.company : 'Brak profilu firmy'}</span>
+            {st && <span className="st" style={{ fontSize: 12, color: 'var(--muted)' }}><span className="dot" style={{ background: st.color }}></span>{st.label}</span>}
+          </>
+        ) : isCompany ? (
+          <>
+            <span className="company-card-name">{rec.company_name || rec.email_domain || 'Konto firmowe'}</span>
+            <span className="st" style={{ fontSize: 12, color: 'var(--muted)' }}>
+              <span className="dot" style={{ background: 'var(--st-offer)' }}></span>Konto firmowe
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="company-card-name">Rekruter niezależny</span>
+            <span className="st" style={{ fontSize: 12, color: 'var(--muted)' }}>
+              <span className="dot" style={{ background: 'var(--indic)' }}></span>Panel rekrutera
+            </span>
+          </>
+        )}
       </div>
       <UserRow user={user} />
     </SidebarShell>);
+}
+
+// ============ Milestone 2 placeholder card (F4) ============
+function Stage2Stub({ title, badge = 'W budowie (Etap 2)', description, actions = [] }) {
+  return (
+    <>
+      <PageHead title={title}>
+        <span className="stage-badge">{badge}</span>
+      </PageHead>
+      <div className="card card-lg stub-card" role="region" aria-label={title}>
+        <div className="stub-icon" aria-hidden="true"><Icon.AI width="22" height="22" /></div>
+        <h2 style={{ fontSize: 22, fontWeight: 700, margin: 0 }}>{title}</h2>
+        <p className="muted" style={{ maxWidth: 520, lineHeight: 1.55, margin: 0 }}>{description}</p>
+        {actions.length > 0 && (
+          <div className="row gap-8" style={{ flexWrap: 'wrap', marginTop: 8 }}>
+            {actions.map((a, i) => (
+              <button key={i} type="button" className={`btn ${a.primary ? 'btn-primary' : 'btn-ghost'}`} onClick={a.onClick}>
+                {a.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </>
+  );
 }
 
 // ============ Company logo tile (rounded square, colour derived from the company name) ============
@@ -296,7 +363,7 @@ function JobRow({ job, mySkills, saved, status, onSave, onOpen, onHide, detailed
 }
 
 // ============ Job page (DESIGN.md §6 Oferta, §11) ============
-function JobPage({ job, list = [], jobs = [], backLabel, onBack, onOpen, mySkills, saved, onSave, status, onStatusChange, onAddSkill }) {
+function JobPage({ job, list = [], jobs = [], backLabel, onBack, onOpen, mySkills, saved, onSave, status, onStatusChange, onAddSkill, onDirectApply, applying }) {
   const getDomainName = (url) => {
     try { return new URL(url).hostname.replace('www.', ''); }
     catch (e) { return 'praca.pl'; }
@@ -418,9 +485,17 @@ function JobPage({ job, list = [], jobs = [], backLabel, onBack, onOpen, mySkill
             <span className="muted" style={{ fontSize: 14 }}>dopasowania</span>
           </div>
           <p className="hint" style={{ fontSize: 13 }}>{missLine}</p>
-          <a href={job.url || '#'} target="_blank" rel="noopener noreferrer" className="btn btn-primary" style={{ width: '100%' }}>
-            Aplikuj na {domain}<Icon.External />
-          </a>
+          {job.can_apply_direct ? (
+            <button type="button" className="btn btn-primary" style={{ width: '100%' }}
+              disabled={job.applied || applying}
+              onClick={() => onDirectApply && onDirectApply(job)}>
+              {job.applied ? <><Icon.Check />Aplikowano przez NextStep</> : applying ? 'Wysyłanie aplikacji…' : <><Icon.Send />Aplikuj bezpośrednio przez NextStep</>}
+            </button>
+          ) : (
+            <a href={job.url || '#'} target="_blank" rel="noopener noreferrer" className="btn btn-primary" style={{ width: '100%' }}>
+              Aplikuj na {domain}<Icon.External />
+            </a>
+          )}
           <button type="button" className="btn btn-ghost" style={{ width: '100%' }} onClick={onSave}>
             <Icon.Bookmark />{saved ? 'Zapisano' : 'Zapisz'}
           </button>

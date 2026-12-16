@@ -835,3 +835,321 @@ button.card:active { transform: scale(.99); }
 }
 .co-logo-img { background: #FFFFFF; border: 1px solid var(--hair); overflow: hidden; }
 .co-logo-img img { width: 100%; height: 100%; object-fit: contain; padding: 6px; box-sizing: border-box; display: block; }
+
+/* ============ Milestone 1: Auth F2 / F3 / F5 ============ */
+.email-hint {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 13px; color: var(--ink2); line-height: 1.4;
+  padding: 8px 12px; border-radius: 10px;
+  background: var(--mintTint); border: 1px solid var(--mintLine);
+}
+.field-error { font-size: 12px; color: var(--danger); line-height: 1.35; }
+.input[aria-invalid="true"], .textarea[aria-invalid="true"], select.input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.google-off {
+  position: absolute; inset: 0; opacity: 0; cursor: pointer; border: 0; background: transparent;
+}
+.verify-shell { max-width: 480px; }
+.code-input {
+  display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px;
+}
+.code-box {
+  height: 52px; width: 100%; box-sizing: border-box;
+  border-radius: 12px; border: 1.5px solid var(--ghostLine);
+  background: var(--surface); color: var(--ink);
+  font-family: var(--font-mono); font-size: 22px; font-weight: 600;
+  text-align: center; outline: none; transition: border-color .15s, background .15s;
+}
+.code-box:focus { border-color: var(--accent); background: var(--panel); }
+.code-box:disabled { opacity: .55; cursor: not-allowed; }
+.code-input.is-invalid .code-box { border-color: var(--danger); }
+@media (max-width: 420px) {
+  .code-input { gap: 6px; }
+  .code-box { height: 46px; font-size: 19px; }
+}
+
+/* ============ Milestone 1: Role nav & Stage 2 stubs (F4) ============ */
+.nav-stage-tag {
+  margin-left: auto; font-size: 10px; font-weight: 600; letter-spacing: .02em;
+  padding: 2px 7px; border-radius: 999px;
+  background: var(--surface2); color: var(--muted);
+}
+.nav-item.is-active .nav-stage-tag { background: var(--mintSoft); color: var(--accent); }
+.stage-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px;
+  background: var(--mintSoft); color: var(--accent);
+}
+.stub-card {
+  align-items: flex-start; gap: 12px;
+  border: 1px dashed var(--dashLine); background: var(--panel);
+}
+.stub-icon {
+  width: 44px; height: 44px; border-radius: 12px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--mintSoft); color: var(--accent);
+}
+
+/* ============ Milestone 1: Own vacancies (F18) ============ */
+.vac-toolbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  flex-wrap: wrap; margin-bottom: 16px;
+}
+.vac-search {
+  position: relative; flex: 1; min-width: 220px; max-width: 420px;
+}
+.vac-search svg {
+  position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+  color: var(--muted); pointer-events: none;
+}
+.vac-search .input { padding-left: 36px; width: 100%; box-sizing: border-box; }
+.vac-form { gap: 16px; max-width: 780px; }
+.vac-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.vac-grid-3 { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 14px; }
+.textarea {
+  width: 100%; box-sizing: border-box; padding: 12px 14px;
+  border-radius: 12px; border: 1px solid var(--ghostLine);
+  background: var(--surface); color: var(--ink); font: inherit; line-height: 1.5;
+  resize: vertical; outline: none;
+}
+.textarea:focus { border-color: var(--accent); background: var(--panel); }
+.tag-pick { cursor: pointer; background: var(--surface); border: 1px dashed var(--dashLine); color: var(--ink2); }
+.tag-pick:hover { background: var(--mintSoft); color: var(--accent); border-color: var(--mintLine); }
+.vac-card { gap: 12px; }
+.vac-card.is-closed { opacity: .78; }
+.vac-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.vac-card-title { font-size: 17px; font-weight: 700; margin: 0; color: var(--ink); }
+.vac-status {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+  background: var(--surface2); color: var(--ink2);
+}
+.vac-status.is-active { background: var(--mintSoft); color: var(--accent); }
+.vac-meta {
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+  font-size: 13px; color: var(--muted);
+}
+.vac-meta strong { color: var(--ink); font-weight: 600; }
+.vac-desc {
+  margin: 0; font-size: 14px; color: var(--ink2); line-height: 1.5;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.vac-actions { flex-shrink: 0; flex-wrap: wrap; }
+.btn-sm { height: 34px; padding: 0 12px; font-size: 13px; }
+.btn-danger { background: var(--danger); color: #FFFFFF; border: 0; }
+.btn-danger:hover { opacity: .9; }
+.vac-del-btn:hover { color: var(--danger); border-color: var(--danger); }
+.vac-confirm {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 12px 14px; border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--danger); font-size: 13px;
+}
+@media (max-width: 720px) {
+  .vac-grid-2, .vac-grid-3 { grid-template-columns: 1fr; }
+}
+
+/* ============ Milestone 1: Company jobs, scraping & claims (F6-F9) ============ */
+.scrape-card { align-items: center; gap: 16px; }
+.scrape-steps {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 16px;
+  font-size: 13px; color: var(--muted);
+}
+.scrape-step { display: inline-flex; align-items: center; gap: 7px; }
+.scrape-step.is-done { color: var(--ink2); font-weight: 500; }
+.scrape-step.is-now { color: var(--ink); font-weight: 600; }
+.sec-title { font-size: 16px; font-weight: 700; color: var(--ink); }
+.source-badge {
+  display: inline-flex; align-items: center; font-family: var(--font-mono);
+  font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px;
+  background: var(--surface2); color: var(--ink2);
+}
+.source-badge.is-protocol { background: var(--mintSoft); color: var(--accent); }
+.source-badge.is-praca { background: var(--surface2); color: var(--ink); border: 1px solid var(--ghostLine); }
+.new-pill {
+  display: inline-flex; align-items: center;
+  font-size: 11px; font-weight: 700; letter-spacing: .02em;
+  padding: 2px 8px; border-radius: 999px;
+  background: var(--accentFill); color: var(--onAccent);
+}
+.claim-card { gap: 12px; }
+.claim-card.is-new, .vac-card.is-new {
+  border-color: var(--mintLine); background: var(--mintTint);
+}
+
+/* ============ Milestone 2: AI Talent Search & Candidates (F10-F13) ============ */
+.ai-disclaimer-bar {
+  display: flex; align-items: center; gap: 8px; padding: 10px 14px;
+  border-radius: 12px; background: var(--surface); border: 1px solid var(--line);
+  font-size: 13px; color: var(--muted);
+}
+.parsed-box { gap: 14px; border-color: var(--mintLine); background: var(--mintTint); }
+.cand-filters {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+}
+.filter-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 999px;
+  background: var(--panel); border: 1px solid var(--ghostLine);
+  font-size: 13px; color: var(--muted);
+}
+.filter-pill select {
+  border: 0; background: transparent; color: var(--ink);
+  font: inherit; font-weight: 600; outline: none; cursor: pointer;
+}
+.filter-pill select option { background: var(--panel); color: var(--ink); }
+.select-all-chk {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 7px;
+  font-size: 13px; font-weight: 500; color: var(--ink2); cursor: pointer;
+}
+.cand-card { transition: border-color .15s, background .15s; }
+.cand-card.is-selected { border-color: var(--accent); background: var(--mintTint); }
+.cand-row { display: flex; align-items: flex-start; gap: 14px; }
+.cand-chk { display: inline-flex; align-items: center; padding-top: 4px; cursor: pointer; }
+.cand-chk input, .select-all-chk input { width: 17px; height: 17px; accent-color: var(--accent); cursor: pointer; }
+.cand-source-badge {
+  display: inline-flex; align-items: center; font-size: 11px; font-weight: 600;
+  padding: 3px 9px; border-radius: 999px;
+}
+.cand-source-badge.is-applied { background: var(--accentFill); color: var(--onAccent); }
+.cand-source-badge.is-open { background: var(--surface2); color: var(--ink2); }
+.tag-miss { background: transparent; border: 1px dashed var(--dashLine); color: var(--muted); }
+.bulk-bar {
+  position: sticky; bottom: 16px; z-index: 40;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 12px 18px; border-radius: 16px;
+  background: var(--panel); border: 1px solid var(--mintLine); box-shadow: var(--shadow-pop);
+}
+.drawer-overlay { justify-content: flex-end; align-items: stretch; padding: 0; }
+.drawer-panel {
+  width: min(520px, 100vw); height: 100vh; display: flex; flex-direction: column;
+  background: var(--panel); color: var(--ink); box-shadow: var(--shadow-pop);
+  animation: ns-rise-sm .2s var(--ease-out);
+}
+.drawer-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 18px 22px; border-bottom: 1px solid var(--line);
+}
+.drawer-body {
+  flex: 1; overflow-y: auto; padding: 20px 22px; display: flex; flex-direction: column; gap: 18px;
+}
+.drawer-foot {
+  display: flex; align-items: center; justify-content: flex-end; gap: 10px;
+  padding: 14px 22px; border-top: 1px solid var(--line);
+}
+.privacy-box {
+  display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px;
+  border-radius: 12px; background: var(--surface); border: 1px dashed var(--dashLine);
+  font-size: 13px; color: var(--muted); line-height: 1.5;
+}
+
+/* ============ Milestone 2: AI Offers (F14-F17) ============ */
+.recipient-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.recipient-chip {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 7px 12px; border-radius: 999px;
+  border: 1px solid var(--ghostLine); background: var(--surface);
+  font-size: 13px; cursor: pointer;
+}
+.recipient-chip.is-on { border-color: var(--mintLine); background: var(--mintSoft); color: var(--ink); }
+.recipient-chip input { accent-color: var(--accent); cursor: pointer; }
+.offer-preview-body {
+  padding: 14px 16px; border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--line);
+  font-size: 14px; line-height: 1.6; color: var(--ink2); white-space: pre-wrap;
+}
+.offer-confirm-modal { width: min(560px, 92vw); display: flex; flex-direction: column; gap: 14px; }
+
+/* ============ Milestone 2: Real-time Chat (F19-F21) ============ */
+.chat-transport {
+  display: inline-flex; align-items: center; gap: 7px;
+  font-size: 12px; font-weight: 500; color: var(--muted);
+  padding: 5px 10px; border-radius: 999px; background: var(--surface);
+}
+.chat-shell {
+  display: grid; grid-template-columns: 310px 1fr; gap: 0;
+  min-height: 540px; max-height: calc(100vh - 190px);
+  border-radius: 18px; border: 1px solid var(--line);
+  background: var(--panel); overflow: hidden;
+}
+.chat-list {
+  border-right: 1px solid var(--line); overflow-y: auto;
+  display: flex; flex-direction: column;
+}
+.chat-item {
+  display: flex; align-items: flex-start; gap: 10px; text-align: left;
+  padding: 13px 14px; border: 0; border-bottom: 1px solid var(--hair);
+  background: transparent; color: var(--ink); font: inherit; cursor: pointer;
+  transition: background .15s;
+}
+.chat-item:hover { background: var(--surface); }
+.chat-item.is-active { background: var(--mintTint); }
+.chat-item-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.chat-item-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.chat-peer { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-time { font-size: 11px; color: var(--muted); flex-shrink: 0; }
+.chat-offer-ref { font-size: 11px; color: var(--accent); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-item-bottom { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.chat-snippet { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-window { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.chat-win-head {
+  display: flex; align-items: center; gap: 10px;
+  padding: 14px 18px; border-bottom: 1px solid var(--line);
+}
+.chat-back-btn { display: none; }
+.chat-messages {
+  flex: 1; overflow-y: auto; padding: 18px;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.chat-empty { margin: auto; text-align: center; font-size: 14px; padding: 24px; }
+.chat-msg { display: flex; flex-direction: column; max-width: 76%; gap: 4px; }
+.chat-msg.is-mine { align-self: flex-end; align-items: flex-end; }
+.chat-msg.is-theirs { align-self: flex-start; align-items: flex-start; }
+.chat-bubble {
+  padding: 10px 14px; border-radius: 14px; font-size: 14px; line-height: 1.5;
+  white-space: pre-wrap; word-break: break-word;
+}
+.chat-msg.is-mine .chat-bubble { background: var(--accentFill); color: var(--onAccent); border-bottom-right-radius: 4px; }
+.chat-msg.is-theirs .chat-bubble { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+.chat-msg-time { font-size: 11px; color: var(--muted); }
+.chat-composer {
+  display: flex; align-items: flex-end; gap: 10px;
+  padding: 12px 16px; border-top: 1px solid var(--line); background: var(--panel);
+}
+.chat-input { flex: 1; min-height: 44px; max-height: 120px; resize: none; }
+
+/* ============ Milestone 2: Responsive polish (F22 — mobile 360-430px, tablet 768px, desktop 1280px+) ============ */
+@media (max-width: 960px) {
+  .chat-shell { grid-template-columns: 250px 1fr; }
+  .cand-filters { gap: 8px; }
+  .select-all-chk { margin-left: 0; width: 100%; }
+}
+
+@media (max-width: 768px) {
+  .chat-shell {
+    grid-template-columns: 1fr;
+    min-height: 480px; max-height: calc(100vh - 150px);
+  }
+  .chat-list { border-right: 0; }
+  .chat-shell:not(.is-chat-open) .chat-window { display: none; }
+  .chat-shell.is-chat-open .chat-list { display: none; }
+  .chat-shell.is-chat-open .chat-window { display: flex; }
+  .chat-back-btn { display: inline-flex; }
+  .chat-msg { max-width: 88%; }
+
+  .cand-row { flex-wrap: wrap; }
+  .cand-row .vac-actions { width: 100%; justify-content: flex-end; }
+  .bulk-bar { bottom: 10px; padding: 10px 14px; }
+  .offer-confirm-modal { max-height: 88vh; overflow-y: auto; }
+  .vac-card-head { flex-direction: column; align-items: stretch; }
+  .vac-actions { justify-content: flex-start; }
+  .drawer-panel { width: 100vw; }
+}
+
+@media (max-width: 480px) {
+  .chat-composer { flex-direction: column; align-items: stretch; }
+  .chat-composer button { width: 100%; }
+  .filter-pill { flex: 1 1 calc(50% - 6px); justify-content: space-between; }
+  .vac-toolbar { flex-direction: column; align-items: stretch; }
+  .vac-search { max-width: none; }
+}
