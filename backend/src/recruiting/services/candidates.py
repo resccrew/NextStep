@@ -133,11 +133,12 @@ def apply_ai(scored, req):
     return True
 
 
-def build_card(profile, result, *, applied, offer_meta=None):
+def build_card(profile, result, *, applied, revealed, offer_meta=None):
+    """``applied``: applied to the job(s) of this list (source label); ``revealed``: from
+    ``revealed_candidate_ids`` (applied to any of the recruiter's jobs or accepted an offer)."""
     offer_meta = offer_meta or {}
     user = profile.user
-    revealed = applied or offer_meta.get('accepted', False)
-    name = user.get_full_name() or user.username
+    name = candidate_label(user, True)
     created = profile.created_at
     return {
         'id': user.id,
@@ -169,8 +170,44 @@ def build_card(profile, result, *, applied, offer_meta=None):
 
 
 def offer_info(recruiter, candidate_ids):
-    """{candidate_id: {'status', 'accepted', 'conversation_id'}}; offers arrive in phase 5."""
-    return {}
+    """{candidate_id: {'status', 'accepted', 'conversation_id'}} for the recruiter's offers;
+    ``status`` is the latest offer's, ``accepted`` is true if any offer was accepted."""
+    from recruiting.models import Offer
+
+    info = {}
+    offers = (Offer.objects.filter(recruiter=recruiter, candidate_id__in=list(candidate_ids))
+              .order_by('-created_at', '-id').values('candidate_id', 'status', 'conversation_id'))
+    for offer in offers:
+        entry = info.setdefault(offer['candidate_id'], {'status': offer['status'], 'accepted': False,
+                                                         'conversation_id': offer['conversation_id']})
+        entry['accepted'] = entry['accepted'] or offer['status'] == 'accepted'
+    return info
+
+
+def revealed_candidate_ids(recruiter, candidate_ids):
+    """The single identity rule: a recruiter sees a candidate's name, e-mail, CV and salary
+    only if the candidate applied to one of the recruiter's jobs or accepted their offer."""
+    from recruiting.models import Offer
+    from recruiting.services.jobs import owned_jobs
+
+    candidate_ids = list(candidate_ids)
+    applied = set(Application.objects.filter(job__in=owned_jobs(recruiter), candidate_id__in=candidate_ids)
+                  .values_list('candidate_id', flat=True))
+    accepted = set(Offer.objects.filter(recruiter=recruiter, candidate_id__in=candidate_ids, status='accepted')
+                   .values_list('candidate_id', flat=True))
+    return applied | accepted
+
+
+def candidate_label(user, revealed):
+    return (user.get_full_name() or user.username) if revealed else f'Kandydat #{user.id}'
+
+
+def _cards(recruiter, scored, applied):
+    ids = [p.user_id for p, _ in scored]
+    offers = offer_info(recruiter, ids)
+    revealed = revealed_candidate_ids(recruiter, ids)
+    return [build_card(p, r, applied=p.user_id in applied, revealed=p.user_id in revealed,
+                       offer_meta=offers.get(p.user_id)) for p, r in scored]
 
 
 def filter_source(cards, source):
@@ -187,8 +224,7 @@ def rank_for_job(recruiter, job, *, mode='classic', source='all'):
     scored = [(p, score(p, req)) for p in candidate_pool(applied)]
     if mode == 'ai':
         apply_ai(scored, req)
-    offers = offer_info(recruiter, [p.user_id for p, _ in scored])
-    cards = [build_card(p, r, applied=p.user_id in applied, offer_meta=offers.get(p.user_id)) for p, r in scored]
+    cards = _cards(recruiter, scored, applied)
     cards = filter_source(cards, source)
     cards.sort(key=lambda c: (-c['match_percent'], c['id']))
     return cards
@@ -238,8 +274,7 @@ def rank_for_query(recruiter, parsed, query_text='', *, mode='ai', source='all',
     scored = [(p, score_query(p, req)) for p in candidate_pool(applied)]
     if mode == 'ai' and llm_available:
         apply_ai(scored, req)
-    offers = offer_info(recruiter, [p.user_id for p, _ in scored])
-    cards = [build_card(p, r, applied=p.user_id in applied, offer_meta=offers.get(p.user_id)) for p, r in scored]
+    cards = _cards(recruiter, scored, applied)
     cards = filter_source(cards, source)
     cards.sort(key=lambda c: (-c['match_percent'], c['id']))
     return cards
@@ -260,9 +295,7 @@ def rank_catalog(recruiter, jobs, *, source='all'):
             best = {'match_percent': 0, 'matched_skills': [], 'missing_skills': [],
                     'why': 'Dodaj ofertę pracy, aby zobaczyć dopasowanie kandydatów.'}
         cards_input.append((profile, best))
-    offers = offer_info(recruiter, [p.user_id for p, _ in cards_input])
-    cards = [build_card(p, r, applied=p.user_id in applied, offer_meta=offers.get(p.user_id))
-             for p, r in cards_input]
+    cards = _cards(recruiter, cards_input, applied)
     cards = filter_source(cards, source)
     cards.sort(key=lambda c: (-c['match_percent'], c['id']))
     return cards

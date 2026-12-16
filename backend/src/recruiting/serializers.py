@@ -119,3 +119,35 @@ class TalentSearchSerializer(serializers.Serializer):
         if not attrs.get('query', '').strip() and not attrs.get('parsed'):
             raise serializers.ValidationError({'query': ['Opisz, kogo szukasz.']})
         return attrs
+
+
+class OfferGenerateSerializer(serializers.Serializer):
+    candidate_id = serializers.IntegerField(required=False, allow_null=True)
+    job_id = serializers.IntegerField(required=False, allow_null=True)
+    talent_search_id = serializers.IntegerField(required=False, allow_null=True)
+    variant = serializers.IntegerField(required=False, default=1, min_value=1, max_value=1000)
+
+
+class OfferCreateSerializer(serializers.Serializer):
+    candidate_ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1), allow_empty=False, max_length=50,
+        error_messages={'empty': 'Wybierz co najmniej jednego kandydata.',
+                        'max_length': 'Możesz wysłać ofertę do maksymalnie 50 kandydatów naraz.'})
+    title = serializers.CharField(max_length=200, required=False, allow_blank=True, default='Propozycja współpracy')
+    terms = serializers.CharField(max_length=300, required=False, allow_blank=True, default='')
+    text = serializers.CharField(max_length=4000)
+    job_id = serializers.IntegerField(required=False, allow_null=True)
+    talent_search_id = serializers.IntegerField(required=False, allow_null=True)
+
+    def validate_text(self, value):
+        if len(value.strip()) < 10:
+            raise serializers.ValidationError('Wpisz treść oferty.')
+        return value.strip()
+
+    def validate_candidate_ids(self, value):
+        return list(dict.fromkeys(value))  # drop duplicates, keep order
+
+
+class OfferStatusSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(choices=['viewed', 'accepted', 'declined'],
+                                     error_messages={'invalid_choice': 'Nieprawidłowy status.'})

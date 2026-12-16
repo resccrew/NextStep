@@ -10,7 +10,7 @@ from employers import signals
 from employers.models import EmployerProfile, Invitation
 from employers.services.matching import recompute_matches
 from jobs.models import Company, Job
-from recruiting.models import Application, RecruiterProfile
+from recruiting.models import Application, Offer, RecruiterProfile
 from recruiting.services.jobs import new_platform_job, salary_text
 from users.models import UserProfile
 
@@ -107,8 +107,9 @@ class Command(BaseCommand):
                 recruiter = self._create_recruiter(RECRUITER_EMAIL, 'recruiter', 'Anna Rekruterka',
                                                    RecruiterProfile.KIND_COMPANY, ACME)
                 self._create_recruiter_job(recruiter, profiles[CANDIDATE_LOGIN_EMAIL])
-                self._create_recruiter(INDIE_RECRUITER_EMAIL, 'indie-recruiter', 'Piotr Niezależny',
-                                       RecruiterProfile.KIND_INDEPENDENT, '')
+                indie = self._create_recruiter(INDIE_RECRUITER_EMAIL, 'indie-recruiter', 'Piotr Niezależny',
+                                               RecruiterProfile.KIND_INDEPENDENT, '')
+                self._create_offer(indie, profiles[CANDIDATE_LOGIN_EMAIL])
         finally:
             post_save.connect(signals.job_saved, sender=Job)
             post_save.connect(signals.profile_saved, sender=UserProfile)
@@ -174,6 +175,17 @@ class Command(BaseCommand):
         job.salary = salary_text(15000, 21000)
         job.save()
         Application.objects.get_or_create(job=job, candidate=applicant_profile.user)
+
+    def _create_offer(self, recruiter, candidate_profile):
+        """An offer from the independent recruiter (opens a chat); created once, never re-sent."""
+        if Offer.objects.filter(recruiter=recruiter, candidate=candidate_profile.user).exists():
+            return
+        from recruiting.services.offers import send_offers
+        send_offers(recruiter, [candidate_profile.user_id], title='Propozycja współpracy: Backend Developer',
+                    terms='16 000 – 22 000 zł B2B · Zdalnie',
+                    text=('Cześć! Rekrutuję do software house\'u z Krakowa, który szuka osoby do zespołu '
+                          'backendowego (Python, Django). Twój profil bardzo nam pasuje — '
+                          'chętnie opowiem o szczegółach na krótkiej rozmowie.'))
 
     def _create_jobs(self, employer):
         linked = []

@@ -85,3 +85,8 @@ def test_seed_creates_recruiters_and_open_to_offers(settings, client):
     own = Job.objects.get(posted_by__email=seed_demo.RECRUITER_EMAIL)
     assert own.is_active and own.source.name == 'NextStep'
     assert Application.objects.filter(job=own, candidate__email=seed_demo.CANDIDATE_LOGIN_EMAIL).count() == 1
+    from chat.models import Message
+    from recruiting.models import Offer
+    offer = Offer.objects.get(recruiter__email=seed_demo.INDIE_RECRUITER_EMAIL)
+    assert offer.candidate.email == seed_demo.CANDIDATE_LOGIN_EMAIL and offer.status == 'sent'
+    assert Message.objects.filter(conversation=offer.conversation).count() == 1  # not re-sent on the 2nd run
