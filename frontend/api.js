@@ -7,8 +7,11 @@
 //   mocks.js then answers every API_BASE request in the browser (no backend needed).
 (function () {
   const params = new URLSearchParams(window.location.search);
-  if (params.get('mock') === '1') localStorage.setItem('nextstep_mock', '1');
-  if (params.get('mock') === '0') localStorage.removeItem('nextstep_mock');
+  const hashQ = window.location.hash.indexOf('?');
+  const hashParams = new URLSearchParams(hashQ >= 0 ? window.location.hash.slice(hashQ + 1) : '');
+  const mockParam = params.get('mock') !== null ? params.get('mock') : hashParams.get('mock');
+  if (mockParam === '1') localStorage.setItem('nextstep_mock', '1');
+  if (mockParam === '0') localStorage.removeItem('nextstep_mock');
   const isMock = localStorage.getItem('nextstep_mock') === '1';
 
   const MSG = {
