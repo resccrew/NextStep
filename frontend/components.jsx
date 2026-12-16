@@ -218,7 +218,7 @@ function EmployerSidebar({ page, onNav, user, company, hasCompanyVacancies = tru
   items.push({ id: 'my-jobs', label: 'Własne oferty', icon: <Icon.ListPlus /> });
   if (!isLegacy) {
     items.push({ id: 'talent-search', label: 'Wyszukiwanie AI', icon: <Icon.AI /> });
-    items.push({ id: 'offers', label: 'Oferty wysłane', icon: <Icon.Send />, tag: 'Etap 2' });
+    items.push({ id: 'offers', label: 'Oferty wysłane', icon: <Icon.Send /> });
     items.push({ id: 'chat', label: 'Czat', icon: <Icon.Chat />, tag: 'Etap 2' });
   }
   items.push({ id: 'settings', label: 'Ustawienia', icon: <Icon.Settings /> });

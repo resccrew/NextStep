@@ -608,6 +608,109 @@
       }
     }
 
+    // ----- recruiting: AI offers (F14, F15, F16, F17) -----
+    if (path === '/api/recruiting/offers/generate/' && method === 'POST') {
+      const a = needAuth(); if (a.fail) return a.fail;
+      const deny = recruiterOnly(a.user); if (deny) return deny;
+      const job = body.job_id ? db.jobs.find((j) => j.id === Number(body.job_id)) : null;
+      const ts = body.talent_search_id ? (db.talentSearches || []).find((t) => t.id === Number(body.talent_search_id)) : null;
+      const company = (a.user.recruiter && a.user.recruiter.company_name) || a.user.name;
+      const roleName = (job && job.title) || (ts && ts.parsed && ts.parsed.role) || 'Software Engineer';
+      const variant = Number(body.variant) || 1;
+      const openings = [
+        `Cześć! Zespół ${company} szuka osoby na stanowisko ${roleName} i Twój profil świetnie pasuje do naszych wymagań.`,
+        `Dzień dobry! W ${company} rozwijamy nowy projekt produktowy i rozglądamy się za osobą na rolę ${roleName}. Twoje doświadczenie od razu przykuło naszą uwagę.`
+      ];
+      const text = `${openings[(variant - 1) % openings.length]}\n\nOferujemy pracę nad realnym produktem, bezpośredni wpływ na architekturę, elastyczne godziny i przejrzysty proces rekrutacyjny (2 krótkie rozmowy).\n\nJeśli jesteś otwarty/a na rozmowę, zaakceptuj ofertę albo odpisz tutaj na czacie — chętnie opowiem o szczegółach!`;
+      const terms = job ? [job.salary || 'do negocjacji', job.location || 'Zdalnie'].join(' · ') : '18 000 – 24 000 zł B2B/UoP · Zdalnie / Hybrydowo';
+      return ok({ title: `Propozycja współpracy: ${roleName}`, terms, text });
+    }
+
+    if (path === '/api/recruiting/offers/') {
+      const a = needAuth(); if (a.fail) return a.fail;
+      db.offers = db.offers || [];
+      db.conversations = db.conversations || [];
+      db.messages = db.messages || [];
+      if (method === 'GET') {
+        const list = a.user.account_type === 'recruiter'
+          ? db.offers.filter((o) => o.recruiter_id === a.user.id)
+          : db.offers.filter((o) => o.candidate_id === a.user.id);
+        const enriched = list.slice().sort((x, y) => Date.parse(y.created_at) - Date.parse(x.created_at)).map((o) => {
+          const cand = allCandidates().find((c) => c.id === o.candidate_id);
+          const rec = db.users.find((u) => u.id === o.recruiter_id);
+          const job = o.job_id ? db.jobs.find((j) => j.id === o.job_id) : null;
+          return {
+            ...o,
+            candidate_name: cand ? (o.status === 'accepted' ? cand.name : cand.anon_label) : `Kandydat #${o.candidate_id}`,
+            company_name: (rec && rec.recruiter && rec.recruiter.company_name) || (rec && rec.name) || 'Firma',
+            recruiter_name: (rec && rec.name) || 'Rekruter',
+            job_title: job ? job.title : ''
+          };
+        });
+        return ok({ count: enriched.length, results: enriched });
+      }
+      if (method === 'POST') {
+        const deny = recruiterOnly(a.user); if (deny) return deny;
+        const ids = Array.isArray(body.candidate_ids) ? body.candidate_ids.map(Number).filter(Boolean) : [];
+        if (!ids.length) return err(400, { candidate_ids: ['Wybierz co najmniej jednego kandydata.'] });
+        if (String(body.text || '').trim().length < 10) return err(400, { text: ['Wpisz treść oferty.'] });
+        const sent = [];
+        const failed = [];
+        const now = new Date().toISOString();
+        ids.forEach((cid) => {
+          let conv = db.conversations.find((cv) => cv.recruiter_id === a.user.id && cv.candidate_id === cid);
+          if (!conv) {
+            conv = { id: ++db.seq, recruiter_id: a.user.id, candidate_id: cid, job_id: body.job_id || null, created_at: now, last_message_at: now };
+            db.conversations.push(conv);
+          } else {
+            conv.last_message_at = now;
+          }
+          const offer = {
+            id: ++db.seq,
+            recruiter_id: a.user.id,
+            candidate_id: cid,
+            job_id: body.job_id ? Number(body.job_id) : null,
+            talent_search_id: body.talent_search_id ? Number(body.talent_search_id) : null,
+            conversation_id: conv.id,
+            title: String(body.title || 'Propozycja współpracy').trim(),
+            terms: String(body.terms || '').trim(),
+            text: String(body.text).trim(),
+            status: 'sent',
+            created_at: now
+          };
+          db.offers.push(offer);
+          db.messages.push({
+            id: ++db.seq,
+            conversation_id: conv.id,
+            sender_id: a.user.id,
+            text: `[${offer.title}] ${offer.text}`,
+            created_at: now,
+            read_at: null
+          });
+          sent.push(offer);
+        });
+        save();
+        return ok({ sent, failed }, 201);
+      }
+    }
+
+    m = /^\/api\/recruiting\/offers\/(\d+)\/$/.exec(path);
+    if (m && method === 'PATCH') {
+      const a = needAuth(); if (a.fail) return a.fail;
+      const offer = (db.offers || []).find((o) => o.id === Number(m[1]) && (o.candidate_id === a.user.id || o.recruiter_id === a.user.id));
+      if (!offer) return err(404, { detail: 'Nie znaleziono oferty.' });
+      if (!['viewed', 'accepted', 'declined'].includes(body.status)) return err(400, { status: ['Nieprawidłowy status.'] });
+      if (body.status === 'viewed' && offer.status === 'sent') offer.status = 'viewed';
+      else if (body.status === 'accepted' || body.status === 'declined') offer.status = body.status;
+      save();
+      const rec = db.users.find((u) => u.id === offer.recruiter_id);
+      return ok({
+        ...offer,
+        company_name: (rec && rec.recruiter && rec.recruiter.company_name) || (rec && rec.name) || 'Firma',
+        recruiter_name: (rec && rec.name) || 'Rekruter'
+      });
+    }
+
     if (/^\/api\/(recruiting|chat)\//.test(path)) return err(501, { detail: 'Etap 2 — endpoint nie jest jeszcze zamockowany.' });
 
     // ----- candidate side (existing screens) -----

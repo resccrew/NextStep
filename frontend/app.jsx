@@ -1,4 +1,4 @@
-/* global React, ReactDOM, Icon, LoginPage, OnboardingPage, HomePage, SearchPage, ProfilePage, SavedPage, SettingsPage, InvitationsPage, CompanyProfilePage, CompanyJobsPage, CandidatesPage, RecommendationsFeed, Sidebar, EmployerSidebar, VerifyEmailStep, Stage2Stub, MyJobsPage, RecruiterCompanyJobsPage, TalentSearchPage, JobCandidatesPage, JobPage, Toast, ErrorState, ErrorBoundary, Loader, JOBS, STATUS, useJobStatuses, relTime, profileCompleteness */
+/* global React, ReactDOM, Icon, LoginPage, OnboardingPage, HomePage, SearchPage, ProfilePage, SavedPage, SettingsPage, InvitationsPage, CompanyProfilePage, CompanyJobsPage, CandidatesPage, RecommendationsFeed, Sidebar, EmployerSidebar, VerifyEmailStep, Stage2Stub, MyJobsPage, RecruiterCompanyJobsPage, TalentSearchPage, JobCandidatesPage, RecruiterOffersPage, CandidateOffersPage, JobPage, Toast, ErrorState, ErrorBoundary, Loader, JOBS, STATUS, useJobStatuses, relTime, profileCompleteness */
 const { useState, useEffect, useMemo, useCallback, useRef } = React;
 
 const SESSION_EXPIRED = 'Sesja wygasła. Zaloguj się ponownie.';
@@ -94,6 +94,7 @@ function App() {
   const [candidateJob, setCandidateJob] = useState(null);
   const [companyMeta, setCompanyMeta] = useState({ hasVacancies: true, pendingClaims: 0 });
   const [offerDraftCtx, setOfferDraftCtx] = useState(null);
+  const [activeConvId, setActiveConvId] = useState(null);
   const [applyingJobId, setApplyingJobId] = useState(null);
   const [jobCtx, setJobCtx] = useState(null);
   const [pendingInvitations, setPendingInvitations] = useState(0);
@@ -498,9 +499,12 @@ function App() {
 
   useEffect(() => {
     if (!user || user.isDevMock || isRecruiter) return;
-    fetchWithAuth(`${window.API_BASE}/api/users/invitations/`)
-      .then(res => res.ok ? res.json() : [])
-      .then(data => setPendingInvitations(countPending(data)))
+    window.NSApi.get('/api/recruiting/offers/')
+      .then((res) => {
+        if (!res.ok) return;
+        const list = window.NSApi.listOf(res.data);
+        setPendingInvitations(list.filter((o) => o.status === 'sent' || o.status === 'viewed').length);
+      })
       .catch(() => {});
   }, [user?.id, isRecruiter]);
 
@@ -797,9 +801,10 @@ function App() {
       employerContent = <TalentSearchPage onToast={showToast}
         onCreateOffer={(ctx) => { setOfferDraftCtx(ctx); goRecruiter('offers'); }} />;
     } else if (page === 'offers') {
-      employerContent = <Stage2Stub title="Oferty wysłane"
-        description="Tutaj wygenerujesz spersonalizowane oferty przez AI, wyślesz je do wybranych kandydatów i sprawdzisz ich status (wysłana, wyświetlona, przyjęta, odrzucona)."
-        actions={[{ label: 'Własne oferty', primary: true, onClick: () => goRecruiter('my-jobs') }]} />;
+      employerContent = <RecruiterOffersPage user={user} draftCtx={offerDraftCtx}
+        onClearDraft={() => setOfferDraftCtx(null)}
+        onOpenChat={(convId) => { setActiveConvId(convId); goRecruiter('chat'); }}
+        onNav={goRecruiter} onToast={showToast} />;
     } else if (page === 'chat') {
       employerContent = <Stage2Stub title="Czat z kandydatami"
         description="Rozmowy z kandydatami otwierają się automatycznie po wysłaniu oferty. Tutaj zobaczysz listę wątków i nieprzeczytane wiadomości."
@@ -889,8 +894,13 @@ function App() {
       onLogout={handleLogout} onToast={showToast} fetchWithAuth={fetchWithAuth}
       onUserPatch={handleUserPatch} />;
   } else if (page === 'invitations') {
-    content = <InvitationsPage user={user} profile={profile} fetchWithAuth={fetchWithAuth}
-      onToast={showToast} onUserPatch={handleUserPatch} onChanged={(list) => setPendingInvitations(countPending(list))} />;
+    content = typeof CandidateOffersPage !== 'undefined'
+      ? <CandidateOffersPage user={user}
+          onOpenChat={(convId) => { setActiveConvId(convId); goPage('chat'); }}
+          onToast={showToast}
+          onChanged={(list) => setPendingInvitations(list.filter((o) => o.status === 'sent' || o.status === 'viewed').length)} />
+      : <InvitationsPage user={user} profile={profile} fetchWithAuth={fetchWithAuth}
+          onToast={showToast} onUserPatch={handleUserPatch} onChanged={(list) => setPendingInvitations(countPending(list))} />;
   } else if (page === 'my-jobs') {
     content = typeof MyJobsPage !== 'undefined'
       ? <MyJobsPage user={user} onToast={showToast} />

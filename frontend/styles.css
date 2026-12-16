@@ -1042,3 +1042,20 @@ button.card:active { transform: scale(.99); }
   border-radius: 12px; background: var(--surface); border: 1px dashed var(--dashLine);
   font-size: 13px; color: var(--muted); line-height: 1.5;
 }
+
+/* ============ Milestone 2: AI Offers (F14-F17) ============ */
+.recipient-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.recipient-chip {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 7px 12px; border-radius: 999px;
+  border: 1px solid var(--ghostLine); background: var(--surface);
+  font-size: 13px; cursor: pointer;
+}
+.recipient-chip.is-on { border-color: var(--mintLine); background: var(--mintSoft); color: var(--ink); }
+.recipient-chip input { accent-color: var(--accent); cursor: pointer; }
+.offer-preview-body {
+  padding: 14px 16px; border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--line);
+  font-size: 14px; line-height: 1.6; color: var(--ink2); white-space: pre-wrap;
+}
+.offer-confirm-modal { width: min(560px, 92vw); display: flex; flex-direction: column; gap: 14px; }
