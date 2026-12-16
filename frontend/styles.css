@@ -868,3 +868,25 @@ button.card:active { transform: scale(.99); }
   .code-input { gap: 6px; }
   .code-box { height: 46px; font-size: 19px; }
 }
+
+/* ============ Milestone 1: Role nav & Stage 2 stubs (F4) ============ */
+.nav-stage-tag {
+  margin-left: auto; font-size: 10px; font-weight: 600; letter-spacing: .02em;
+  padding: 2px 7px; border-radius: 999px;
+  background: var(--surface2); color: var(--muted);
+}
+.nav-item.is-active .nav-stage-tag { background: var(--mintSoft); color: var(--accent); }
+.stage-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px;
+  background: var(--mintSoft); color: var(--accent);
+}
+.stub-card {
+  align-items: flex-start; gap: 12px;
+  border: 1px dashed var(--dashLine); background: var(--panel);
+}
+.stub-icon {
+  width: 44px; height: 44px; border-radius: 12px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--mintSoft); color: var(--accent);
+}
