@@ -22,7 +22,7 @@ Backend (no Postgres, Celery or Redis needed; signals fail safely without a brok
 cd backend/src; $env:DB_ENGINE='sqlite'; python manage.py migrate; python manage.py seed_demo; python manage.py runserver 8000
 ```
 Frontend: `cd frontend; python -m http.server 5500` (CORS allows localhost:5500), then open http://localhost:5500/app.html.
-`seed_demo` is idempotent and refuses to run when `DEBUG=False`. Logins: `admin@nextstep.local` (Django admin), `employer@nextstep.local` (verified, Acme Software), `pending@nextstep.local` (unverified), `candidate@nextstep.local` (visible candidate with a pending invitation), `cand01..cand11@nextstep.local`. The shared demo password is the `DEMO_PASSWORD` constant in `backend/src/employers/management/commands/seed_demo.py`.
+`seed_demo` is idempotent and refuses to run when `DEBUG=False`. Logins: `admin@nextstep.local` (Django admin), `employer@nextstep.local` (verified, Acme Software), `pending@nextstep.local` (unverified), `recruiter@nextstep.local` (company recruiter, Acme Software), `indie-recruiter@nextstep.local` (independent recruiter), `candidate@nextstep.local` (visible candidate with a pending invitation), `cand01..cand11@nextstep.local`. The shared demo password is the `DEMO_PASSWORD` constant in `backend/src/employers/management/commands/seed_demo.py`.
 
 ## Frontend notes
 - API base URL lives only in `frontend/config.js` (`window.API_BASE`); never hardcode hosts in components.
@@ -31,6 +31,16 @@ Frontend: `cd frontend; python -m http.server 5500` (CORS allows localhost:5500)
 
 ## Backend (users)
 - `GET /api/users/me/`: fresh user snapshot (same shape `/login/` returns): profile fields, theme, search_preference, saved_vacancies. Built by `users.serializers.build_user_payload(user)`, shared with `CustomTokenObtainPairSerializer` so login and reload never drift apart.
+
+## Backend (recruiter cabinet, `recruiting` app)
+- Plan: `recruiter-cabinet-plan.md`. API contract = `frontend/mocks.js` (shapes, error `code`s, `retry_after`); the backend follows it.
+- `User.account_type` has a third value `recruiter` (the legacy `employer` role and the `employers` app stay). `/api/users/register/` refuses `recruiter`; recruiters register via `POST /api/recruiting/register/` {email, password, name, company_name?}.
+- `recruiting.RecruiterProfile` (kind company|independent, company_name, email_domain, email_verified, company_scrape_status). Kind is decided by the domain: `recruiting/services/email_domains.py` (keep in step with `PUBLIC_EMAIL_DOMAINS` in `frontend/api.js`). Company recruiters must confirm a 6-digit code: `verify-email/`, `resend-code/`.
+- E-mail codes (recruiter verification + `/api/users/password-reset/` and `/confirm/`): `users.EmailCode` + `users/services/email_codes.py` — HMAC only, 15 min, 5 attempts, resend cooldown 60 s; error bodies in `users/code_responses.py`. Mail goes through Celery `users.tasks.send_code_email` after commit and is sent inline when the broker is down, so on the dev stand the code is printed by `runserver` (console `EMAIL_BACKEND`, SMTP via env in prod).
+- Registration, reset and code endpoints use the DRF scoped throttle `email_codes` (`EMAIL_CODES_THROTTLE`, default 30/hour).
+- User payload (`build_user_payload`, also used by register and Google login now) has `name`, `open_to_offers` and `recruiter` (null for non-recruiters). `UserProfile.open_to_offers` is toggled via `PATCH /api/users/settings/`.
+- Permissions: `users/permissions.py` — `IsCandidate`, `IsRecruiter`, `IsCompanyRecruiter` (company + verified e-mail).
+- Phases (one branch/PR each): 1 roles+auth (done), 2 own jobs + direct apply + job candidates, 3 company job search + claims, 4 talent search, 5 offers + REST chat, 6 chat WebSocket.
 
 ## Backend (employers)
 - Django app `employers` (`/api/employers/`): `EmployerProfile` (pending/verified/rejected, verified via admin actions), `CandidateMatch` (cached score per job+candidate; its `id` is the opaque candidate id), `Invitation` (test/interview, pending/accepted/declined/withdrawn).
@@ -56,7 +66,7 @@ Frontend: `cd frontend; python -m http.server 5500` (CORS allows localhost:5500)
 
 ## Статус
 - Done (branch feat/employer-foundation): skill dictionary, salary parsing, employers app, matching, rerank, invitations, privacy tests, migrations; company logos; new snake logo, snake loading animation (`Loader`, see DESIGN.md) and animated snake on the landing hero.
-- Tests: `DB_ENGINE=sqlite python -m pytest -c ../pytest.ini` from `backend/src` (sqlite switch for machines without Postgres).
+- Tests: `DB_ENGINE=sqlite python -m pytest -c ../pytest.ini` from `backend/src` (sqlite switch for machines without Postgres). Local virtualenv: `backend/.venv` (install `backend/requirements.txt` into it).
 - Frontend for employers and candidate invitations: done (no build step; syntax checked with Babel, not browser-tested by the implementer).
 - Not done: SkillProof itself.
 

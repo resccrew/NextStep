@@ -1,7 +1,7 @@
 from django.urls import path
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from employers.views import CandidateInvitationListView, CandidateInvitationRespondView
-from .views import ChangePasswordView, CustomTokenObtainPairView, ManageCVView, MeView, RegisterView, GoogleLoginView, SaveOnboardingView, SaveSettingsView, SavedVacancyDestroyView, SavedVacancyListCreateView, SearchPreferenceView
+from .views import ChangePasswordView, CustomTokenObtainPairView, ManageCVView, MeView, RegisterView, GoogleLoginView, SaveOnboardingView, SaveSettingsView, SavedVacancyDestroyView, SavedVacancyListCreateView, SearchPreferenceView, PasswordResetRequestView, PasswordResetConfirmView
 
 urlpatterns = [
     path('register/', RegisterView.as_view(), name='register'),
@@ -17,5 +17,7 @@ urlpatterns = [
     path('search-preference/', SearchPreferenceView.as_view(), name='search_preference'),
     path('invitations/', CandidateInvitationListView.as_view(), name='candidate_invitations'),
     path('invitations/<int:pk>/respond/', CandidateInvitationRespondView.as_view(), name='candidate_invitation_respond'),
+    path('password-reset/', PasswordResetRequestView.as_view(), name='password_reset'),
+    path('password-reset/confirm/', PasswordResetConfirmView.as_view(), name='password_reset_confirm'),
     path('settings/', SaveSettingsView.as_view(), name='save_settings'),
 ]

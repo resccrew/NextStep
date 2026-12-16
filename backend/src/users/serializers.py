@@ -2,13 +2,18 @@ from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from users.models import SavedVacancy, SearchPreference, User, UserProfile
 
+# Recruiters register only through /api/recruiting/register/ (domain check + e-mail code).
+PUBLIC_ACCOUNT_TYPES = [(k, v) for k, v in User.ACCOUNT_TYPES if k != 'recruiter']
+
+
 class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, min_length=8)
-    account_type = serializers.ChoiceField(choices=User.ACCOUNT_TYPES, required=False, default='candidate')
+    account_type = serializers.ChoiceField(choices=PUBLIC_ACCOUNT_TYPES, required=False, default='candidate')
+    name = serializers.CharField(max_length=150, required=False, allow_blank=True, write_only=True)
 
     class Meta:
         model = User
-        fields = ('username', 'email', 'password', 'account_type')
+        fields = ('username', 'email', 'password', 'account_type', 'name')
 
     def create(self, validated_data):
         user = User.objects.create_user(
@@ -16,6 +21,7 @@ class RegisterSerializer(serializers.ModelSerializer):
             email=validated_data['email'],
             password=validated_data['password'],
             account_type=validated_data['account_type'],
+            first_name=validated_data.get('name', '').strip(),
         )
         return user
     
@@ -67,6 +73,24 @@ class SearchPreferenceSerializer(serializers.ModelSerializer):
         read_only_fields = ['updated_at']
 
 
+def display_name(user):
+    return f"{user.first_name} {user.last_name}".strip() or user.username
+
+
+def recruiter_payload(user):
+    profile = getattr(user, 'recruiter_profile', None)
+    if profile is None:
+        return None
+    return {
+        'kind': profile.kind,
+        'company_name': profile.company_name,
+        'email_domain': profile.email_domain,
+        'email_verified': profile.email_verified,
+        'company_scrape_status': profile.company_scrape_status,
+        'has_vacancies': profile.has_vacancies(),
+    }
+
+
 def build_user_payload(user):
     """Full, always-fresh user snapshot: login and /me/ return this same shape so the
     frontend never has to fall back to a stale localStorage copy for theme/search/saves."""
@@ -78,9 +102,11 @@ def build_user_payload(user):
         'id': user.id,
         'username': user.username,
         'email': user.email,
+        'name': display_name(user),
         'onboarding_done': user.onboarding_done,
         'account_type': user.account_type,
         'visible_to_employers': profile.visible_to_employers if profile else False,
+        'open_to_offers': profile.open_to_offers if profile else False,
         'role': profile.role if profile else None,
         'experience': profile.experience if profile else None,
         'skills': profile.skills if profile else [],
@@ -89,6 +115,7 @@ def build_user_payload(user):
         'theme': profile.theme if profile else 'dark',
         'saved_vacancies': saved_vacancies,
         'search_preference': SearchPreferenceSerializer(search_pref).data if search_pref else None,
+        'recruiter': recruiter_payload(user) if user.account_type == 'recruiter' else None,
     }
 
 
@@ -110,4 +137,15 @@ class CVSerializer(serializers.ModelSerializer):
 class SettingsSerializer(serializers.ModelSerializer):
     class Meta:
         model = UserProfile
-        fields = ['theme', 'visible_to_employers']
+        fields = ['theme', 'visible_to_employers', 'open_to_offers']
+
+
+class PasswordResetRequestSerializer(serializers.Serializer):
+    email = serializers.EmailField(error_messages={'invalid': 'Podaj poprawny adres e-mail.'})
+
+
+class PasswordResetConfirmSerializer(serializers.Serializer):
+    email = serializers.EmailField(error_messages={'invalid': 'Podaj poprawny adres e-mail.'})
+    code = serializers.CharField(max_length=6)
+    new_password = serializers.CharField(
+        min_length=8, error_messages={'min_length': 'Hasło musi mieć co najmniej 8 znaków.'})

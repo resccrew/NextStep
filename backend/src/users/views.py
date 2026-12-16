@@ -10,12 +10,17 @@ from google.auth.transport import requests as google_requests
 from django.contrib.auth import get_user_model
 from dotenv import load_dotenv
 
+from rest_framework.throttling import ScopedRateThrottle
+
+from users.code_responses import check_failed_response, invalid_code
 from users.pagination import SavedVacancyPagination
-from users.models import SavedVacancy, SearchPreference, UserProfile
+from users.models import EmailCode, SearchPreference, UserProfile
+from users.services import email_codes
+from users.services.accounts import unique_username
 from .serializers import (
     OnboardingSerializer, RegisterSerializer, CustomTokenObtainPairSerializer,
     CVSerializer, SavedVacancySerializer, SearchPreferenceSerializer, SettingsSerializer, ChangePasswordSerializer,
-    build_user_payload
+    PasswordResetConfirmSerializer, PasswordResetRequestSerializer, build_user_payload
 )
 
 load_dotenv()
@@ -46,15 +51,8 @@ class GoogleLoginView(APIView):
             user = User.objects.filter(email=email).select_related('profile').first()
 
             if not user:
-                base_username = email.split('@')[0]
-                username = base_username
-                counter = 1
-                while User.objects.filter(username=username).exists():
-                    username = f"{base_username}{counter}"
-                    counter += 1
-                    
                 user = User(
-                    username=username, 
+                    username=unique_username(email),
                     email=email, 
                     first_name=first_name,
                     last_name=last_name
@@ -63,29 +61,10 @@ class GoogleLoginView(APIView):
                 user.save()
 
             refresh = RefreshToken.for_user(user)
-            profile = getattr(user, 'profile', None)
-            saved_vacancies = SavedVacancySerializer(user.saved_vacancies.all(), many=True).data
-            search_pref = getattr(user, 'search_preference', None)
             return Response({
                 'refresh': str(refresh),
                 'access': str(refresh.access_token),
-                'user': {
-                    'id': user.id,
-                    'username': user.username,
-                    'email': user.email,
-                    'name': f"{user.first_name} {user.last_name}".strip() or user.username,
-                    'onboarding_done': user.onboarding_done,
-                    'account_type': user.account_type,
-                    'visible_to_employers': profile.visible_to_employers if profile else False,
-                    'theme': profile.theme if profile else 'dark',
-                    'role': profile.role if profile else None,
-                    'experience': profile.experience if profile else None,
-                    'skills': profile.skills if profile else [],
-                    'formats': profile.formats if profile else [],
-                    'salary': profile.salary if profile else None,
-                    'saved_vacancies': saved_vacancies,
-                    'search_preference': SearchPreferenceSerializer(search_pref).data if search_pref else None,
-                }
+                'user': build_user_payload(user),
             }, status=status.HTTP_200_OK)
 
         except ValueError:
@@ -120,16 +99,6 @@ class SavedVacancyDestroyView(generics.DestroyAPIView):
     def get_queryset(self):
         return self.request.user.saved_vacancies.all()
 
-class SearchPreferenceView(generics.RetrieveUpdateAPIView):
-    serializer_class = SearchPreferenceSerializer
-    permission_classes = [IsAuthenticated]
-
-    def get_object(self):
-        pref, _ = SearchPreference.objects.get_or_create(
-            user=self.request.user
-        )
-        return pref
-
 class RegisterView(generics.CreateAPIView):
     queryset = User.objects.all()
     permission_classes = (AllowAny,)
@@ -145,14 +114,7 @@ class RegisterView(generics.CreateAPIView):
         return Response({
             'refresh': str(refresh),
             'access': str(refresh.access_token),
-            'user': {
-                'id': user.id,
-                'username': user.username,
-                'email': user.email,
-                'name': f"{user.first_name} {user.last_name}".strip() or user.username,
-                'onboarding_done': user.onboarding_done,
-                'account_type': user.account_type,
-            }
+            'user': build_user_payload(user),
         }, status=status.HTTP_201_CREATED)
 
 class ChangePasswordView(APIView):
@@ -214,3 +176,40 @@ class SaveSettingsView(generics.UpdateAPIView):
     def get_object(self):
         profile, created = UserProfile.objects.get_or_create(user=self.request.user)
         return profile
+
+RESET = EmailCode.PURPOSE_PASSWORD_RESET
+
+
+class PasswordResetRequestView(APIView):
+    """Always the same answer, so the endpoint does not reveal which e-mails have accounts."""
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'email_codes'
+
+    def post(self, request):
+        serializer = PasswordResetRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = User.objects.filter(email__iexact=serializer.validated_data['email'], is_active=True).first()
+        if user is not None and email_codes.resend_wait_seconds(user, RESET) == 0:
+            email_codes.issue_code(user, RESET)
+        return Response({'detail': 'Jeśli konto istnieje, wysłaliśmy kod na podany adres.'})
+
+
+class PasswordResetConfirmView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'email_codes'
+
+    def post(self, request):
+        serializer = PasswordResetConfirmSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        user = User.objects.filter(email__iexact=data['email'], is_active=True).first()
+        if user is None:
+            return invalid_code()
+        check = email_codes.check_code(user, RESET, data['code'])
+        if check.status != email_codes.OK:
+            return check_failed_response(check)
+        user.set_password(data['new_password'])
+        user.save(update_fields=['password'])
+        return Response({'detail': 'Hasło zostało zmienione.'})

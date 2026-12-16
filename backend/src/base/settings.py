@@ -65,6 +65,7 @@ INSTALLED_APPS = [
     'api',
     'jobs',
     'employers',
+    'recruiting',
 ]
 
 AUTH_USER_MODEL = 'users.User'
@@ -168,7 +169,20 @@ REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ),
+    'DEFAULT_THROTTLE_RATES': {
+        # registration, password reset and e-mail codes (per IP / per user)
+        'email_codes': os.getenv('EMAIL_CODES_THROTTLE', '30/hour'),
+    },
 }
+
+# E-mail: console in dev (codes are printed by runserver / the celery worker), SMTP in prod.
+EMAIL_BACKEND = os.getenv('EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend')
+EMAIL_HOST = os.getenv('EMAIL_HOST', 'localhost')
+EMAIL_PORT = int(os.getenv('EMAIL_PORT', '587'))
+EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
+EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
+EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'true').lower() == 'true'
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'NextStep <no-reply@nextstep.local>')
 
 CORS_ALLOWED_ORIGINS = [
     "http://127.0.0.1:5500",
@@ -185,6 +199,9 @@ AUTHENTICATION_BACKENDS = [
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", default="ollama")  # "ollama" | "anthropic"
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", default="http://ollama:11434")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", default="llama3.2:3b")
+
+ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", default="")
+ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", default="claude-haiku-5-5")
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", default="")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", default="gemini-flash-latest")

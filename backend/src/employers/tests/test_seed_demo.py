@@ -68,3 +68,16 @@ def test_seeded_accounts_can_log_in(settings, client):
     resp = client.post(reverse('login'), {'email': seed_demo.EMPLOYER_EMAIL, 'password': seed_demo.DEMO_PASSWORD})
     assert resp.status_code == 200
     assert resp.json()['user']['account_type'] == 'employer'
+
+
+def test_seed_creates_recruiters_and_open_to_offers(settings, client):
+    from django.urls import reverse
+    from recruiting.models import RecruiterProfile
+    run(settings)
+    run(settings)  # idempotent for recruiters too
+    assert RecruiterProfile.objects.filter(kind='company', email_verified=True).count() == 1
+    assert RecruiterProfile.objects.filter(kind='independent').count() == 1
+    assert UserProfile.objects.filter(open_to_offers=True).count() == 9
+    resp = client.post(reverse('login'), {'email': seed_demo.RECRUITER_EMAIL, 'password': seed_demo.DEMO_PASSWORD})
+    assert resp.status_code == 200
+    assert resp.json()['user']['recruiter']['company_name'] == 'Acme Software'
