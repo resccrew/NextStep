@@ -1,4 +1,4 @@
-/* global React, ReactDOM, Icon, LoginPage, OnboardingPage, HomePage, SearchPage, ProfilePage, SavedPage, SettingsPage, InvitationsPage, CompanyProfilePage, CompanyJobsPage, CandidatesPage, RecommendationsFeed, Sidebar, EmployerSidebar, VerifyEmailStep, Stage2Stub, MyJobsPage, RecruiterCompanyJobsPage, TalentSearchPage, JobCandidatesPage, RecruiterOffersPage, CandidateOffersPage, JobPage, Toast, ErrorState, ErrorBoundary, Loader, JOBS, STATUS, useJobStatuses, relTime, profileCompleteness */
+/* global React, ReactDOM, Icon, LoginPage, OnboardingPage, HomePage, SearchPage, ProfilePage, SavedPage, SettingsPage, InvitationsPage, CompanyProfilePage, CompanyJobsPage, CandidatesPage, RecommendationsFeed, Sidebar, EmployerSidebar, VerifyEmailStep, Stage2Stub, MyJobsPage, RecruiterCompanyJobsPage, TalentSearchPage, JobCandidatesPage, RecruiterOffersPage, CandidateOffersPage, ChatPage, JobPage, Toast, ErrorState, ErrorBoundary, Loader, JOBS, STATUS, useJobStatuses, relTime, profileCompleteness */
 const { useState, useEffect, useMemo, useCallback, useRef } = React;
 
 const SESSION_EXPIRED = 'Sesja wygasła. Zaloguj się ponownie.';
@@ -95,6 +95,7 @@ function App() {
   const [companyMeta, setCompanyMeta] = useState({ hasVacancies: true, pendingClaims: 0 });
   const [offerDraftCtx, setOfferDraftCtx] = useState(null);
   const [activeConvId, setActiveConvId] = useState(null);
+  const [unreadMessages, setUnreadMessages] = useState(0);
   const [applyingJobId, setApplyingJobId] = useState(null);
   const [jobCtx, setJobCtx] = useState(null);
   const [pendingInvitations, setPendingInvitations] = useState(0);
@@ -498,6 +499,17 @@ function App() {
   const countPending = (list) => (Array.isArray(list) ? list.filter(i => i.status === 'pending').length : 0);
 
   useEffect(() => {
+    if (!user || user.isDevMock || isLegacyEmployer) return;
+    window.NSApi.get('/api/chat/conversations/')
+      .then((res) => {
+        if (!res.ok) return;
+        const list = window.NSApi.listOf(res.data);
+        setUnreadMessages(list.reduce((sum, c) => sum + (Number(c.unread_count) || 0), 0));
+      })
+      .catch(() => {});
+  }, [user?.id, isLegacyEmployer]);
+
+  useEffect(() => {
     if (!user || user.isDevMock || isRecruiter) return;
     window.NSApi.get('/api/recruiting/offers/')
       .then((res) => {
@@ -806,9 +818,8 @@ function App() {
         onOpenChat={(convId) => { setActiveConvId(convId); goRecruiter('chat'); }}
         onNav={goRecruiter} onToast={showToast} />;
     } else if (page === 'chat') {
-      employerContent = <Stage2Stub title="Czat z kandydatami"
-        description="Rozmowy z kandydatami otwierają się automatycznie po wysłaniu oferty. Tutaj zobaczysz listę wątków i nieprzeczytane wiadomości."
-        actions={[{ label: 'Własne oferty', primary: true, onClick: () => goRecruiter('my-jobs') }]} />;
+      employerContent = <ChatPage user={user} initialConvId={activeConvId}
+        onUnreadChange={setUnreadMessages} onNav={goRecruiter} onToast={showToast} />;
     } else if (candidateJob) {
       employerContent = isLegacyEmployer
         ? <CandidatesPage job={candidateJob} fetchWithAuth={fetchWithAuth}
@@ -831,7 +842,8 @@ function App() {
         <EmployerSidebar page={page} onNav={goRecruiter} user={user}
           company={employerProfile}
           hasCompanyVacancies={companyMeta.hasVacancies}
-          pendingClaims={companyMeta.pendingClaims} />
+          pendingClaims={companyMeta.pendingClaims}
+          unreadMessages={unreadMessages} />
         <main className="main">
           <div key={`${page}-${candidateJob ? 'c' : 'l'}`} className={`main-inner ${page === 'settings' ? 'is-narrow' : ''}`}>{employerContent}</div>
         </main>
@@ -906,12 +918,8 @@ function App() {
       ? <MyJobsPage user={user} onToast={showToast} />
       : <Stage2Stub title="Własne oferty" description="Twórz i publikuj własne ogłoszenia o pracę." />;
   } else if (page === 'chat') {
-    content = <Stage2Stub title="Wiadomości"
-      description="Czat otworzy się automatycznie, gdy rekruter wyśle Ci ofertę. W międzyczasie możesz przeglądać dopasowane oferty albo dodać własne ogłoszenie."
-      actions={[
-        { label: 'Przeglądaj oferty', primary: true, onClick: () => goPage('search') },
-        { label: 'Własne oferty', onClick: () => goPage('my-jobs') }
-      ]} />;
+    content = <ChatPage user={user} initialConvId={activeConvId}
+      onUnreadChange={setUnreadMessages} onNav={goPage} onToast={showToast} />;
   } else {
     content = <ErrorState title="Nie znaleziono strony" text="Ta podstrona nie istnieje albo została przeniesiona."
       onRetry={() => goPage('home')} retryLabel="Wróć do Home" />;
@@ -922,7 +930,7 @@ function App() {
   return (
     <div className="shell" data-screen-label={`NextStep — ${page}`}>
       <Sidebar page={page} onNav={goPage} user={user} completeness={completeness}
-        onOpenRecs={() => setFeedOpen(true)} pendingInvitations={pendingInvitations} />
+        onOpenRecs={() => setFeedOpen(true)} pendingInvitations={pendingInvitations} unreadMessages={unreadMessages} />
       <main className="main">
         <div key={page} className={`main-inner ${page === 'settings' && !jobCtx ? 'is-narrow' : ''}`}>
           {jobCtx && (

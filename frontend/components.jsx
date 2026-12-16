@@ -164,14 +164,14 @@ function UserRow({ user }) {
   );
 }
 
-function Sidebar({ page, onNav, user, completeness = 0, onOpenRecs, pendingInvitations = 0 }) {
+function Sidebar({ page, onNav, user, completeness = 0, onOpenRecs, pendingInvitations = 0, unreadMessages = 0 }) {
   const items = [
     { id: 'home', label: 'Home', icon: <Icon.Home /> },
     { id: 'search', label: 'Oferty', icon: <Icon.Briefcase /> },
     { id: 'saved', label: 'Aplikacje', icon: <Icon.Saved /> },
     { id: 'invitations', label: 'Zaproszenia', icon: <Icon.Mail />, badge: pendingInvitations },
     { id: 'my-jobs', label: 'Własne oferty', icon: <Icon.ListPlus /> },
-    { id: 'chat', label: 'Wiadomości', icon: <Icon.Chat />, tag: 'Etap 2' },
+    { id: 'chat', label: 'Wiadomości', icon: <Icon.Chat />, badge: unreadMessages },
     { id: 'profile', label: 'Profil', icon: <Icon.Profile /> },
     { id: 'settings', label: 'Ustawienia', icon: <Icon.Settings /> }
   ];
@@ -204,7 +204,7 @@ function Sidebar({ page, onNav, user, completeness = 0, onOpenRecs, pendingInvit
 }
 
 // ============ Employer / Recruiter Sidebar (F4, F9, DESIGN.md §10) ============
-function EmployerSidebar({ page, onNav, user, company, hasCompanyVacancies = true, pendingClaims = 0 }) {
+function EmployerSidebar({ page, onNav, user, company, hasCompanyVacancies = true, pendingClaims = 0, unreadMessages = 0 }) {
   const isLegacy = user && user.account_type === 'employer';
   const rec = (user && user.recruiter) || null;
   const isCompany = !isLegacy && !!rec && rec.kind === 'company';
@@ -219,7 +219,7 @@ function EmployerSidebar({ page, onNav, user, company, hasCompanyVacancies = tru
   if (!isLegacy) {
     items.push({ id: 'talent-search', label: 'Wyszukiwanie AI', icon: <Icon.AI /> });
     items.push({ id: 'offers', label: 'Oferty wysłane', icon: <Icon.Send /> });
-    items.push({ id: 'chat', label: 'Czat', icon: <Icon.Chat />, tag: 'Etap 2' });
+    items.push({ id: 'chat', label: 'Czat', icon: <Icon.Chat />, badge: unreadMessages });
   }
   items.push({ id: 'settings', label: 'Ustawienia', icon: <Icon.Settings /> });
 

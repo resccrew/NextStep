@@ -711,6 +711,85 @@
       });
     }
 
+    // ----- chat: conversations, messages & read receipts (F19, F20, F21) -----
+    if (path === '/api/chat/conversations/' && method === 'GET') {
+      const a = needAuth(); if (a.fail) return a.fail;
+      const u = a.user;
+      db.conversations = db.conversations || [];
+      db.messages = db.messages || [];
+      const mine = db.conversations
+        .filter((c) => c.recruiter_id === u.id || c.candidate_id === u.id)
+        .sort((x, y) => Date.parse(y.last_message_at || y.created_at) - Date.parse(x.last_message_at || x.created_at));
+      const results = mine.map((c) => {
+        const msgs = db.messages.filter((m) => m.conversation_id === c.id).sort((x, y) => x.id - y.id);
+        const last = msgs[msgs.length - 1] || null;
+        const unread = msgs.filter((m) => m.sender_id !== u.id && !m.read_at).length;
+        const rec = db.users.find((x) => x.id === c.recruiter_id);
+        const cand = allCandidates().find((x) => x.id === c.candidate_id);
+        const offer = (db.offers || []).find((o) => o.conversation_id === c.id);
+        const peerName = u.id === c.recruiter_id
+          ? (cand ? (offer && offer.status === 'accepted' ? cand.name : cand.anon_label) : `Kandydat #${c.candidate_id}`)
+          : ((rec && rec.name) || 'Rekruter');
+        const companyName = (rec && rec.recruiter && rec.recruiter.company_name) || (rec && rec.name) || '';
+        return {
+          id: c.id,
+          recruiter_id: c.recruiter_id,
+          candidate_id: c.candidate_id,
+          peer_name: peerName,
+          company_name: companyName,
+          offer_title: offer ? offer.title : '',
+          last_message: last ? last.text : '',
+          last_message_at: (last && last.created_at) || c.last_message_at || c.created_at,
+          unread_count: unread
+        };
+      });
+      return ok({ count: results.length, results });
+    }
+
+    m = /^\/api\/chat\/conversations\/(\d+)\/messages\/$/.exec(path);
+    if (m) {
+      const a = needAuth(); if (a.fail) return a.fail;
+      const convId = Number(m[1]);
+      const conv = (db.conversations || []).find((c) => c.id === convId && (c.recruiter_id === a.user.id || c.candidate_id === a.user.id));
+      if (!conv) return err(403, { detail: 'Brak dostępu do tej rozmowy.' });
+      if (method === 'GET') {
+        const after = Number(query.get('after') || 0);
+        const list = (db.messages || [])
+          .filter((msg) => msg.conversation_id === convId && msg.id > after)
+          .sort((x, y) => x.id - y.id);
+        return ok({ count: list.length, results: list });
+      }
+      if (method === 'POST') {
+        const txt = String(body.text || '').trim();
+        if (!txt) return err(400, { text: ['Wiadomość nie może być pusta.'] });
+        const now = new Date().toISOString();
+        const msg = { id: ++db.seq, conversation_id: convId, sender_id: a.user.id, text: txt, created_at: now, read_at: null };
+        db.messages = db.messages || [];
+        db.messages.push(msg);
+        conv.last_message_at = now;
+        save();
+        return ok(msg, 201);
+      }
+    }
+
+    m = /^\/api\/chat\/conversations\/(\d+)\/read\/$/.exec(path);
+    if (m && method === 'POST') {
+      const a = needAuth(); if (a.fail) return a.fail;
+      const convId = Number(m[1]);
+      const conv = (db.conversations || []).find((c) => c.id === convId && (c.recruiter_id === a.user.id || c.candidate_id === a.user.id));
+      if (!conv) return err(403, { detail: 'Brak dostępu do tej rozmowy.' });
+      const now = new Date().toISOString();
+      let marked = 0;
+      (db.messages || []).forEach((msg) => {
+        if (msg.conversation_id === convId && msg.sender_id !== a.user.id && !msg.read_at) {
+          msg.read_at = now;
+          marked += 1;
+        }
+      });
+      if (marked > 0) save();
+      return ok({ marked_read: marked });
+    }
+
     if (/^\/api\/(recruiting|chat)\//.test(path)) return err(501, { detail: 'Etap 2 — endpoint nie jest jeszcze zamockowany.' });
 
     // ----- candidate side (existing screens) -----
