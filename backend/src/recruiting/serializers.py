@@ -109,3 +109,13 @@ class OwnJobSerializer(serializers.Serializer):
 
 class ApplicationCreateSerializer(serializers.Serializer):
     job = serializers.IntegerField(min_value=1)
+
+
+class TalentSearchSerializer(serializers.Serializer):
+    query = serializers.CharField(max_length=1000, required=False, allow_blank=True, default='')
+    parsed = serializers.DictField(required=False, allow_null=True)
+
+    def validate(self, attrs):
+        if not attrs.get('query', '').strip() and not attrs.get('parsed'):
+            raise serializers.ValidationError({'query': ['Opisz, kogo szukasz.']})
+        return attrs

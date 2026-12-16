@@ -41,7 +41,7 @@ class AnthropicClient(LLMClient):
             max_tokens=max_tokens,
             temperature=temperature,
             messages=[
-                {"role": "User", "content": prompt}
+                {"role": "user", "content": prompt}
             ],
         )
         return response.content[0].text

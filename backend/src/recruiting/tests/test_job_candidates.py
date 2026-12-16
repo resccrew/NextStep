@@ -91,7 +91,7 @@ def test_ai_mode_uses_llm_score_without_personal_data(setup):
             prompts.append(prompt)
             return '{"match_percent": 77, "matched_skills": [], "missing_skills": [], "reasoning": "ok"}'
 
-    with mock.patch('jobs.services.ai_matcher.get_llm_client', return_value=FakeClient()):
+    with mock.patch('recruiting.services.candidates.get_llm_client', return_value=FakeClient()):
         data = client_for(setup['rec']).get(url(setup['job']), {'mode': 'ai'}).json()
     assert data['mode'] == 'ai'
     assert all(c['match_percent'] == 77 for c in data['results'])
@@ -105,7 +105,7 @@ def test_ai_mode_uses_llm_score_without_personal_data(setup):
 
 def test_ai_failure_keeps_formula_score(setup):
     classic = {c['id']: c['match_percent'] for c in client_for(setup['rec']).get(url(setup['job'])).json()['results']}
-    with mock.patch('jobs.services.ai_matcher.get_llm_client', side_effect=RuntimeError('provider down')):
+    with mock.patch('recruiting.services.candidates.get_llm_client', side_effect=RuntimeError('provider down')):
         data = client_for(setup['rec']).get(url(setup['job']), {'mode': 'ai'}).json()
     assert {c['id']: c['match_percent'] for c in data['results']} == classic
 
@@ -139,3 +139,20 @@ def test_catalog_job_filter_and_ownership(setup):
     foreign = OwnJobFactory()
     assert client.get('/api/recruiting/candidates/', {'job_id': foreign.id}).status_code == 404
     assert client.get('/api/recruiting/candidates/', {'job_id': 'x'}).status_code == 400
+
+
+def test_provider_connection_error_stops_after_probe(setup):
+    """Real outages raise requests errors; they must trip the breaker too (one call, not 20)."""
+    import requests
+
+    calls = []
+
+    class DownClient:
+        def complete(self, prompt, max_tokens=150):
+            calls.append(prompt)
+            raise requests.ConnectionError('refused')
+
+    with mock.patch('recruiting.services.candidates.get_llm_client', return_value=DownClient()):
+        resp = client_for(setup['rec']).get(url(setup['job']), {'mode': 'ai'})
+    assert resp.status_code == 200
+    assert len(calls) == 1

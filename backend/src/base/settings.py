@@ -172,6 +172,8 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_RATES': {
         # registration, password reset and e-mail codes (per IP / per user)
         'email_codes': os.getenv('EMAIL_CODES_THROTTLE', '30/hour'),
+        # LLM-backed recruiter searches (talent search, AI catalog / job ranking)
+        'talent_search': os.getenv('TALENT_SEARCH_THROTTLE', '60/hour'),
     },
 }
 

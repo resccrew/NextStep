@@ -80,3 +80,17 @@ class JobClaim(models.Model):
 
     def __str__(self):
         return f'claim {self.recruiter_id} -> job {self.job_id} ({self.status})'
+
+
+class TalentSearch(models.Model):
+    """A free-text candidate search; offers can refer to it (phase 5)."""
+    recruiter = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='talent_searches')
+    query_text = models.TextField(blank=True)
+    parsed = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'talent search {self.pk} by {self.recruiter_id}'
