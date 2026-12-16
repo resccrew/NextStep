@@ -10,12 +10,13 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from jobs.models import Job
-from recruiting.models import Application, JobClaim, RecruiterProfile
+from recruiting.models import Application, JobClaim, RecruiterProfile, TalentSearch
 from recruiting.serializers import (
-    ApplicationCreateSerializer, OwnJobSerializer, RecruiterRegisterSerializer, VerifyEmailSerializer,
+    ApplicationCreateSerializer, OwnJobSerializer, RecruiterRegisterSerializer, TalentSearchSerializer,
+    VerifyEmailSerializer,
 )
 from recruiting.services import candidates as candidate_service
-from recruiting.services import company_search
+from recruiting.services import company_search, query_parser
 from recruiting.services.jobs import can_apply_direct, job_payload, new_platform_job, owned_jobs
 from users.code_responses import check_failed_response, cooldown_response
 from users.models import EmailCode, User
@@ -188,6 +189,11 @@ def _choice(request, name, allowed, default):
 class JobCandidatesView(APIView):
     """Applicants + "Open to offers" candidates for one of the recruiter's jobs."""
     permission_classes = [IsAuthenticated, IsRecruiter]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'talent_search'
+
+    def get_throttles(self):
+        return super().get_throttles() if self.request.query_params.get('mode') == 'ai' else []
 
     def get(self, request, pk):
         job = get_object_or_404(owned_jobs(request.user).select_related('company', 'source'), pk=pk)
@@ -199,9 +205,17 @@ class JobCandidatesView(APIView):
 
 
 class CandidateCatalogView(APIView):
-    """"Kandydaci": every candidate the recruiter may see, optionally for one own job.
-    Free-text ``q`` parsing arrives with talent search (phase 4); until then it is ignored."""
+    """"Kandydaci": every candidate the recruiter may see, optionally for one own job;
+    in AI mode a free-text ``q`` (without a job) is parsed and used as the criteria."""
     permission_classes = [IsAuthenticated, IsRecruiter]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'talent_search'
+
+    def get_throttles(self):
+        # only the LLM-backed variants count against the limit
+        has_llm = self.request.query_params.get('mode', 'ai') == 'ai' and (
+            self.request.query_params.get('q') or self.request.query_params.get('job_id'))
+        return super().get_throttles() if has_llm else []
 
     def get(self, request):
         mode = _choice(request, 'mode', ('classic', 'ai'), 'ai')
@@ -213,11 +227,17 @@ class CandidateCatalogView(APIView):
                 return Response({'job_id': ['Nieprawidłowa oferta.']}, status=status.HTTP_400_BAD_REQUEST)
             job = get_object_or_404(jobs, pk=int(job_id))
             cards = candidate_service.rank_for_job(request.user, job, mode=mode, source=source)
-            job_data = job_payload(job)
+            job_data, parsed = job_payload(job), None
+        elif mode == 'ai' and request.query_params.get('q', '').strip():
+            query = request.query_params['q'].strip()[:query_parser.MAX_QUERY]
+            parsed, llm_ok = query_parser.parse_query_with_status(query)
+            cards = candidate_service.rank_for_query(request.user, parsed, query, mode=mode, source=source,
+                                                     llm_available=llm_ok)
+            job_data = None
         else:
             cards = candidate_service.rank_catalog(request.user, list(jobs), source=source)
-            job_data = None
-        return Response({'job': job_data, 'mode': mode, 'source': source, 'parsed': None,
+            job_data, parsed = None, None
+        return Response({'job': job_data, 'mode': mode, 'source': source, 'parsed': parsed,
                          'ai_disclaimer': candidate_service.AI_DISCLAIMER, 'count': len(cards), 'results': cards})
 
 
@@ -298,3 +318,25 @@ class ClaimDetailView(APIView):
         claim.status = new_status
         claim.save(update_fields=['status', 'updated_at'])
         return Response(claim_payload(claim))
+
+
+class TalentSearchView(APIView):
+    """Free-text search: the LLM turns the text into criteria (or the recruiter sends edited
+    ``parsed`` criteria), then applicants + open-to-offers candidates are ranked."""
+    permission_classes = [IsAuthenticated, IsRecruiter]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'talent_search'
+
+    def post(self, request):
+        serializer = TalentSearchSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        query = serializer.validated_data.get('query', '').strip()
+        override = serializer.validated_data.get('parsed')
+        if override:
+            parsed, llm_ok = query_parser.sanitize(override), True
+        else:
+            parsed, llm_ok = query_parser.parse_query_with_status(query)
+        search = TalentSearch.objects.create(recruiter=request.user, query_text=query, parsed=parsed)
+        cards = candidate_service.rank_for_query(request.user, parsed, query, mode='ai', llm_available=llm_ok)
+        return Response({'id': search.id, 'query': query, 'parsed': parsed,
+                         'ai_disclaimer': candidate_service.AI_DISCLAIMER, 'count': len(cards), 'results': cards})

@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Application, JobClaim, RecruiterProfile
+from .models import Application, JobClaim, RecruiterProfile, TalentSearch
 
 
 @admin.register(RecruiterProfile)
@@ -34,3 +34,9 @@ class ApplicationAdmin(admin.ModelAdmin):
     list_display = ('candidate', 'job', 'status', 'created_at')
     list_filter = ('status',)
     raw_id_fields = ('candidate', 'job')
+
+
+@admin.register(TalentSearch)
+class TalentSearchAdmin(admin.ModelAdmin):
+    list_display = ('recruiter', 'query_text', 'created_at')
+    raw_id_fields = ('recruiter',)
