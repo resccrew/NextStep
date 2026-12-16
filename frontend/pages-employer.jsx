@@ -1,4 +1,4 @@
-/* global React, Icon, Loader, ErrorState, EMPLOYER_STATUS, PageHead, MatchCol, Avatar, plural, relTime */
+/* global React, Icon, Loader, ErrorState, EMPLOYER_STATUS, PageHead, MatchCol, Avatar, CandidateAvatar, plural, relTime */
 const { useState: useStateE, useEffect: useEffectE, useMemo: useMemoE, useRef: useRefE, useCallback: useCallbackE } = React;
 
 const AI_DISCLAIMER_FALLBACK = 'AI tylko rekomenduje — decyzję podejmuje człowiek.';
@@ -223,6 +223,7 @@ function CandidateCard({ card, onInvite, onViewProfile }) {
   const canInvite = !['pending', 'accepted'].includes(card.invitation_status);
   return (
     <div className="job" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
+      <CandidateAvatar candidate={{ id: card.candidate_id, display_name: 'Kandydat anonimowy', is_anonymous: card.invitation_status !== 'accepted', certificate_grade: card.certificate_grade }} size={44} showBadge />
       <MatchCol value={card.match_percent} />
       <div className="jm" style={{ flex: '1 1 280px', gap: 5 }}>
         <div className="jt-line">
@@ -968,6 +969,7 @@ function CandidateSkeletonList({ count = 5 }) {
       {Array.from({ length: count }).map((_, i) => (
         <div key={i} className="cand-skel-row">
           <span className="skel cand-skel-chk"></span>
+          <span className="skel cand-skel-ava"></span>
           <div className="cand-skel-match">
             <span className="skel" style={{ width: 42, height: 22, borderRadius: 6 }}></span>
             <span className="skel" style={{ width: 44, height: 4, borderRadius: 99 }}></span>
@@ -1074,7 +1076,7 @@ function CandidateProfileDrawer({
               </div>
 
               <div className="row gap-14" style={{ alignItems: 'center' }}>
-                <Avatar name={candidate.is_anonymous ? 'KN' : candidate.display_name} size={52} />
+                <CandidateAvatar candidate={candidate} size={60} showBadge />
                 <div className="col gap-4" style={{ minWidth: 0 }}>
                   <h2 style={{ fontSize: 24, fontWeight: 700, lineHeight: 1.15 }}>{candidate.display_name}</h2>
                   <span className="muted" style={{ fontSize: 14 }}>{candidate.role}</span>
@@ -1980,6 +1982,7 @@ function CandidatesCatalogPage({
                   onChange={() => toggleOne(cand.id)}
                   label={`Wybierz ${cand.display_name}`}
                 />
+                <CandidateAvatar candidate={cand} size={48} showBadge />
                 <MatchCol value={cand.match_percent || 0} />
 
                 <div className="jm">
@@ -2060,6 +2063,14 @@ function CandidatesCatalogPage({
       {selectedList.length > 0 && (
         <div className="bulk-bar" role="region" aria-label="Zaznaczeni kandydaci">
           <div className="row gap-10" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
+            <div className="avatar-stack" aria-hidden="true">
+              {selectedList.slice(0, 4).map((c) => (
+                <CandidateAvatar key={c.id} candidate={c} size={28} />
+              ))}
+              {selectedList.length > 4 && (
+                <span className="avatar-stack-more">+{selectedList.length - 4}</span>
+              )}
+            </div>
             <span className="bulk-count-pill">{selectedList.length}</span>
             <strong>Wybrano {selectedList.length} {plural(selectedList.length, 'kandydata', 'kandydatów', 'kandydatów')}</strong>
             <button type="button" className="btn btn-ghost btn-sm" onClick={toggleAll}>

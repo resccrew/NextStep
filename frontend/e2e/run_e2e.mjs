@@ -173,7 +173,12 @@ async function run() {
     // Default recruiter landing screen is now Kandydaci!
     await page.waitForSelector('h1:has-text("Kandydaci")', { timeout: 10000 });
     await page.waitForSelector('.status-summary-line:has-text("Dostępnych")', { timeout: 10000 });
-    await page.waitForSelector('[data-candidate-id]', { timeout: 10000 });
+    await page.waitForSelector('[data-candidate-id] .cand-avatar svg', { timeout: 10000 });
+    const anonAvatars = await page.locator('[data-candidate-id] .cand-avatar.is-anon').count();
+    const revealedAvatars = await page.locator('[data-candidate-id] .cand-avatar:not(.is-anon)').count();
+    if (anonAvatars < 1 || revealedAvatars < 1) {
+      throw new Error(`Expected both anonymous and revealed candidate avatars (anon=${anonAvatars}, revealed=${revealedAvatars})`);
+    }
 
     // Collection tabs & filter chips with counts
     await page.click('button[data-collection="applied"]');
@@ -210,9 +215,9 @@ async function run() {
       throw new Error('Expected candidate restored after Cofnij undo');
     }
 
-    // Drawer with Prev / Next navigation + Esc close
+    // Drawer with Prev / Next navigation + Esc close + candidate avatar
     await page.locator('[data-candidate-id]').first().locator('button:has-text("Profil")').click();
-    await page.waitForSelector('.drawer-panel-wide', { timeout: 5000 });
+    await page.waitForSelector('.drawer-panel-wide .cand-avatar', { timeout: 5000 });
     await page.waitForSelector('.drawer-counter:has-text("1 z")', { timeout: 5000 });
     await page.click('.drawer-nav button:has-text("Następny")');
     await page.waitForSelector('.drawer-counter:has-text("2 z")', { timeout: 5000 });
@@ -252,9 +257,9 @@ async function run() {
     await page.waitForSelector('.parsed-box', { timeout: 5000 });
     await page.waitForSelector('[data-candidate-id="3"]', { timeout: 5000 });
 
-    // F11: Select candidate #3 (kasia.wojcik@gmail.com) via custom checkbox -> floating bulk bar -> Utwórz ofertę
+    // F11: Select candidate #3 (kasia.wojcik@gmail.com) via custom checkbox -> floating bulk bar with avatar stack -> Utwórz ofertę
     await page.locator('[data-candidate-id="3"] .ns-check').click();
-    await page.waitForSelector('.bulk-bar', { timeout: 5000 });
+    await page.waitForSelector('.bulk-bar .avatar-stack .cand-avatar', { timeout: 5000 });
     await page.click('.bulk-bar button:has-text("Utwórz ofertę")');
 
     // F14: Generate with AI, regenerate, rollback, save draft
@@ -266,11 +271,11 @@ async function run() {
     await page.click('button:has-text("Cofnij wersję")');
     await page.click('button:has-text("Zapisz szkic")');
 
-    // F15: Preview & confirm bulk send -> F16 sent offers list
+    // F15: Preview & confirm bulk send -> F16 sent offers list (with candidate avatar)
     await page.click('button:has-text("Przejdź do podglądu i wysyłki")');
-    await page.waitForSelector('.offer-confirm-modal', { timeout: 5000 });
+    await page.waitForSelector('.offer-confirm-modal .cand-avatar', { timeout: 5000 });
     await page.click('.offer-confirm-modal button:has-text("Potwierdź i wyślij")');
-    await page.waitForSelector('[data-offer-id]', { timeout: 5000 });
+    await page.waitForSelector('[data-offer-id] .cand-avatar', { timeout: 5000 });
     pass('Scenario 4 (Kandydaci/F10-F16)', 'Catalog tabs/chips/Kompakt/shortlist/hide+undo/drawer prev-next/mobile + AI search + bulk offer send');
 
     // ========== SCENARIO 5: Candidate accepts offer (F17) -> Two-way chat & unread badges (F19/F20) + Themes + Mobile ==========

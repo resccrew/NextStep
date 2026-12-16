@@ -274,6 +274,23 @@
   const KNOWN_SKILLS = ['React', 'TypeScript', 'Next.js', 'GraphQL', 'Java', 'Spring Boot', 'PostgreSQL', 'Kafka', 'Kubernetes', 'AWS', 'Terraform', 'CI/CD', 'Docker', 'Playwright', 'REST API', 'Python', 'Spark', 'Airflow', 'SQL', 'PHP', 'Figma', 'UI/UX', 'Go', 'gRPC', 'Flutter', 'Dart', 'Firebase', 'CSS', 'Node.js', 'PyTorch', 'FastAPI'];
   const AI_DISCLAIMER = 'AI tylko rekomenduje — decyzję podejmuje człowiek.';
 
+  // Curated portrait traits per mock candidate (used when profile is revealed; anonymous candidates always render privacy-safe silhouette)
+  const AVATAR_VARIANTS = {
+    3:   { palette: 3, skin: 0, hairColor: 1, hairStyle: 2, glasses: false }, // Katarzyna Wójcik
+    301: { palette: 0, skin: 0, hairColor: 0, hairStyle: 3, glasses: true  }, // Tomasz Kamiński
+    302: { palette: 1, skin: 1, hairColor: 3, hairStyle: 0, glasses: false }, // Michał Lewandowski
+    303: { palette: 2, skin: 3, hairColor: 1, hairStyle: 1, glasses: false }, // Aleksandra Dąbrowska
+    304: { palette: 5, skin: 1, hairColor: 2, hairStyle: 4, glasses: true  }, // Jakub Szymański
+    305: { palette: 6, skin: 0, hairColor: 4, hairStyle: 2, glasses: false }, // Natalia Mazur
+    306: { palette: 7, skin: 2, hairColor: 0, hairStyle: 3, glasses: true  }, // Mateusz Krawczyk
+    307: { palette: 3, skin: 0, hairColor: 2, hairStyle: 1, glasses: true  }, // Zofia Piotrowska
+    308: { palette: 4, skin: 1, hairColor: 5, hairStyle: 0, glasses: false }, // Filip Grabowski
+    309: { palette: 0, skin: 3, hairColor: 4, hairStyle: 2, glasses: false }, // Wiktoria Jankowska
+    310: { palette: 1, skin: 2, hairColor: 1, hairStyle: 4, glasses: false }, // Dawid Kowalczyk
+    311: { palette: 5, skin: 0, hairColor: 0, hairStyle: 1, glasses: false }, // Karolina Nowakowska
+    312: { palette: 2, skin: 4, hairColor: 3, hairStyle: 3, glasses: true  }  // Paweł Wróbel
+  };
+
   function allCandidates() {
     const fromUsers = db.users
       .filter((u) => u.account_type === 'candidate')
@@ -284,6 +301,8 @@
           name: u.name,
           anon_label: `Kandydat #${u.id}`,
           email: u.email,
+          avatar_url: p.avatar_url || null,
+          avatar_variant: AVATAR_VARIANTS[u.id] || null,
           role: p.role || 'Frontend Developer',
           experience: p.experience || 'middle',
           years_exp: p.years_exp || '4 lata',
@@ -298,7 +317,12 @@
           cv_text: p.cv_text || ''
         };
       });
-    return [...fromUsers, ...(db.extraCandidates || [])];
+    const extras = (db.extraCandidates || []).map((c) => ({
+      ...c,
+      avatar_url: c.avatar_url || null,
+      avatar_variant: c.avatar_variant || AVATAR_VARIANTS[c.id] || null
+    }));
+    return [...fromUsers, ...extras];
   }
 
   function parseTalentQuery(text, override) {
@@ -408,6 +432,8 @@
       name: revealed ? cand.name : null,
       email: revealed ? cand.email : null,
       cv_text: revealed ? cand.cv_text : null,
+      avatar_url: revealed ? (cand.avatar_url || null) : null,
+      avatar_variant: cand.avatar_variant || null,
       role: cand.role,
       experience: cand.experience,
       years_exp: cand.years_exp || '',
@@ -769,9 +795,13 @@
           const cand = allCandidates().find((c) => c.id === o.candidate_id);
           const rec = db.users.find((u) => u.id === o.recruiter_id);
           const job = o.job_id ? db.jobs.find((j) => j.id === o.job_id) : null;
+          const isCandAnon = o.status !== 'accepted';
           return {
             ...o,
             candidate_name: cand ? (o.status === 'accepted' ? cand.name : cand.anon_label) : `Kandydat #${o.candidate_id}`,
+            candidate_is_anonymous: isCandAnon,
+            candidate_avatar_url: !isCandAnon && cand ? (cand.avatar_url || null) : null,
+            candidate_avatar_variant: cand ? (cand.avatar_variant || null) : null,
             company_name: (rec && rec.recruiter && rec.recruiter.company_name) || (rec && rec.name) || 'Firma',
             recruiter_name: (rec && rec.name) || 'Rekruter',
             job_title: job ? job.title : ''
@@ -857,8 +887,10 @@
         const rec = db.users.find((x) => x.id === c.recruiter_id);
         const cand = allCandidates().find((x) => x.id === c.candidate_id);
         const offer = (db.offers || []).find((o) => o.conversation_id === c.id);
-        const peerName = u.id === c.recruiter_id
-          ? (cand ? (offer && offer.status === 'accepted' ? cand.name : cand.anon_label) : `Kandydat #${c.candidate_id}`)
+        const isRecView = u.id === c.recruiter_id;
+        const candRevealed = !!(offer && offer.status === 'accepted');
+        const peerName = isRecView
+          ? (cand ? (candRevealed ? cand.name : cand.anon_label) : `Kandydat #${c.candidate_id}`)
           : ((rec && rec.name) || 'Rekruter');
         const companyName = (rec && rec.recruiter && rec.recruiter.company_name) || (rec && rec.name) || '';
         return {
@@ -866,6 +898,9 @@
           recruiter_id: c.recruiter_id,
           candidate_id: c.candidate_id,
           peer_name: peerName,
+          peer_is_anonymous: isRecView ? !candRevealed : false,
+          peer_avatar_url: isRecView && candRevealed && cand ? (cand.avatar_url || null) : null,
+          peer_avatar_variant: isRecView && cand ? (cand.avatar_variant || null) : null,
           company_name: companyName,
           offer_title: offer ? offer.title : '',
           last_message: last ? last.text : '',
