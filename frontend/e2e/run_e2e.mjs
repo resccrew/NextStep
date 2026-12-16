@@ -215,9 +215,26 @@ async function run() {
       throw new Error('Expected candidate restored after Cofnij undo');
     }
 
-    // Drawer with Prev / Next navigation + Esc close + candidate avatar
+    // Drawer with Prev / Next navigation + Esc close + candidate avatar + no blink/delay or squished icons
     await page.locator('[data-candidate-id]').first().locator('button:has-text("Profil")').click();
     await page.waitForSelector('.drawer-panel-wide .cand-avatar', { timeout: 5000 });
+    await page.waitForTimeout(300);
+    const drawerCheck = await page.evaluate(() => {
+      const ov = document.querySelector('.drawer-overlay');
+      const panel = document.querySelector('.drawer-panel-wide');
+      const bannerSvg = document.querySelector('.drawer-panel-wide .pending-banner svg');
+      const noteSvg = document.querySelector('.drawer-panel-wide .note-line svg');
+      return {
+        inBody: ov && ov.parentElement === document.body,
+        ovDelay: ov ? getComputedStyle(ov).animationDelay : null,
+        panelOpacity: panel ? getComputedStyle(panel).opacity : null,
+        bannerSvgW: bannerSvg ? bannerSvg.getBoundingClientRect().width : 0,
+        noteSvgW: noteSvg ? noteSvg.getBoundingClientRect().width : 0
+      };
+    });
+    if (!drawerCheck.inBody || drawerCheck.ovDelay !== '0s' || drawerCheck.panelOpacity !== '1' || drawerCheck.bannerSvgW < 12 || drawerCheck.noteSvgW < 12) {
+      throw new Error(`Drawer layout/animation regression: ${JSON.stringify(drawerCheck)}`);
+    }
     await page.waitForSelector('.drawer-counter:has-text("1 z")', { timeout: 5000 });
     await page.click('.drawer-nav button:has-text("Następny")');
     await page.waitForSelector('.drawer-counter:has-text("2 z")', { timeout: 5000 });

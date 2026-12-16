@@ -1,4 +1,4 @@
-/* global React, Icon, Loader, ErrorState, EMPLOYER_STATUS, PageHead, MatchCol, Avatar, CandidateAvatar, plural, relTime */
+/* global React, ReactDOM, Icon, Loader, ErrorState, EMPLOYER_STATUS, PageHead, MatchCol, Avatar, CandidateAvatar, plural, relTime */
 const { useState: useStateE, useEffect: useEffectE, useMemo: useMemoE, useRef: useRefE, useCallback: useCallbackE } = React;
 
 const AI_DISCLAIMER_FALLBACK = 'AI tylko rekomenduje — decyzję podejmuje człowiek.';
@@ -1021,6 +1021,23 @@ function CandidateProfileDrawer({
     return () => window.removeEventListener('keydown', onKey);
   }, [candidate && candidate.id, prev && prev.id, next && next.id, onClose, onSelect]);
 
+  // Lock page scroll (with scrollbar width compensation) & keep DEMO button out of drawer footer
+  const isOpen = !!candidate;
+  useEffectE(() => {
+    if (!isOpen) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    const prevPad = document.body.style.paddingRight;
+    const sbw = window.innerWidth - document.documentElement.clientWidth;
+    document.body.style.overflow = 'hidden';
+    if (sbw > 0) document.body.style.paddingRight = `${sbw}px`;
+    document.body.classList.add('ns-drawer-open');
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.body.style.paddingRight = prevPad;
+      document.body.classList.remove('ns-drawer-open');
+    };
+  }, [isOpen]);
+
   if (!candidate) return null;
   const isApplied = candidate.source === 'applied';
   const have = candidate.matched_skills || [];
@@ -1032,10 +1049,10 @@ function CandidateProfileDrawer({
   );
   const offerSt = candidate.offer_status ? OFFER_STATUS_CAND[candidate.offer_status] : null;
 
-  return (
+  const drawerNode = (
     <div className="modal-overlay drawer-overlay" role="dialog" aria-modal="true"
-      aria-label={`Profil: ${candidate.display_name}`}
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      aria-label={`Profil: ${candidate.display_name}`}>
+      <div className="drawer-backdrop" onClick={onClose} aria-hidden="true" />
       <div className="drawer-panel drawer-panel-wide">
         <div className="drawer-head">
           <div className="row gap-8" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
@@ -1235,6 +1252,9 @@ function CandidateProfileDrawer({
       </div>
     </div>
   );
+  return typeof ReactDOM !== 'undefined' && ReactDOM.createPortal
+    ? ReactDOM.createPortal(drawerNode, document.body)
+    : drawerNode;
 }
 
 // ============ Kandydaci — Full-featured recruiter catalog (mirror of Oferty / SearchPage) ============
