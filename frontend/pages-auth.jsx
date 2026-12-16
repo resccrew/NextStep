@@ -279,11 +279,11 @@ function OnboardingPage({ profile, onSave, onSkip, embedded = false, initialStep
       )}
 
       <div className="steps" style={{marginBottom: 20}}>
-        <span className={`pill ${step>=1 ? 'is-on' : ''}`}>1 · About you</span>
+        <span className={`pill ${step>=1 ? 'is-on' : ''}`} style={step>=1 ? {color:'#ffffff'} : {}}>1 · About you</span>
         <span className="ob-step-sep"></span>
-        <span className={`pill ${step>=2 ? 'is-on' : ''}`}>2 · Skills</span>
+        <span className={`pill ${step>=2 ? 'is-on' : ''}`} style={step>=2 ? {color:'#ffffff'} : {}}>2 · Skills</span>
         <span className="ob-step-sep"></span>
-        <span className={`pill ${step>=3 ? 'is-on' : ''}`}>3 · Preferences</span>
+        <span className={`pill ${step>=3 ? 'is-on' : ''}`} style={step>=3 ? {color:'#ffffff'} : {}}>3 · Preferences</span>
       </div>
 
       {step === 1 && (
@@ -432,6 +432,7 @@ function OnboardingPage({ profile, onSave, onSkip, embedded = false, initialStep
               className="btn btn-mint btn-lg" 
               onClick={handleSaveData} 
               disabled={isSaving}
+              style={{color: '#ffffff'}}
             >
               {isSaving ? 'Saving...' : 'Show jobs'} <Icon.Arrow />
             </button>
