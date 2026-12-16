@@ -81,3 +81,7 @@ def test_seed_creates_recruiters_and_open_to_offers(settings, client):
     resp = client.post(reverse('login'), {'email': seed_demo.RECRUITER_EMAIL, 'password': seed_demo.DEMO_PASSWORD})
     assert resp.status_code == 200
     assert resp.json()['user']['recruiter']['company_name'] == 'Acme Software'
+    from recruiting.models import Application
+    own = Job.objects.get(posted_by__email=seed_demo.RECRUITER_EMAIL)
+    assert own.is_active and own.source.name == 'NextStep'
+    assert Application.objects.filter(job=own, candidate__email=seed_demo.CANDIDATE_LOGIN_EMAIL).count() == 1

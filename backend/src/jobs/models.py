@@ -1,4 +1,5 @@
 import hashlib
+from django.conf import settings
 from django.db import models
 
 from jobs.services.salary import parse_salary
@@ -73,6 +74,15 @@ class Job(models.Model):
         null=True,
         blank=True,
         related_name='linked_jobs',
+    )
+
+    # Set for jobs created on the platform (recruiter cabinet); scraped jobs have None.
+    posted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='posted_jobs',
     )
 
     original_url = models.URLField(max_length=1000)

@@ -10,7 +10,8 @@ from employers import signals
 from employers.models import EmployerProfile, Invitation
 from employers.services.matching import recompute_matches
 from jobs.models import Company, Job
-from recruiting.models import RecruiterProfile
+from recruiting.models import Application, RecruiterProfile
+from recruiting.services.jobs import new_platform_job, salary_text
 from users.models import UserProfile
 
 # Development-only password shared by every demo account. Not a secret.
@@ -103,7 +104,9 @@ class Command(BaseCommand):
                 profiles = self._create_candidates()
                 linked_jobs = self._create_jobs(employer)
                 self._create_invitation(linked_jobs[0], profiles[CANDIDATE_LOGIN_EMAIL])
-                self._create_recruiter(RECRUITER_EMAIL, 'recruiter', 'Anna Rekruterka', RecruiterProfile.KIND_COMPANY, ACME)
+                recruiter = self._create_recruiter(RECRUITER_EMAIL, 'recruiter', 'Anna Rekruterka',
+                                                   RecruiterProfile.KIND_COMPANY, ACME)
+                self._create_recruiter_job(recruiter, profiles[CANDIDATE_LOGIN_EMAIL])
                 self._create_recruiter(INDIE_RECRUITER_EMAIL, 'indie-recruiter', 'Piotr Niezależny',
                                        RecruiterProfile.KIND_INDEPENDENT, '')
         finally:
@@ -155,6 +158,22 @@ class Command(BaseCommand):
             'kind': kind, 'company_name': company_name, 'email_domain': email.rsplit('@', 1)[1],
             'email_verified': True,
         })
+        return user
+
+    def _create_recruiter_job(self, recruiter, applicant_profile):
+        """One job published on the platform by the demo recruiter, with one direct application."""
+        url = 'https://nextstep.local/jobs/demo-recruiter-python'
+        job = Job.objects.filter(original_url=url).first() or new_platform_job(recruiter)
+        job.original_url, job.posted_by, job.is_active = url, recruiter, True
+        job.title = 'Python Developer (Django) — oferta NextStep'
+        job.description = ('Acme Software szuka osoby do zespołu platformy B2B. Pracujemy w Django, '
+                           'PostgreSQL i Celery, wdrażamy na AWS. Aplikuj bezpośrednio przez NextStep.')
+        job.tags = job.required_skills = ['Python', 'Django', 'PostgreSQL', 'Celery']
+        job.experience_level, job.work_mode, job.location = 'middle', 'remote', 'Zdalnie'
+        job.salary_min, job.salary_max, job.salary_currency = 15000, 21000, 'PLN'
+        job.salary = salary_text(15000, 21000)
+        job.save()
+        Application.objects.get_or_create(job=job, candidate=applicant_profile.user)
 
     def _create_jobs(self, employer):
         linked = []
