@@ -1,4 +1,5 @@
 from django.db import IntegrityError, transaction
+from django.db.models import F
 from django.shortcuts import get_object_or_404
 from rest_framework.pagination import PageNumberPagination
 from rest_framework import status
@@ -9,11 +10,12 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from jobs.models import Job
-from recruiting.models import Application, RecruiterProfile
+from recruiting.models import Application, JobClaim, RecruiterProfile
 from recruiting.serializers import (
     ApplicationCreateSerializer, OwnJobSerializer, RecruiterRegisterSerializer, VerifyEmailSerializer,
 )
 from recruiting.services import candidates as candidate_service
+from recruiting.services import company_search
 from recruiting.services.jobs import can_apply_direct, job_payload, new_platform_job, owned_jobs
 from users.code_responses import check_failed_response, cooldown_response
 from users.models import EmailCode, User
@@ -73,8 +75,11 @@ class VerifyEmailView(APIView):
         check = email_codes.check_code(request.user, VERIFY, serializer.validated_data['code'])
         if check.status != email_codes.OK:
             return check_failed_response(check)
-        profile.email_verified = True
-        profile.save(update_fields=['email_verified'])
+        with transaction.atomic():
+            profile.email_verified = True
+            profile.save(update_fields=['email_verified'])
+            if profile.kind == RecruiterProfile.KIND_COMPANY:
+                company_search.start_company_search(profile, refresh=False)
         return Response({'detail': 'Adres e-mail potwierdzony.', 'user': build_user_payload(request.user)})
 
 
@@ -214,3 +219,82 @@ class CandidateCatalogView(APIView):
             job_data = None
         return Response({'job': job_data, 'mode': mode, 'source': source, 'parsed': None,
                          'ai_disclaimer': candidate_service.AI_DISCLAIMER, 'count': len(cards), 'results': cards})
+
+
+def claim_payload(claim):
+    return {'id': claim.id, 'status': claim.status, 'is_new': claim.is_new,
+            'created_at': claim.created_at.isoformat(), 'job': job_payload(claim.job)}
+
+
+class CompanyJobsStatusView(APIView):
+    """Polled by "My company jobs" while the search runs."""
+    permission_classes = [IsAuthenticated, IsRecruiter]
+
+    def get(self, request):
+        profile = RecruiterProfile.objects.get(user=request.user)
+        claims = JobClaim.objects.filter(recruiter=request.user)
+        return Response({
+            'status': company_search.effective_status(profile),
+            'has_vacancies': profile.has_vacancies(),
+            'company_approved': profile.company_approved,
+            'pending_claims': claims.filter(status='pending').count(),
+            'confirmed_claims': claims.filter(status='confirmed').count(),
+            'started_at': profile.scrape_started_at.isoformat() if profile.scrape_started_at else None,
+            'finished_at': profile.scrape_finished_at.isoformat() if profile.scrape_finished_at else None,
+            'refresh_available_in': company_search.refresh_wait_seconds(profile),
+        })
+
+
+class CompanyJobsRefreshView(APIView):
+    """"Fetch new jobs" button: one search at a time, then a cooldown."""
+    permission_classes = [IsAuthenticated, IsRecruiter]
+
+    def post(self, request):
+        profile = RecruiterProfile.objects.get(user=request.user)
+        if profile.kind != RecruiterProfile.KIND_COMPANY:
+            return Response({'detail': 'Pobieranie ofert firmy jest dostępne tylko dla kont firmowych.'},
+                            status=status.HTTP_403_FORBIDDEN)
+        if not profile.email_verified:
+            return Response({'code': 'email_not_verified', 'detail': 'Najpierw potwierdź adres e-mail.'},
+                            status=status.HTTP_403_FORBIDDEN)
+        with transaction.atomic():
+            profile = RecruiterProfile.objects.select_for_update().get(pk=profile.pk)
+            if company_search.is_running(profile):
+                return Response({'status': profile.company_scrape_status}, status=status.HTTP_202_ACCEPTED)
+            wait = company_search.refresh_wait_seconds(profile)
+            if wait > 0:
+                return cooldown_response(wait, 'refresh_cooldown', f'Nowe oferty możesz pobrać za {wait} s.')
+            company_search.start_company_search(profile, refresh=True)
+        return Response({'status': 'pending'}, status=status.HTTP_202_ACCEPTED)
+
+
+class ClaimListView(APIView):
+    permission_classes = [IsAuthenticated, IsRecruiter]
+
+    def get(self, request):
+        claims = (JobClaim.objects.filter(recruiter=request.user)
+                  .select_related('job__company', 'job__source')
+                  .order_by(F('job__published_at').desc(nulls_last=True), '-job__scraped_at', '-id'))
+        wanted = request.query_params.get('status')
+        if wanted:
+            if wanted not in dict(JobClaim.STATUS_CHOICES):
+                return Response({'status': ['Nieprawidłowy status.']}, status=status.HTTP_400_BAD_REQUEST)
+            claims = claims.filter(status=wanted)
+        paginator = ListPagination()
+        page = paginator.paginate_queryset(claims, request, view=self)
+        return paginator.get_paginated_response([claim_payload(c) for c in page])
+
+
+class ClaimDetailView(APIView):
+    """"This is my job" / "not mine" (and back to pending)."""
+    permission_classes = [IsAuthenticated, IsRecruiter]
+
+    def patch(self, request, pk):
+        claim = get_object_or_404(JobClaim.objects.select_related('job__company', 'job__source'),
+                                  pk=pk, recruiter=request.user)
+        new_status = request.data.get('status')
+        if new_status not in dict(JobClaim.STATUS_CHOICES):
+            return Response({'status': ['Nieprawidłowy status.']}, status=status.HTTP_400_BAD_REQUEST)
+        claim.status = new_status
+        claim.save(update_fields=['status', 'updated_at'])
+        return Response(claim_payload(claim))

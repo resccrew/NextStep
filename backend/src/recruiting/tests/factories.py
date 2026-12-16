@@ -15,6 +15,7 @@ class RecruiterFactory(factory.django.DjangoModelFactory):
     company_name = 'Nordwave Software'
     email_domain = 'nordwave.pl'
     email_verified = True
+    company_approved = True
 
 
 class CandidateFactory(UserProfileFactory):

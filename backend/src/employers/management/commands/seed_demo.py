@@ -156,7 +156,7 @@ class Command(BaseCommand):
         user = self._upsert_user(email, username, account_type='recruiter', first_name=name, onboarding_done=True)
         RecruiterProfile.objects.update_or_create(user=user, defaults={
             'kind': kind, 'company_name': company_name, 'email_domain': email.rsplit('@', 1)[1],
-            'email_verified': True,
+            'email_verified': True, 'company_approved': kind == RecruiterProfile.KIND_COMPANY,
         })
         return user
 

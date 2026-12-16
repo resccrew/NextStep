@@ -31,13 +31,13 @@ class JobSerializer(serializers.ModelSerializer):
         return obj.employer.status == 'verified'
 
     def get_can_apply_direct(self, obj) -> bool:
-        from recruiting.services.jobs import can_apply_direct
-        return can_apply_direct(obj)
+        from recruiting.services.jobs import can_apply_direct, confirmed_claim_job_ids
+        if '_confirmed_job_ids' not in self.context:
+            self.context['_confirmed_job_ids'] = set(confirmed_claim_job_ids().values_list('job_id', flat=True))
+        return can_apply_direct(obj, self.context['_confirmed_job_ids'])
 
     def get_applied(self, obj) -> bool:
         """Whether the current user applied via NextStep; ids loaded once per response."""
-        if obj.posted_by_id is None:
-            return False
         if '_applied_job_ids' not in self.context:
             request = self.context.get('request')
             user = getattr(request, 'user', None)

@@ -11,17 +11,34 @@ PLATFORM_SOURCE = 'NextStep'
 PLATFORM_URL = 'https://nextstep.local'
 
 
+def confirmed_claim_job_ids(user=None):
+    """Jobs confirmed as "mine" by a recruiter whose company an admin approved."""
+    from recruiting.models import JobClaim
+    claims = JobClaim.objects.filter(status='confirmed', recruiter__recruiter_profile__company_approved=True)
+    if user is not None:
+        claims = claims.filter(recruiter=user)
+    return claims.values('job_id')
+
+
 def owned_jobs_q(user):
-    """Jobs whose candidates ``user`` may see. Phase 3 adds confirmed company job claims."""
-    return Q(posted_by=user)
+    """Jobs whose candidates ``user`` may see: published by them or confirmed company jobs."""
+    return Q(posted_by=user) | Q(id__in=confirmed_claim_job_ids(user))
 
 
 def owned_jobs(user):
     return Job.objects.filter(owned_jobs_q(user))
 
 
-def can_apply_direct(job):
-    return job.posted_by_id is not None and job.is_active
+def can_apply_direct(job, confirmed_job_ids=None):
+    """Platform jobs and company jobs a recruiter confirmed accept direct applications.
+    Pass ``confirmed_job_ids`` (a set) to avoid one query per job in lists."""
+    if not job.is_active:
+        return False
+    if job.posted_by_id is not None:
+        return True
+    if confirmed_job_ids is not None:
+        return job.id in confirmed_job_ids
+    return confirmed_claim_job_ids().filter(job_id=job.id).exists()
 
 
 def platform_source():

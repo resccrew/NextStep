@@ -22,13 +22,20 @@ class RecruiterProfile(models.Model):
                                 related_name='recruiters')
     email_domain = models.CharField(max_length=255, db_index=True)
     email_verified = models.BooleanField(default=False)
+    # The company name is self-declared: an admin checks it against the e-mail domain before
+    # confirmed company jobs count as the recruiter's (applicants, direct apply). Revoking
+    # the approval takes that access away at once.
+    company_approved = models.BooleanField(default=False, db_index=True)
     company_scrape_status = models.CharField(max_length=20, choices=SCRAPE_STATUS_CHOICES, default='idle')
+    scrape_started_at = models.DateTimeField(null=True, blank=True)
+    scrape_finished_at = models.DateTimeField(null=True, blank=True)
+    last_refresh_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def has_vacancies(self):
-        """True once the company job search found at least one job not rejected by the
-        recruiter; the frontend hides "My company jobs" otherwise. Claims arrive later."""
-        return False
+        """True once the company job search found at least one job the recruiter did not
+        reject; the frontend hides "My company jobs" otherwise."""
+        return JobClaim.objects.filter(recruiter_id=self.user_id).exclude(status='rejected').exists()
 
     def __str__(self):
         return f'{self.get_kind_display()}: {self.user.email}'
@@ -54,3 +61,22 @@ class Application(models.Model):
 
     def __str__(self):
         return f'{self.candidate_id} -> job {self.job_id} ({self.status})'
+
+
+class JobClaim(models.Model):
+    """A scraped job that may belong to the recruiter's company: "mine" / "not mine"."""
+    STATUS_CHOICES = [('pending', 'Pending'), ('confirmed', 'Confirmed'), ('rejected', 'Rejected')]
+
+    recruiter = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='job_claims')
+    job = models.ForeignKey('jobs.Job', on_delete=models.CASCADE, related_name='claims')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending', db_index=True)
+    # Found by a manual refresh (not by the first search after e-mail verification).
+    is_new = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['recruiter', 'job'], name='unique_claim_per_recruiter')]
+
+    def __str__(self):
+        return f'claim {self.recruiter_id} -> job {self.job_id} ({self.status})'

@@ -39,7 +39,8 @@ def test_corporate_email_creates_unverified_company_recruiter_and_mails_code(inl
     assert user['name'] == 'Anna Kowalska'
     assert user['recruiter'] == {
         'kind': 'company', 'company_name': 'Nordwave Software', 'email_domain': 'nordwave.pl',
-        'email_verified': False, 'company_scrape_status': 'idle', 'has_vacancies': False,
+        'email_verified': False, 'company_approved': False, 'company_scrape_status': 'idle',
+        'has_vacancies': False,
     }
     assert len(inline_mail.outbox) == 1
     assert inline_mail.outbox[0].to == ['anna@nordwave.pl']
