@@ -12,6 +12,8 @@ class JobSerializer(serializers.ModelSerializer):
     company = CompanySerializer(read_only=True)
     source_name = serializers.CharField(source='source.name', read_only=True)
     employer_on_skillproof = serializers.SerializerMethodField()
+    can_apply_direct = serializers.SerializerMethodField()
+    applied = serializers.SerializerMethodField()
 
     class Meta:
         model = Job
@@ -20,13 +22,31 @@ class JobSerializer(serializers.ModelSerializer):
             'employment_type', 'work_mode', 'experience_level', 'tags', 'description',
             'original_url', 'is_active', 'scraped_at', 'source_name',
             'required_skills', 'nice_skills', 'salary_min', 'salary_max', 'salary_currency',
-            'employer_on_skillproof',
+            'employer_on_skillproof', 'published_at', 'posted_by', 'can_apply_direct', 'applied',
         ]
 
     def get_employer_on_skillproof(self, obj) -> bool:
         if obj.employer_id is None:
             return False
         return obj.employer.status == 'verified'
+
+    def get_can_apply_direct(self, obj) -> bool:
+        from recruiting.services.jobs import can_apply_direct
+        return can_apply_direct(obj)
+
+    def get_applied(self, obj) -> bool:
+        """Whether the current user applied via NextStep; ids loaded once per response."""
+        if obj.posted_by_id is None:
+            return False
+        if '_applied_job_ids' not in self.context:
+            request = self.context.get('request')
+            user = getattr(request, 'user', None)
+            ids = set()
+            if user is not None and user.is_authenticated:
+                from recruiting.models import Application
+                ids = set(Application.objects.filter(candidate=user).values_list('job_id', flat=True))
+            self.context['_applied_job_ids'] = ids
+        return obj.id in self.context['_applied_job_ids']
 
     def to_representation(self, instance):
         data = super().to_representation(instance)

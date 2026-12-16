@@ -1,9 +1,17 @@
 from django.urls import path
 
-from .views import RecruiterRegisterView, ResendCodeView, VerifyEmailView
+from .views import (
+    ApplicationListView, CandidateCatalogView, JobCandidatesView, MyJobDetailView, MyJobListView,
+    RecruiterRegisterView, ResendCodeView, VerifyEmailView,
+)
 
 urlpatterns = [
     path('register/', RecruiterRegisterView.as_view(), name='recruiter_register'),
     path('verify-email/', VerifyEmailView.as_view(), name='recruiter_verify_email'),
     path('resend-code/', ResendCodeView.as_view(), name='recruiter_resend_code'),
+    path('my-jobs/', MyJobListView.as_view(), name='recruiter_my_jobs'),
+    path('my-jobs/<int:pk>/', MyJobDetailView.as_view(), name='recruiter_my_job'),
+    path('applications/', ApplicationListView.as_view(), name='recruiter_applications'),
+    path('jobs/<int:pk>/candidates/', JobCandidatesView.as_view(), name='recruiter_job_candidates'),
+    path('candidates/', CandidateCatalogView.as_view(), name='recruiter_candidates'),
 ]

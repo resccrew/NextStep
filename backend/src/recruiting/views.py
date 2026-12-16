@@ -1,4 +1,6 @@
-from django.db import transaction
+from django.db import IntegrityError, transaction
+from django.shortcuts import get_object_or_404
+from rest_framework.pagination import PageNumberPagination
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -6,11 +8,16 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from recruiting.models import RecruiterProfile
-from recruiting.serializers import RecruiterRegisterSerializer, VerifyEmailSerializer
+from jobs.models import Job
+from recruiting.models import Application, RecruiterProfile
+from recruiting.serializers import (
+    ApplicationCreateSerializer, OwnJobSerializer, RecruiterRegisterSerializer, VerifyEmailSerializer,
+)
+from recruiting.services import candidates as candidate_service
+from recruiting.services.jobs import can_apply_direct, job_payload, new_platform_job, owned_jobs
 from users.code_responses import check_failed_response, cooldown_response
 from users.models import EmailCode, User
-from users.permissions import IsRecruiter
+from users.permissions import IsCandidate, IsRecruiter
 from users.serializers import build_user_payload
 from users.services import email_codes
 from users.services.accounts import unique_username
@@ -85,3 +92,125 @@ class ResendCodeView(APIView):
         email_codes.issue_code(request.user, VERIFY)
         return Response({'detail': 'Wysłaliśmy nowy kod.',
                          'resend_available_in': email_codes.RESEND_COOLDOWN_SECONDS})
+
+
+class ListPagination(PageNumberPagination):
+    page_size = 50
+    page_size_query_param = 'page_size'
+    max_page_size = 100
+
+
+class MyJobListView(APIView):
+    """Jobs published on the platform by the current user (any role, F18)."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        jobs = (Job.objects.filter(posted_by=request.user)
+                .select_related('company', 'source').order_by('-published_at', '-id'))
+        paginator = ListPagination()
+        page = paginator.paginate_queryset(jobs, request, view=self)
+        return paginator.get_paginated_response([job_payload(j) for j in page])
+
+    def post(self, request):
+        serializer = OwnJobSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        with transaction.atomic():
+            job = serializer.save_to(new_platform_job(request.user))
+        return Response(job_payload(job), status=status.HTTP_201_CREATED)
+
+
+class MyJobDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get_job(self, request, pk):
+        return get_object_or_404(Job.objects.select_related('company', 'source'), pk=pk, posted_by=request.user)
+
+    def get(self, request, pk):
+        return Response(job_payload(self.get_job(request, pk)))
+
+    def patch(self, request, pk, partial=True):
+        job = self.get_job(request, pk)
+        serializer = OwnJobSerializer(job, data=request.data, partial=partial)
+        serializer.is_valid(raise_exception=True)
+        serializer.save_to(job)
+        return Response(job_payload(job))
+
+    def put(self, request, pk):
+        return self.patch(request, pk, partial=False)
+
+    def delete(self, request, pk):
+        self.get_job(request, pk).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def application_payload(app):
+    return {'id': app.id, 'job_id': app.job_id, 'candidate_id': app.candidate_id,
+            'status': app.status, 'created_at': app.created_at.isoformat()}
+
+
+class ApplicationListView(APIView):
+    """Candidate: own direct applications (GET) and "Apply directly via NextStep" (POST)."""
+
+    def get_permissions(self):
+        if self.request.method == 'POST':
+            return [IsAuthenticated(), IsCandidate()]
+        return [IsAuthenticated()]
+
+    def get(self, request):
+        apps = Application.objects.filter(candidate=request.user)
+        return Response({'count': apps.count(), 'results': [application_payload(a) for a in apps]})
+
+    def post(self, request):
+        serializer = ApplicationCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        job = Job.objects.filter(pk=serializer.validated_data['job']).first()
+        if job is None or not can_apply_direct(job):
+            return Response({'detail': 'Na tę ofertę nie można aplikować bezpośrednio przez NextStep.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        try:
+            with transaction.atomic():
+                app = Application.objects.create(job=job, candidate=request.user)
+        except IntegrityError:
+            return Response({'detail': 'Już aplikowałeś na tę ofertę.'}, status=status.HTTP_409_CONFLICT)
+        return Response(application_payload(app), status=status.HTTP_201_CREATED)
+
+
+def _choice(request, name, allowed, default):
+    value = request.query_params.get(name, default)
+    return value if value in allowed else default
+
+
+class JobCandidatesView(APIView):
+    """Applicants + "Open to offers" candidates for one of the recruiter's jobs."""
+    permission_classes = [IsAuthenticated, IsRecruiter]
+
+    def get(self, request, pk):
+        job = get_object_or_404(owned_jobs(request.user).select_related('company', 'source'), pk=pk)
+        mode = _choice(request, 'mode', ('classic', 'ai'), 'classic')
+        source = _choice(request, 'source', candidate_service.SOURCES, 'all')
+        cards = candidate_service.rank_for_job(request.user, job, mode=mode, source=source)
+        return Response({'job': job_payload(job), 'mode': mode, 'source': source,
+                         'ai_disclaimer': candidate_service.AI_DISCLAIMER, 'count': len(cards), 'results': cards})
+
+
+class CandidateCatalogView(APIView):
+    """"Kandydaci": every candidate the recruiter may see, optionally for one own job.
+    Free-text ``q`` parsing arrives with talent search (phase 4); until then it is ignored."""
+    permission_classes = [IsAuthenticated, IsRecruiter]
+
+    def get(self, request):
+        mode = _choice(request, 'mode', ('classic', 'ai'), 'ai')
+        source = _choice(request, 'source', candidate_service.SOURCES, 'all')
+        job_id = request.query_params.get('job_id')
+        jobs = owned_jobs(request.user).select_related('company', 'source')
+        if job_id:
+            if not job_id.isdigit():
+                return Response({'job_id': ['Nieprawidłowa oferta.']}, status=status.HTTP_400_BAD_REQUEST)
+            job = get_object_or_404(jobs, pk=int(job_id))
+            cards = candidate_service.rank_for_job(request.user, job, mode=mode, source=source)
+            job_data = job_payload(job)
+        else:
+            cards = candidate_service.rank_catalog(request.user, list(jobs), source=source)
+            job_data = None
+        return Response({'job': job_data, 'mode': mode, 'source': source, 'parsed': None,
+                         'ai_disclaimer': candidate_service.AI_DISCLAIMER, 'count': len(cards), 'results': cards})

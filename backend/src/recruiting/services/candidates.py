@@ -1,0 +1,185 @@
+"""Candidates a recruiter may see, scored against a job.
+
+Visibility: only candidates who applied to one of the recruiter's jobs, or who turned
+on "Open to offers". Identity (name, e-mail, CV, salary) is revealed only to the
+recruiter of a job the candidate applied to; everyone else sees "Kandydat #<id>".
+The LLM gets skills, level, formats and salary only: never name, e-mail, CV, role or ids.
+"""
+
+import logging
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+
+from django.db.models import Q
+from django.utils import timezone
+
+from jobs.services.ai_matcher import get_ai_match
+from jobs.services.skills import normalize_skills, skill_key
+from jobs.services.tag_matcher import fallback_tag_match
+from recruiting.models import Application
+from users.models import UserProfile
+
+logger = logging.getLogger(__name__)
+
+AI_DISCLAIMER = 'AI tylko rekomenduje — decyzję podejmuje człowiek.'
+AI_TOP = 20
+AI_WORKERS = 5
+NEW_CANDIDATE_WINDOW = timedelta(hours=72)
+LEVEL_LABEL = {'junior': 'Junior', 'middle': 'Mid-level', 'senior': 'Senior', 'lead': 'Lead'}
+SOURCES = ('all', 'applied', 'open')
+
+
+def job_requirements(job):
+    return {
+        'title': job.title,
+        'company': job.company.name if job.company_id else '',
+        'description': (job.description or '')[:4000],
+        'tags': job.required_skills or job.tags or [],
+        'work_mode': job.work_mode,
+        'experience_level': job.experience_level,
+        'salary': job.salary,
+    }
+
+
+def applicant_ids(job_ids):
+    return set(Application.objects.filter(job_id__in=list(job_ids)).values_list('candidate_id', flat=True))
+
+
+def candidate_pool(applied_ids):
+    return (UserProfile.objects
+            .filter(user__account_type='candidate', user__is_active=True)
+            .filter(Q(open_to_offers=True) | Q(user_id__in=applied_ids))
+            .select_related('user'))
+
+
+def _skill_lists(profile_skills, required):
+    have = {skill_key(s) for s in normalize_skills(profile_skills or [])}
+    wanted = normalize_skills(required or [])
+    return [s for s in wanted if skill_key(s) in have], [s for s in wanted if skill_key(s) not in have]
+
+
+def score(profile, req):
+    match = fallback_tag_match(profile, req)
+    matched, missing = _skill_lists(profile.skills, req['tags'])
+    return {'match_percent': int(match['match_percent']), 'matched_skills': matched, 'missing_skills': missing}
+
+
+def why_text(result, profile):
+    matched, missing, pct = result['matched_skills'], result['missing_skills'], result['match_percent']
+    level = LEVEL_LABEL.get(profile.experience or '', profile.experience or 'nieokreślony')
+    if not matched:
+        return f'Dopasowanie {pct}% na podstawie poziomu ({level}) i preferowanego formatu pracy.'
+    tail = f'; do uzupełnienia: {", ".join(missing[:2])}.' if missing else ' — pełne pokrycie wymagań.'
+    return f'Dopasowanie {pct}%: umiejętności {", ".join(matched[:3])} i poziom {level}{tail}'
+
+
+def _llm_profile(profile):
+    return {'skills': list(profile.skills or [])[:30], 'experience': profile.experience,
+            'formats': list(profile.formats or []), 'salary': profile.salary}
+
+
+def _ai_percent(profile, req):
+    try:
+        result = get_ai_match(_llm_profile(profile), req)
+        value = result.get('match_percent')
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and 0 <= value <= 100:
+            return int(round(value))
+    except Exception as exc:  # any provider/parse failure keeps the formula score
+        logger.warning('AI match failed, keeping formula score: %s', exc)
+    return None
+
+
+def apply_ai(scored, req):
+    """Re-score the formula top 20 with the LLM; failures keep the formula value."""
+    top = sorted(scored, key=lambda item: item[1]['match_percent'], reverse=True)[:AI_TOP]
+    if not top:
+        return
+    with ThreadPoolExecutor(max_workers=AI_WORKERS) as pool:
+        percents = list(pool.map(lambda item: _ai_percent(item[0], req), top))
+    for (profile, result), pct in zip(top, percents):
+        if pct is not None:
+            result['match_percent'] = pct
+
+
+def build_card(profile, result, *, applied, offer_meta=None):
+    offer_meta = offer_meta or {}
+    user = profile.user
+    revealed = applied or offer_meta.get('accepted', False)
+    name = user.get_full_name() or user.username
+    created = profile.created_at
+    return {
+        'id': user.id,
+        'display_name': name if revealed else f'Kandydat #{user.id}',
+        'is_anonymous': not revealed,
+        'name': name if revealed else None,
+        'email': user.email if revealed else None,
+        'cv_text': (profile.cv_text or '') if revealed else None,
+        'salary': profile.salary if revealed else None,
+        'avatar_url': None,
+        'avatar_variant': None,
+        'role': profile.role or '',
+        'experience': profile.experience or '',
+        'years_exp': '',
+        'certificate_grade': None,
+        'is_new': bool(created and created >= timezone.now() - NEW_CANDIDATE_WINDOW),
+        'created_at': created.isoformat() if created else None,
+        'skills': profile.skills or [],
+        'matched_skills': result['matched_skills'],
+        'missing_skills': result['missing_skills'],
+        'formats': profile.formats or [],
+        'location': '',
+        'match_percent': result['match_percent'],
+        'source': 'applied' if applied else 'open_to_offers',
+        'offer_status': offer_meta.get('status'),
+        'conversation_id': offer_meta.get('conversation_id'),
+        'why': result.get('why') or why_text(result, profile),
+    }
+
+
+def offer_info(recruiter, candidate_ids):
+    """{candidate_id: {'status', 'accepted', 'conversation_id'}}; offers arrive in phase 5."""
+    return {}
+
+
+def filter_source(cards, source):
+    if source == 'applied':
+        return [c for c in cards if c['source'] == 'applied']
+    if source == 'open':
+        return [c for c in cards if c['source'] == 'open_to_offers']
+    return cards
+
+
+def rank_for_job(recruiter, job, *, mode='classic', source='all'):
+    req = job_requirements(job)
+    applied = applicant_ids([job.id])
+    scored = [(p, score(p, req)) for p in candidate_pool(applied)]
+    if mode == 'ai':
+        apply_ai(scored, req)
+    offers = offer_info(recruiter, [p.user_id for p, _ in scored])
+    cards = [build_card(p, r, applied=p.user_id in applied, offer_meta=offers.get(p.user_id)) for p, r in scored]
+    cards = filter_source(cards, source)
+    cards.sort(key=lambda c: (-c['match_percent'], c['id']))
+    return cards
+
+
+def rank_catalog(recruiter, jobs, *, source='all'):
+    """All visible candidates, each scored against the recruiter's best-fitting own job."""
+    reqs = [job_requirements(j) for j in jobs]
+    applied = applicant_ids([j.id for j in jobs])
+    cards_input = []
+    for profile in candidate_pool(applied):
+        best = None
+        for req in reqs:
+            result = score(profile, req)
+            if best is None or result['match_percent'] > best['match_percent']:
+                best = result
+        if best is None:
+            best = {'match_percent': 0, 'matched_skills': [], 'missing_skills': [],
+                    'why': 'Dodaj ofertę pracy, aby zobaczyć dopasowanie kandydatów.'}
+        cards_input.append((profile, best))
+    offers = offer_info(recruiter, [p.user_id for p, _ in cards_input])
+    cards = [build_card(p, r, applied=p.user_id in applied, offer_meta=offers.get(p.user_id))
+             for p, r in cards_input]
+    cards = filter_source(cards, source)
+    cards.sort(key=lambda c: (-c['match_percent'], c['id']))
+    return cards

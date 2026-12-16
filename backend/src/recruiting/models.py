@@ -32,3 +32,25 @@ class RecruiterProfile(models.Model):
 
     def __str__(self):
         return f'{self.get_kind_display()}: {self.user.email}'
+
+
+class Application(models.Model):
+    """"Apply directly via NextStep": a candidate applied to a job published on the platform."""
+    STATUS_CHOICES = [
+        ('new', 'New'),
+        ('viewed', 'Viewed'),
+        ('offer_sent', 'Offer sent'),
+        ('rejected', 'Rejected'),
+    ]
+
+    job = models.ForeignKey('jobs.Job', on_delete=models.CASCADE, related_name='applications')
+    candidate = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='applications')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='new')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        constraints = [models.UniqueConstraint(fields=['job', 'candidate'], name='unique_application_per_job')]
+
+    def __str__(self):
+        return f'{self.candidate_id} -> job {self.job_id} ({self.status})'
