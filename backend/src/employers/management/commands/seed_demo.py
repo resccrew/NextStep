@@ -10,6 +10,7 @@ from employers import signals
 from employers.models import EmployerProfile, Invitation
 from employers.services.matching import recompute_matches
 from jobs.models import Company, Job
+from recruiting.models import RecruiterProfile
 from users.models import UserProfile
 
 # Development-only password shared by every demo account. Not a secret.
@@ -18,6 +19,8 @@ DEMO_PASSWORD = 'demo-pass-123'
 User = get_user_model()
 
 ADMIN_EMAIL = 'admin@nextstep.local'
+RECRUITER_EMAIL = 'recruiter@nextstep.local'
+INDIE_RECRUITER_EMAIL = 'indie-recruiter@nextstep.local'
 EMPLOYER_EMAIL = 'employer@nextstep.local'
 PENDING_EMAIL = 'pending@nextstep.local'
 CANDIDATE_LOGIN_EMAIL = 'candidate@nextstep.local'
@@ -100,6 +103,9 @@ class Command(BaseCommand):
                 profiles = self._create_candidates()
                 linked_jobs = self._create_jobs(employer)
                 self._create_invitation(linked_jobs[0], profiles[CANDIDATE_LOGIN_EMAIL])
+                self._create_recruiter(RECRUITER_EMAIL, 'recruiter', 'Anna Rekruterka', RecruiterProfile.KIND_COMPANY, ACME)
+                self._create_recruiter(INDIE_RECRUITER_EMAIL, 'indie-recruiter', 'Piotr Niezależny',
+                                       RecruiterProfile.KIND_INDEPENDENT, '')
         finally:
             post_save.connect(signals.job_saved, sender=Job)
             post_save.connect(signals.profile_saved, sender=UserProfile)
@@ -137,10 +143,18 @@ class Command(BaseCommand):
             profile, _ = UserProfile.objects.get_or_create(user=user)
             profile.role, profile.experience, profile.salary = role, level, salary
             profile.skills, profile.formats, profile.visible_to_employers = skills, formats, visible
+            profile.open_to_offers = visible
             profile.cv_text = f'{first} {last} - {role}. Doświadczenie: {", ".join(skills)}.'
             profile.save()
             profiles[email] = profile
         return profiles
+
+    def _create_recruiter(self, email, username, name, kind, company_name):
+        user = self._upsert_user(email, username, account_type='recruiter', first_name=name, onboarding_done=True)
+        RecruiterProfile.objects.update_or_create(user=user, defaults={
+            'kind': kind, 'company_name': company_name, 'email_domain': email.rsplit('@', 1)[1],
+            'email_verified': True,
+        })
 
     def _create_jobs(self, employer):
         linked = []
@@ -172,5 +186,8 @@ class Command(BaseCommand):
         out(f'  admin (Django admin):      {ADMIN_EMAIL}')
         out(f'  employer (verified, {ACME}): {EMPLOYER_EMAIL}')
         out(f'  employer (pending):        {PENDING_EMAIL}')
+        out(f'  recruiter (company, {ACME}): {RECRUITER_EMAIL}')
+        out(f'  recruiter (independent):   {INDIE_RECRUITER_EMAIL}')
         out(f'  candidate (visible):       {CANDIDATE_LOGIN_EMAIL}')
-        out('  other candidates:          cand01..cand11@nextstep.local (cand09-cand11 hidden from employers)')
+        out('  other candidates:          cand01..cand11@nextstep.local '
+            '(cand09-cand11 hidden from employers and not open to offers)')

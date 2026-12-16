@@ -10,6 +10,7 @@ class User(AbstractUser):
     ACCOUNT_TYPES = [
         ('candidate', 'Candidate'),
         ('employer', 'Employer'),
+        ('recruiter', 'Recruiter'),
     ]
 
     email = models.EmailField(unique=True)
@@ -49,6 +50,8 @@ class UserProfile(models.Model):
 
     theme = models.CharField(max_length=20, choices=THEME_CHOICES, default='dark')
     visible_to_employers = models.BooleanField(default=False)
+    # Recruiter cabinet: a recruiter sees a candidate only if they applied or this is on.
+    open_to_offers = models.BooleanField(default=False, db_index=True)
     matching_updated_at = models.DateTimeField(null=True, blank=True)
     
     created_at = models.DateTimeField(auto_now_add=True)
@@ -116,3 +119,30 @@ class SavedVacancy(models.Model):
     class Meta:
         unique_together = ('user', 'job')
         ordering = ['-created_at']
+
+
+class EmailCode(models.Model):
+    """One-time 6-digit code sent by e-mail. Only a keyed hash is stored; a new code
+    replaces the previous one for the same user and purpose."""
+
+    PURPOSE_VERIFY_EMAIL = 'verify_email'
+    PURPOSE_PASSWORD_RESET = 'password_reset'
+    PURPOSE_CHOICES = [
+        (PURPOSE_VERIFY_EMAIL, 'Verify e-mail'),
+        (PURPOSE_PASSWORD_RESET, 'Password reset'),
+    ]
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='email_codes')
+    purpose = models.CharField(max_length=20, choices=PURPOSE_CHOICES)
+    code_hash = models.CharField(max_length=64)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    sent_at = models.DateTimeField(default=timezone.now)
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['user', 'purpose'], name='unique_email_code_per_purpose'),
+        ]
+
+    def __str__(self):
+        return f"{self.purpose} code for {self.user.email}"
