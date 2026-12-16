@@ -1,7 +1,6 @@
 /* global React, SKILL_GROUPS, Icon, Logo, normalizeSalary, formatPln */
 const { useState: useStateP, useMemo: useMemoP, useEffect: useEffectP } = React;
 
-// ============ Login Page (DESIGN.md §6 — split screen, mint brand panel + staircase) ============
 const NETWORK_ERROR = 'Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.';
 const SERVER_ERROR = 'Serwer nie odpowiedział poprawnie. Spróbuj ponownie za chwilę.';
 const MIN_PASSWORD = 8;
@@ -18,36 +17,124 @@ function authErrorMessage(data) {
   return first || 'Nie udało się wykonać operacji.';
 }
 
-function LoginPage({ onLogin, notice, onNoticeSeen }) {
-  const [mode, setMode] = useStateP('signin');
+const CODE_LENGTH = 6;
+const RESEND_SECONDS = 60;
+
+const fmtCountdown = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+// Ticks a "seconds left" counter down to 0 once per second.
+function useCountdown(initial = 0) {
+  const [left, setLeft] = useStateP(initial);
+  useEffectP(() => {
+    if (left <= 0) return undefined;
+    const t = setTimeout(() => setLeft((n) => Math.max(0, n - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [left]);
+  return [left, setLeft];
+}
+
+// ============ 6-digit code input (F3, F5): one box per digit, paste of the full code fills all ============
+function CodeInput({ value, onChange, onComplete, disabled, invalid, autoFocus, idPrefix = 'code' }) {
+  const refs = React.useRef([]);
+  const digits = Array.from({ length: CODE_LENGTH }, (_, i) => value[i] || '');
+
+  useEffectP(() => { if (autoFocus && refs.current[0]) refs.current[0].focus(); }, []);
+
+  const setFrom = (index, raw) => {
+    const clean = String(raw).replace(/\D/g, '');
+    if (!clean) return;
+    const next = (value.slice(0, index) + clean).slice(0, CODE_LENGTH);
+    onChange(next);
+    const focusAt = Math.min(next.length, CODE_LENGTH - 1);
+    if (refs.current[focusAt]) refs.current[focusAt].focus();
+    if (next.length === CODE_LENGTH && onComplete) onComplete(next);
+  };
+
+  const onKeyDown = (i, e) => {
+    if (e.key === 'Backspace') {
+      e.preventDefault();
+      if (digits[i]) onChange(value.slice(0, i) + value.slice(i + 1));
+      else if (i > 0) { onChange(value.slice(0, i - 1)); refs.current[i - 1].focus(); }
+    } else if (e.key === 'ArrowLeft' && i > 0) refs.current[i - 1].focus();
+    else if (e.key === 'ArrowRight' && i < CODE_LENGTH - 1) refs.current[i + 1].focus();
+  };
+
+  return (
+    <div className={`code-input ${invalid ? 'is-invalid' : ''}`} role="group" aria-label="Kod z e-maila (6 cyfr)"
+      onPaste={(e) => { e.preventDefault(); setFrom(0, e.clipboardData.getData('text')); }}>
+      {digits.map((d, i) => (
+        <input key={i} ref={(el) => { refs.current[i] = el; }} id={`${idPrefix}-${i}`} className="code-box"
+          inputMode="numeric" autoComplete={i === 0 ? 'one-time-code' : 'off'} maxLength={CODE_LENGTH}
+          aria-label={`Cyfra ${i + 1}`} value={d} disabled={disabled}
+          onFocus={(e) => e.target.select()}
+          onKeyDown={(e) => onKeyDown(i, e)}
+          onChange={(e) => {
+            const raw = e.target.value;
+            // A filled box gets the old digit plus the new one: keep only the new one.
+            const typed = d && raw.length === 2 ? (raw[0] === d ? raw[1] : raw[0]) : raw;
+            setFrom(Math.min(i, value.length), typed);
+          }} />
+      ))}
+    </div>
+  );
+}
+
+// ============ Login / registration / password reset (DESIGN.md §6 — split screen) ============
+// route: 'login' | 'register' | 'reset-password' (kept in the URL hash by App).
+function LoginPage({ onLogin, notice, onNoticeSeen, route = 'login', onRoute }) {
+  const mode = route === 'register' ? 'signup' : route === 'reset-password' ? 'reset' : 'signin';
   const [email, setEmail] = useStateP('');
   const [name, setName] = useStateP('');
+  const [companyName, setCompanyName] = useStateP('');
+  const [companyTouched, setCompanyTouched] = useStateP(false);
   const [password, setPassword] = useStateP('');
+  const [password2, setPassword2] = useStateP('');
   const [error, setError] = useStateP('');
+  const [fieldErrors, setFieldErrors] = useStateP({});
+  const [info, setInfo] = useStateP('');
   const [flying, setFlying] = useStateP(false);
   const [busy, setBusy] = useStateP(false);
-  const [accountType, setAccountType] = useStateP('candidate');
+  const [publicRole, setPublicRole] = useStateP('candidate'); // public e-mail: candidate | independent
+  const [companyAsCandidate, setCompanyAsCandidate] = useStateP(false);
+  const [resetStep, setResetStep] = useStateP('email'); // email | code
+  const [code, setCode] = useStateP('');
+  const [codeExpired, setCodeExpired] = useStateP(false);
+  const [resendLeft, setResendLeft] = useCountdown(0);
 
   const API_BASE_URL = `${window.API_BASE}/api/users`;
   const GOOGLE_CLIENT_ID = "80208761057-im8lepibi8b7doe94q4t02hat5kbkr0p.apps.googleusercontent.com";
+  const googleOff = window.NSApi && window.NSApi.isMock;
+
+  // F2: account type follows the e-mail domain.
+  const detected = window.NSApi.emailKind(email);
+  const accountRole = detected.kind === 'company'
+    ? (companyAsCandidate ? 'candidate' : 'company')
+    : publicRole === 'independent' ? 'independent' : 'candidate';
+
+  // Suggest the company name from the domain until the user edits it.
+  useEffectP(() => {
+    if (detected.kind !== 'company' || companyTouched) return;
+    const label = detected.domain.split('.')[0].replace(/[-_]+/g, ' ');
+    setCompanyName(label ? label.replace(/\b\p{L}/gu, (c) => c.toUpperCase()) : '');
+  }, [detected.domain, detected.kind]);
 
   useEffectP(() => {
-    if (!window.google) return;
+    if (!window.google || googleOff || mode === 'reset') return;
     window.google.accounts.id.initialize({
       client_id: GOOGLE_CLIENT_ID,
       callback: handleGoogleResponse
     });
 
     const holder = document.getElementById("google-btn-div");
+    if (!holder) return;
     window.google.accounts.id.renderButton(
       holder,
       { theme: "outline", size: "large", width: Math.min(400, holder.parentElement.clientWidth || 380), shape: "rectangular" }
     );
-  }, []);
+  }, [mode]);
 
   const finishLogin = (data) => {
-    localStorage.setItem('access_token', data.access);
-    localStorage.setItem('refresh_token', data.refresh);
+    window.NSApi.setTokens(data);
     setFlying(true);
     setTimeout(() => { onLogin(data.user); }, 650);
   };
@@ -85,30 +172,50 @@ function LoginPage({ onLogin, notice, onNoticeSeen }) {
     return { response, data };
   };
 
+  const validEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
+
   const validate = () => {
-    if (!email.trim()) return 'Podaj adres e-mail.';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return 'Podaj poprawny adres e-mail.';
-    if (!password) return 'Podaj hasło.';
-    if (mode === 'signup' && password.length < MIN_PASSWORD) return `Hasło musi mieć co najmniej ${MIN_PASSWORD} znaków.`;
-    if (mode === 'signup' && !name.trim()) return 'Podaj swoje imię.';
-    return '';
+    const f = {};
+    if (!email.trim()) f.email = 'Podaj adres e-mail.';
+    else if (!validEmail(email)) f.email = 'Podaj poprawny adres e-mail.';
+    if (mode === 'signup' && !name.trim()) f.name = 'Podaj swoje imię.';
+    if (mode === 'signup' && accountRole === 'company' && !companyName.trim()) f.company_name = 'Podaj nazwę firmy.';
+    if (!password) f.password = 'Podaj hasło.';
+    else if (mode === 'signup' && password.length < MIN_PASSWORD) f.password = `Hasło musi mieć co najmniej ${MIN_PASSWORD} znaków.`;
+    return f;
+  };
+
+  const showApiError = (err) => {
+    setFieldErrors(err.fields || {});
+    const first = Object.values(err.fields || {})[0];
+    setError(err.kind === 'validation' && first ? first : err.message);
   };
 
   const submit = async (e) => {
     if (e) e.preventDefault();
     if (flying || busy) return;
-    setError('');
+    setError(''); setInfo('');
     onNoticeSeen && onNoticeSeen();
 
-    const problem = validate();
-    if (problem) { setError(problem); return; }
+    const problems = validate();
+    setFieldErrors(problems);
+    if (Object.keys(problems).length) { setError(Object.values(problems)[0]); return; }
 
     setBusy(true);
     try {
       if (mode === 'signin') {
         const { response, data } = await post('/login/', { email: email.trim(), password });
-        if (!response.ok) { setError(authErrorMessage(data)); return; }
+        if (!response.ok) { setError(response.status >= 500 ? SERVER_ERROR : authErrorMessage(data)); return; }
         finishLogin(data);
+        return;
+      }
+
+      if (accountRole !== 'candidate') {
+        const payload = { email: email.trim(), password, name: name.trim() };
+        if (accountRole === 'company') payload.company_name = companyName.trim();
+        const res = await window.NSApi.post('/api/recruiting/register/', payload, { auth: false });
+        if (!res.ok) { showApiError(res.error); return; }
+        finishLogin(res.data);
         return;
       }
 
@@ -116,11 +223,11 @@ function LoginPage({ onLogin, notice, onNoticeSeen }) {
       let result = null;
       for (let attempt = 0; attempt < 3; attempt++) {
         const username = attempt === 0 ? baseName : `${baseName}_${Math.floor(1000 + Math.random() * 9000)}`;
-        result = await post('/register/', { username, email: email.trim(), password, account_type: accountType });
+        result = await post('/register/', { username, email: email.trim(), password, account_type: 'candidate', name: name.trim() });
         const taken = result.data && result.data.username && !result.data.email;
         if (result.response.ok || !taken) break;
       }
-      if (!result.response.ok) { setError(authErrorMessage(result.data)); return; }
+      if (!result.response.ok) { setError(result.response.status >= 500 ? SERVER_ERROR : authErrorMessage(result.data)); return; }
       finishLogin(result.data);
     } catch (err) {
       setError(NETWORK_ERROR);
@@ -129,9 +236,58 @@ function LoginPage({ onLogin, notice, onNoticeSeen }) {
     }
   };
 
+  // ----- F5: password reset (e-mail → code + new password → back to login) -----
+  const requestResetCode = async (e) => {
+    if (e) e.preventDefault();
+    if (busy) return;
+    setError(''); setFieldErrors({});
+    if (!validEmail(email)) { setFieldErrors({ email: 'Podaj poprawny adres e-mail.' }); setError('Podaj poprawny adres e-mail.'); return; }
+    setBusy(true);
+    const res = await window.NSApi.post('/api/users/password-reset/', { email: email.trim() }, { auth: false });
+    setBusy(false);
+    if (!res.ok) {
+      if (res.error.kind === 'rate_limit') setResendLeft(res.error.retryAfter || RESEND_SECONDS);
+      showApiError(res.error);
+      return;
+    }
+    setResetStep('code');
+    setCode('');
+    setCodeExpired(false);
+    setResendLeft(RESEND_SECONDS);
+    setInfo(`Jeśli konto ${email.trim()} istnieje, wysłaliśmy na nie 6-cyfrowy kod.`);
+  };
+
+  const confirmReset = async (e) => {
+    if (e) e.preventDefault();
+    if (busy) return;
+    setError(''); setFieldErrors({});
+    const f = {};
+    if (code.length !== CODE_LENGTH) f.code = 'Wpisz 6-cyfrowy kod z e-maila.';
+    if (password.length < MIN_PASSWORD) f.new_password = `Hasło musi mieć co najmniej ${MIN_PASSWORD} znaków.`;
+    else if (password !== password2) f.password2 = 'Hasła nie są takie same.';
+    if (Object.keys(f).length) { setFieldErrors(f); setError(Object.values(f)[0]); return; }
+    setBusy(true);
+    const res = await window.NSApi.post('/api/users/password-reset/confirm/', { email: email.trim(), code, new_password: password }, { auth: false });
+    setBusy(false);
+    if (!res.ok) {
+      const c = res.error.code;
+      if (c === 'code_expired' || c === 'too_many_attempts') setCodeExpired(true);
+      if (c === 'invalid_code') setCode('');
+      showApiError(res.error);
+      return;
+    }
+    setPassword(''); setPassword2(''); setCode('');
+    setResetStep('email');
+    setInfo('Hasło zostało zmienione. Zaloguj się nowym hasłem.');
+    onRoute && onRoute('login');
+  };
+
   const switchMode = (next) => {
-    setMode(next);
+    onRoute && onRoute(next === 'signup' ? 'register' : next === 'reset' ? 'reset-password' : 'login');
     setError('');
+    setFieldErrors({});
+    if (next !== 'signin') setInfo('');
+    if (next === 'reset') { setResetStep('email'); setPassword(''); setPassword2(''); }
   };
 
   const stairs = [
@@ -141,6 +297,35 @@ function LoginPage({ onLogin, notice, onNoticeSeen }) {
     { h: 190, bg: '#0B1F12', n: '04', label: 'Oferta', color: '#96FF99' }
   ];
 
+  const fieldErr = (key) => fieldErrors[key] ? <span className="field-error" id={`err-${key}`}>{fieldErrors[key]}</span> : null;
+
+  const emailHint = () => {
+    if (mode !== 'signup' || !detected.kind) {
+      return mode === 'signup' ? <span className="field-hint">Typ konta dobierzemy po domenie adresu e-mail.</span> : null;
+    }
+    if (detected.kind === 'public') {
+      return (
+        <span className="email-hint" role="status" aria-live="polite">
+          <span className="dot" style={{ background: 'var(--indic)' }}></span>
+          Prywatny adres ({detected.domain}) — konto kandydata albo niezależnego rekrutera.
+        </span>
+      );
+    }
+    return (
+      <span className="email-hint" role="status" aria-live="polite">
+        <span className="dot" style={{ background: companyAsCandidate ? 'var(--muted)' : 'var(--indic)' }}></span>
+        {companyAsCandidate
+          ? <>Zakładasz konto kandydata z adresem {detected.domain}.</>
+          : <>Domena firmowa {detected.domain} — założysz konto rekrutera firmy. Potwierdzimy je kodem z e-maila.</>}
+      </span>
+    );
+  };
+
+  const title = mode === 'signin' ? 'Witaj z powrotem' : mode === 'signup' ? 'Stwórz konto' : 'Nie pamiętasz hasła?';
+  const subtitle = mode === 'signin' ? 'Zaloguj się, żeby zobaczyć nowe dopasowania.'
+    : mode === 'signup' ? 'Podaj e-mail — rodzaj konta dobierzemy sami.'
+    : resetStep === 'email' ? 'Podaj e-mail konta. Wyślemy na niego 6-cyfrowy kod.' : 'Wpisz kod z e-maila i ustaw nowe hasło.';
+
   return (
     <div className={`auth-split ${flying ? 'is-leaving' : ''}`}>
       <section className="auth-brand-panel">
@@ -148,7 +333,7 @@ function LoginPage({ onLogin, notice, onNoticeSeen }) {
         <div className="auth-brand-headline">
           <span className="mono" style={{ fontSize: 12 }}>[ AI · PRACA W IT · POLSKA ]</span>
           <h1>Zrób swój next step.</h1>
-          <p>Oferty z praca.pl dopasowane do Twoich umiejętności. Widzisz, co pasuje i czego brakuje — zanim zaaplikujesz.</p>
+          <p>Oferty z praca.pl i theprotocol.it dopasowane do Twoich umiejętności. Rekruterzy widzą tylko kandydatów, którzy sami tego chcą.</p>
         </div>
         <div className="auth-stairs" aria-hidden="true">
           {stairs.map((s) => (
@@ -161,72 +346,250 @@ function LoginPage({ onLogin, notice, onNoticeSeen }) {
 
       <section className="auth-form-panel">
         <div className="inner">
-          <div className="seg seg-full" role="tablist" aria-label="Tryb">
-            <button type="button" role="tab" aria-selected={mode === 'signin'} className={mode === 'signin' ? 'on' : ''}
-              onClick={() => switchMode('signin')}>Logowanie</button>
-            <button type="button" role="tab" aria-selected={mode === 'signup'} className={mode === 'signup' ? 'on' : ''}
-              onClick={() => switchMode('signup')}>Rejestracja</button>
-          </div>
+          {mode !== 'reset' ? (
+            <div className="seg seg-full" role="tablist" aria-label="Tryb">
+              <button type="button" role="tab" aria-selected={mode === 'signin'} className={mode === 'signin' ? 'on' : ''}
+                onClick={() => switchMode('signin')}>Logowanie</button>
+              <button type="button" role="tab" aria-selected={mode === 'signup'} className={mode === 'signup' ? 'on' : ''}
+                onClick={() => switchMode('signup')}>Rejestracja</button>
+            </div>
+          ) : (
+            <button type="button" className="back-link" style={{ alignSelf: 'flex-start' }} onClick={() => switchMode('signin')}>
+              <Icon.ArrowLeft />Wróć do logowania
+            </button>
+          )}
 
           <div className="col gap-4">
-            <h2>{mode === 'signin' ? 'Witaj z powrotem' : 'Stwórz konto'}</h2>
-            <p className="muted">{mode === 'signin' ? 'Zaloguj się, żeby zobaczyć nowe dopasowania.' : 'Wybierz rodzaj konta i zacznij za darmo.'}</p>
+            <h2>{title}</h2>
+            <p className="muted">{subtitle}</p>
           </div>
 
-          <div className="google-wrap">
-            <span className="btn btn-ghost" aria-hidden="true">
-              <span className="g-dot">G</span>Kontynuuj z Google
-            </span>
-            <div id="google-btn-div" aria-label="Kontynuuj z Google"></div>
-          </div>
-
-          <div className="auth-divider"><span className="line"></span>albo e-mailem<span className="line"></span></div>
-
-          <form key={mode} className="col gap-14 auth-switch-anim" onSubmit={submit} noValidate>
-            {mode === 'signup' && (
-              <div className="seg seg-full" role="radiogroup" aria-label="Typ konta">
-                <button type="button" role="radio" aria-checked={accountType === 'candidate'}
-                  className={accountType === 'candidate' ? 'on' : ''}
-                  onClick={() => setAccountType('candidate')}>Szukam pracy</button>
-                <button type="button" role="radio" aria-checked={accountType === 'employer'}
-                  className={accountType === 'employer' ? 'on' : ''}
-                  onClick={() => setAccountType('employer')}>Jestem pracodawcą</button>
+          {mode !== 'reset' && (
+            <>
+              <div className="google-wrap">
+                <span className="btn btn-ghost" aria-hidden="true">
+                  <span className="g-dot">G</span>Kontynuuj z Google
+                </span>
+                {googleOff
+                  ? <button type="button" className="google-off" aria-label="Kontynuuj z Google"
+                      onClick={() => setError('Logowanie przez Google nie działa w trybie demo.')}></button>
+                  : <div id="google-btn-div" aria-label="Kontynuuj z Google"></div>}
               </div>
-            )}
-            {mode === 'signup' && (
+              <div className="auth-divider"><span className="line"></span>albo e-mailem<span className="line"></span></div>
+            </>
+          )}
+
+          {mode === 'reset' ? (
+            resetStep === 'email' ? (
+              <form key="reset-email" className="col gap-14 auth-switch-anim" onSubmit={requestResetCode} noValidate>
+                <div className="field">
+                  <label htmlFor="reset-email" className="field-label">E-mail</label>
+                  <input id="reset-email" className="input" type="email" placeholder="ty@example.com" value={email}
+                    autoComplete="email" aria-invalid={!!fieldErrors.email} onChange={e => setEmail(e.target.value)} />
+                  {fieldErr('email')}
+                </div>
+                {error && <div key={error} className="auth2-error" role="alert">{error}</div>}
+                <button type="submit" className={`btn btn-primary ${busy ? 'is-busy' : ''}`} style={{ height: 48 }} disabled={busy}>
+                  {busy ? 'Wysyłanie…' : 'Wyślij kod'}
+                </button>
+              </form>
+            ) : (
+              <form key="reset-code" className="col gap-14 auth-switch-anim" onSubmit={confirmReset} noValidate>
+                {info && <div className="pending-banner" role="status">{info}</div>}
+                <div className="field">
+                  <span className="field-label">Kod z e-maila</span>
+                  <CodeInput value={code} onChange={(v) => { setCode(v); setError(''); }} invalid={!!fieldErrors.code || /kod/i.test(error)}
+                    disabled={busy || codeExpired} autoFocus idPrefix="reset-code" />
+                  {window.NSApi.isMock && <span className="field-hint">Tryb demo: kod 123456 (000000 — kod wygasł).</span>}
+                </div>
+                <div className="field">
+                  <label htmlFor="reset-pw" className="field-label">Nowe hasło</label>
+                  <input id="reset-pw" className="input" type="password" placeholder="Min. 8 znaków" value={password}
+                    autoComplete="new-password" aria-invalid={!!fieldErrors.new_password} onChange={e => setPassword(e.target.value)} />
+                  {fieldErr('new_password')}
+                </div>
+                <div className="field">
+                  <label htmlFor="reset-pw2" className="field-label">Powtórz nowe hasło</label>
+                  <input id="reset-pw2" className="input" type="password" placeholder="Powtórz hasło" value={password2}
+                    autoComplete="new-password" aria-invalid={!!fieldErrors.password2} onChange={e => setPassword2(e.target.value)} />
+                  {fieldErr('password2')}
+                </div>
+                {error && <div key={error} className="auth2-error" role="alert">{error}</div>}
+                <button type="submit" className={`btn btn-primary ${busy ? 'is-busy' : ''}`} style={{ height: 48 }} disabled={busy || codeExpired}>
+                  {busy ? 'Zapisywanie…' : 'Ustaw nowe hasło'}
+                </button>
+                <p className="auth-foot">
+                  {resendLeft > 0
+                    ? <span className="muted">Nowy kod możesz wysłać za {fmtCountdown(resendLeft)}</span>
+                    : <button type="button" className="link-btn" onClick={requestResetCode}>Wyślij kod ponownie</button>}
+                </p>
+              </form>
+            )
+          ) : (
+            <form key={mode} className="col gap-14 auth-switch-anim" onSubmit={submit} noValidate>
               <div className="field">
-                <label htmlFor="auth-name" className="field-label">{accountType === 'employer' ? 'Imię i nazwisko' : 'Twoje imię'}</label>
-                <input id="auth-name" className="input" placeholder={accountType === 'employer' ? 'Imię i nazwisko' : 'Twoje imię'} value={name}
-                  onChange={e => setName(e.target.value)} required />
+                <label htmlFor="auth-email" className="field-label">E-mail</label>
+                <input id="auth-email" className="input" type="email" placeholder={mode === 'signup' ? 'ty@firma.pl albo ty@gmail.com' : 'ty@example.com'} value={email}
+                  autoComplete="email" aria-invalid={!!fieldErrors.email} aria-describedby="auth-email-hint"
+                  onChange={e => { setEmail(e.target.value); setCompanyAsCandidate(false); }} required />
+                <div id="auth-email-hint">{emailHint()}</div>
+                {fieldErr('email')}
               </div>
-            )}
-            <div className="field">
-              <label htmlFor="auth-email" className="field-label">E-mail</label>
-              <input id="auth-email" className="input" type="email" placeholder="ty@example.com" value={email}
-                autoComplete="email" onChange={e => setEmail(e.target.value)} required />
-            </div>
-            <div className="field">
-              <label htmlFor="auth-pw" className="field-label">Hasło</label>
-              <input id="auth-pw" className="input" type="password" placeholder={mode === 'signup' ? 'Min. 8 znaków' : 'Hasło'} value={password}
-                autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} onChange={e => setPassword(e.target.value)} required />
-            </div>
 
-            {notice && !error && <div className="pending-banner" role="status">{notice}</div>}
-            {error && <div key={error} className="auth2-error" role="alert">{error}</div>}
+              {mode === 'signup' && detected.kind === 'public' && (
+                <div className="seg seg-full" role="radiogroup" aria-label="Typ konta">
+                  <button type="button" role="radio" aria-checked={publicRole === 'candidate'}
+                    className={publicRole === 'candidate' ? 'on' : ''}
+                    onClick={() => setPublicRole('candidate')}>Szukam pracy</button>
+                  <button type="button" role="radio" aria-checked={publicRole === 'independent'}
+                    className={publicRole === 'independent' ? 'on' : ''}
+                    onClick={() => setPublicRole('independent')}>Rekrutuję niezależnie</button>
+                </div>
+              )}
 
-            <button type="submit" className={`btn btn-primary ${busy || flying ? 'is-busy' : ''}`} style={{ height: 48 }} disabled={busy || flying}>
-              {busy ? (mode === 'signin' ? 'Logowanie…' : 'Tworzenie konta…') : (mode === 'signin' ? 'Zaloguj się' : 'Utwórz konto')}
-            </button>
-          </form>
+              {mode === 'signup' && (
+                <div className="field">
+                  <label htmlFor="auth-name" className="field-label">{accountRole === 'candidate' ? 'Twoje imię' : 'Imię i nazwisko'}</label>
+                  <input id="auth-name" className="input" placeholder={accountRole === 'candidate' ? 'Twoje imię' : 'Imię i nazwisko'} value={name}
+                    autoComplete="name" aria-invalid={!!fieldErrors.name} onChange={e => setName(e.target.value)} required />
+                  {fieldErr('name')}
+                </div>
+              )}
 
-          <p className="auth-foot">
-            {mode === 'signin' ? 'Nie masz konta? ' : 'Masz już konto? '}
-            <button type="button" className="link-btn" onClick={() => switchMode(mode === 'signin' ? 'signup' : 'signin')}>
-              {mode === 'signin' ? 'Załóż za darmo' : 'Zaloguj się'}
-            </button>
-          </p>
+              {mode === 'signup' && accountRole === 'company' && (
+                <div className="field">
+                  <label htmlFor="auth-company" className="field-label">Nazwa firmy</label>
+                  <input id="auth-company" className="input" placeholder="np. Nordwave Software" value={companyName} maxLength={255}
+                    aria-invalid={!!fieldErrors.company_name}
+                    onChange={e => { setCompanyName(e.target.value); setCompanyTouched(true); }} required />
+                  <span className="field-hint">Po potwierdzeniu e-maila znajdziemy oferty tej firmy na theprotocol.it i praca.pl.</span>
+                  {fieldErr('company_name')}
+                </div>
+              )}
+
+              <div className="field">
+                <div className="row" style={{ justifyContent: 'space-between' }}>
+                  <label htmlFor="auth-pw" className="field-label">Hasło</label>
+                  {mode === 'signin' && (
+                    <button type="button" className="link-btn" style={{ fontSize: 13 }} onClick={() => switchMode('reset')}>Nie pamiętam hasła</button>
+                  )}
+                </div>
+                <input id="auth-pw" className="input" type="password" placeholder={mode === 'signup' ? 'Min. 8 znaków' : 'Hasło'} value={password}
+                  autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} aria-invalid={!!fieldErrors.password}
+                  onChange={e => setPassword(e.target.value)} required />
+                {fieldErr('password')}
+              </div>
+
+              {mode === 'signup' && detected.kind === 'company' && (
+                <button type="button" className="link-btn" style={{ fontSize: 13, alignSelf: 'flex-start' }}
+                  onClick={() => setCompanyAsCandidate(v => !v)}>
+                  {companyAsCandidate ? 'Jednak rekrutuję dla tej firmy' : 'Szukam pracy — załóż konto kandydata'}
+                </button>
+              )}
+
+              {(info || notice) && !error && mode === 'signin' && <div className="pending-banner" role="status">{info || notice}</div>}
+              {error && <div key={error} className="auth2-error" role="alert">{error}</div>}
+
+              <button type="submit" className={`btn btn-primary ${busy || flying ? 'is-busy' : ''}`} style={{ height: 48 }} disabled={busy || flying}>
+                {busy ? (mode === 'signin' ? 'Logowanie…' : 'Tworzenie konta…')
+                  : mode === 'signin' ? 'Zaloguj się'
+                  : accountRole === 'company' ? 'Utwórz konto firmowe'
+                  : accountRole === 'independent' ? 'Utwórz konto rekrutera' : 'Utwórz konto'}
+              </button>
+            </form>
+          )}
+
+          {mode !== 'reset' && (
+            <p className="auth-foot">
+              {mode === 'signin' ? 'Nie masz konta? ' : 'Masz już konto? '}
+              <button type="button" className="link-btn" onClick={() => switchMode(mode === 'signin' ? 'signup' : 'signin')}>
+                {mode === 'signin' ? 'Załóż za darmo' : 'Zaloguj się'}
+              </button>
+            </p>
+          )}
         </div>
       </section>
+    </div>
+  );
+}
+
+// ============ F3: e-mail confirmation for company recruiters ============
+function VerifyEmailStep({ user, onVerified, onLogout }) {
+  const [code, setCode] = useStateP('');
+  const [busy, setBusy] = useStateP(false);
+  const [error, setError] = useStateP('');
+  const [info, setInfo] = useStateP('');
+  const [locked, setLocked] = useStateP(false); // expired or attempt limit: only a new code helps
+  const [resendLeft, setResendLeft] = useCountdown(RESEND_SECONDS);
+  const [resending, setResending] = useStateP(false);
+
+  const submit = async (value) => {
+    const c = value || code;
+    if (busy || locked) return;
+    if (c.length !== CODE_LENGTH) { setError('Wpisz wszystkie 6 cyfr kodu.'); return; }
+    setBusy(true); setError(''); setInfo('');
+    const res = await window.NSApi.post('/api/recruiting/verify-email/', { code: c });
+    setBusy(false);
+    if (res.ok) { onVerified(res.data && res.data.user); return; }
+    const err = res.error;
+    if (err.code === 'code_expired') { setLocked(true); setError('Kod wygasł. Wyślij nowy kod.'); }
+    else if (err.code === 'too_many_attempts' || err.kind === 'rate_limit') { setLocked(true); setError('Przekroczono limit prób. Wyślij nowy kod.'); }
+    else if (err.code === 'invalid_code') { setCode(''); setError(err.message || 'Nieprawidłowy kod.'); }
+    else setError(err.message);
+  };
+
+  const resend = async () => {
+    if (resending || resendLeft > 0) return;
+    setResending(true); setError(''); setInfo('');
+    const res = await window.NSApi.post('/api/recruiting/resend-code/', {});
+    setResending(false);
+    if (res.ok) {
+      setLocked(false); setCode('');
+      setResendLeft((res.data && res.data.resend_available_in) || RESEND_SECONDS);
+      setInfo(`Wysłaliśmy nowy kod na ${user.email}.`);
+      return;
+    }
+    if (res.error.kind === 'rate_limit') setResendLeft(res.error.retryAfter || RESEND_SECONDS);
+    setError(res.error.message);
+  };
+
+  return (
+    <div className="ob-page">
+      <header className="ob-head">
+        <Logo size={24} />
+        <button type="button" className="link-btn" style={{ color: 'var(--muted)', fontWeight: 500 }} onClick={onLogout}>Wyloguj</button>
+      </header>
+      <div className="ob-shell verify-shell">
+        <div className="col gap-8">
+          <span className="mono ob-step">Konto firmowe · krok 2 z 3</span>
+          <h1 style={{ fontSize: 36, fontWeight: 700, lineHeight: 1.1 }}>Potwierdź adres e-mail</h1>
+          <p className="muted" style={{ fontSize: 16 }}>
+            Wysłaliśmy 6-cyfrowy kod na <strong style={{ color: 'var(--ink)' }}>{user.email}</strong>. Kod jest ważny 15 minut.
+          </p>
+        </div>
+        <form className="card card-lg" style={{ gap: 16 }} onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
+          <div className="field">
+            <span className="field-label">Kod z e-maila</span>
+            <CodeInput value={code} onChange={(v) => { setCode(v); if (!locked) setError(''); }} onComplete={submit}
+              invalid={!!error && !locked} disabled={busy || locked} autoFocus idPrefix="verify-code" />
+            {window.NSApi.isMock && <span className="field-hint">Tryb demo: kod 123456 (000000 — kod wygasł).</span>}
+          </div>
+          {info && !error && <div className="pending-banner" role="status">{info}</div>}
+          {error && <div key={error} className="auth2-error" role="alert">{error}</div>}
+          <button type="submit" className={`btn btn-primary ${busy ? 'is-busy' : ''}`} style={{ height: 48 }} disabled={busy || locked || code.length !== CODE_LENGTH}>
+            {busy ? 'Sprawdzanie…' : 'Potwierdź'}
+          </button>
+          <div className="row gap-8" style={{ justifyContent: 'center', fontSize: 13 }}>
+            <span className="muted">Nie dostałeś kodu?</span>
+            {resendLeft > 0
+              ? <span className="muted" aria-live="polite">Wyślij ponownie za {fmtCountdown(resendLeft)}</span>
+              : <button type="button" className="link-btn" style={{ fontSize: 13 }} disabled={resending} onClick={resend}>
+                  {resending ? 'Wysyłanie…' : 'Wyślij nowy kod'}
+                </button>}
+          </div>
+        </form>
+        <p className="hint">Sprawdź też folder spam. Po potwierdzeniu poszukamy ofert {user.recruiter && user.recruiter.company_name ? `firmy ${user.recruiter.company_name}` : 'Twojej firmy'}.</p>
+      </div>
     </div>
   );
 }
@@ -476,4 +839,4 @@ function OnboardingPage({ profile, onSave, onSkip }) {
   );
 }
 
-Object.assign(window, { LoginPage, OnboardingPage, EXP_LEVELS, FORMAT_OPTS, SKILL_CATALOG });
+Object.assign(window, { LoginPage, VerifyEmailStep, CodeInput, OnboardingPage, EXP_LEVELS, FORMAT_OPTS, SKILL_CATALOG });

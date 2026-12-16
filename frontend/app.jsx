@@ -1,4 +1,4 @@
-/* global React, ReactDOM, Icon, LoginPage, OnboardingPage, HomePage, SearchPage, ProfilePage, SavedPage, SettingsPage, InvitationsPage, CompanyProfilePage, CompanyJobsPage, CandidatesPage, RecommendationsFeed, Sidebar, EmployerSidebar, JobPage, Toast, ErrorState, ErrorBoundary, Loader, JOBS, STATUS, useJobStatuses, relTime, profileCompleteness */
+/* global React, ReactDOM, Icon, LoginPage, OnboardingPage, HomePage, SearchPage, ProfilePage, SavedPage, SettingsPage, InvitationsPage, CompanyProfilePage, CompanyJobsPage, CandidatesPage, RecommendationsFeed, Sidebar, EmployerSidebar, VerifyEmailStep, JobPage, Toast, ErrorState, ErrorBoundary, Loader, JOBS, STATUS, useJobStatuses, relTime, profileCompleteness */
 const { useState, useEffect, useMemo, useCallback, useRef } = React;
 
 const SESSION_EXPIRED = 'Sesja wygasła. Zaloguj się ponownie.';
@@ -7,6 +7,12 @@ const SESSION_EXPIRED = 'Sesja wygasła. Zaloguj się ponownie.';
 const AUTH_ROUTES = ['login', 'register', 'reset-password', 'verify-email'];
 const readHashRoute = () => decodeURIComponent(window.location.hash.replace(/^#\/?/, '')).split('?')[0].replace(/\/+$/, '');
 const routeBase = (route) => String(route || '').split('/')[0];
+// 'recruiter' is the new contract; 'employer' is the legacy employer account (back-compat).
+const isRecruiterType = (u) => !!u && ['recruiter', 'employer'].includes(u.account_type);
+// Company recruiters must confirm the e-mail code (F3) before they see the cabinet.
+const needsEmailCode = (u) => !!u && u.account_type === 'recruiter' && !!u.recruiter && u.recruiter.kind === 'company' && u.recruiter.email_verified === false;
+// Deep link opened while logged out: remembered here and used after login.
+let deepLinkRoute = (() => { const r = readHashRoute(); return r && !AUTH_ROUTES.includes(routeBase(r)) ? r : ''; })();
 // Write the route into the address bar; replace instead of push when coming from an auth screen or nothing.
 function writeHashRoute(route, { replace = false } = {}) {
   const target = `#/${route}`;
@@ -62,6 +68,10 @@ function App() {
   const [authError, setAuthError] = useState(false);
   const [authNotice, setAuthNotice] = useState('');
   const [authAttempt, setAuthAttempt] = useState(0);
+  const [authRoute, setAuthRoute] = useState(() => {
+    const base = routeBase(readHashRoute());
+    return ['register', 'reset-password'].includes(base) ? base : 'login';
+  });
   const [page, setPage] = useState('search');
   const [feedOpen, setFeedOpen] = useState(false);
   const [toast, setToast] = useState({ msg: '', actionLabel: '', action: null });
@@ -97,6 +107,7 @@ function App() {
   const initialRouteFor = (u) => {
     const fromHash = readHashRoute();
     if (fromHash && !AUTH_ROUTES.includes(routeBase(fromHash))) return fromHash;
+    if (deepLinkRoute) { const r = deepLinkRoute; deepLinkRoute = ''; return r; }
     return u.account_type === 'employer' ? 'jobs' : 'search';
   };
 
@@ -159,7 +170,7 @@ function App() {
           setSearchQuery(pref.query || '');
           setProfile(prev => ({ ...prev, searchPreference: pref }));
         }
-        setNeedsOnboarding(meData.account_type !== 'employer' && !meData.onboarding_done);
+        setNeedsOnboarding(!isRecruiterType(meData) && !meData.onboarding_done);
       } catch (err) {
         setAuthError(true);
       } finally {
@@ -334,6 +345,7 @@ function App() {
     setAuthNotice(typeof notice === 'string' ? notice : 'Wylogowano.');
     setUser(null);
     setPage('search');
+    setAuthRoute('login');
     writeHashRoute('login', { replace: true });
     setEmployerProfile(null);
     setCandidateJob(null);
@@ -374,13 +386,22 @@ function App() {
   // Keep page state and the address bar in sync, so reload and back/forward work.
   const userRef = useRef(null);
   userRef.current = user;
+  const verifyPending = needsEmailCode(user);
   useEffect(() => {
-    if (user && !needsOnboarding) writeHashRoute(page);
-  }, [page, user?.id, needsOnboarding]);
+    if (authLoading) return;
+    if (!user) writeHashRoute(authRoute, { replace: true });
+    else if (verifyPending) writeHashRoute('verify-email', { replace: true });
+    else if (!needsOnboarding) writeHashRoute(page);
+  }, [page, user?.id, needsOnboarding, authLoading, authRoute, verifyPending]);
   useEffect(() => {
     const onRoute = () => {
       const route = readHashRoute();
-      if (!userRef.current || !route || AUTH_ROUTES.includes(routeBase(route))) return;
+      if (!userRef.current) {
+        const base = routeBase(route);
+        setAuthRoute(['register', 'reset-password'].includes(base) ? base : 'login');
+        return;
+      }
+      if (!route || AUTH_ROUTES.includes(routeBase(route))) return;
       setJobCtx(null);
       setCandidateJob(null);
       setPage(prev => (prev === route ? prev : route));
@@ -476,7 +497,7 @@ function App() {
     setPage(initialRouteFor(userData));
     setCandidateJob(null);
 
-    if (userData.account_type !== 'employer' && !userData.isDevMock) {
+    if (!isRecruiterType(userData) && !userData.isDevMock) {
       setProfile(prev => ({
         ...prev,
         role: userData.role || prev.role,
@@ -496,7 +517,7 @@ function App() {
       setProfile(prev => ({ ...prev, searchPreference: pref }));
     }
 
-    setNeedsOnboarding(userData.account_type !== 'employer' && !userData.onboarding_done && !userData.isDevMock);
+    setNeedsOnboarding(!isRecruiterType(userData) && !userData.onboarding_done && !userData.isDevMock);
   };
 
   const handleSaveOnboarding = (p) => {
@@ -644,7 +665,8 @@ function App() {
   if (!user) {
     return (
       <>
-        <LoginPage onLogin={handleLogin} notice={authNotice} onNoticeSeen={() => setAuthNotice('')} />
+        <LoginPage onLogin={handleLogin} notice={authNotice} onNoticeSeen={() => setAuthNotice('')}
+          route={authRoute} onRoute={(r) => { setAuthRoute(r); writeHashRoute(r); }} />
         {SHOW_DEV_TOOLS && (
           <DevJump
             onLogin={() => handleLogin({ name: 'Dev User', email: 'dev@nextstep.local', isDevMock: true })}
@@ -652,6 +674,18 @@ function App() {
           />
         )}
       </>
+    );
+  }
+
+  if (verifyPending) {
+    return (
+      <VerifyEmailStep user={user} onLogout={() => handleLogout('Wylogowano.')}
+        onVerified={(fresh) => {
+          const recruiter = { ...(user.recruiter || {}), ...((fresh && fresh.recruiter) || {}), email_verified: true };
+          handleUserPatch({ ...(fresh || {}), recruiter });
+          setPage('company-jobs');
+          showToast('Adres e-mail potwierdzony. Szukamy ofert Twojej firmy.');
+        }} />
     );
   }
 

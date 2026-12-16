@@ -835,3 +835,36 @@ button.card:active { transform: scale(.99); }
 }
 .co-logo-img { background: #FFFFFF; border: 1px solid var(--hair); overflow: hidden; }
 .co-logo-img img { width: 100%; height: 100%; object-fit: contain; padding: 6px; box-sizing: border-box; display: block; }
+
+/* ============ Milestone 1: Auth F2 / F3 / F5 ============ */
+.email-hint {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 13px; color: var(--ink2); line-height: 1.4;
+  padding: 8px 12px; border-radius: 10px;
+  background: var(--mintTint); border: 1px solid var(--mintLine);
+}
+.field-error { font-size: 12px; color: var(--danger); line-height: 1.35; }
+.input[aria-invalid="true"], .textarea[aria-invalid="true"], select.input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.google-off {
+  position: absolute; inset: 0; opacity: 0; cursor: pointer; border: 0; background: transparent;
+}
+.verify-shell { max-width: 480px; }
+.code-input {
+  display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px;
+}
+.code-box {
+  height: 52px; width: 100%; box-sizing: border-box;
+  border-radius: 12px; border: 1.5px solid var(--ghostLine);
+  background: var(--surface); color: var(--ink);
+  font-family: var(--font-mono); font-size: 22px; font-weight: 600;
+  text-align: center; outline: none; transition: border-color .15s, background .15s;
+}
+.code-box:focus { border-color: var(--accent); background: var(--panel); }
+.code-box:disabled { opacity: .55; cursor: not-allowed; }
+.code-input.is-invalid .code-box { border-color: var(--danger); }
+@media (max-width: 420px) {
+  .code-input { gap: 6px; }
+  .code-box { height: 46px; font-size: 19px; }
+}
