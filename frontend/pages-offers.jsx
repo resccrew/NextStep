@@ -1,4 +1,4 @@
-/* global React, Icon, Loader, ErrorState, PageHead, relTime, plural */
+/* global React, Icon, Loader, ErrorState, PageHead, CandidateAvatar, relTime, plural */
 const { useState: useStateO, useEffect: useEffectO, useMemo: useMemoO, useCallback: useCallbackO } = React;
 
 const OFFER_STATUS = {
@@ -204,8 +204,8 @@ function RecruiterOffersPage({ user, draftCtx, onClearDraft, onOpenChat, onNav, 
           <section className="card card-lg" style={{ gap: 12 }} aria-label="Odbiorcy oferty">
             <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
               <h2 className="sec-title" style={{ margin: 0 }}>Odbiorcy ({checkedIds.length})</h2>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => onNav && onNav('talent-search')}>
-                <Icon.AI />Wybierz kandydatów z wyszukiwania AI
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => onNav && onNav('candidates')}>
+                <Icon.Users />Wybierz kandydatów
               </button>
             </div>
             {recipients.length === 0 ? (
@@ -219,6 +219,7 @@ function RecruiterOffersPage({ user, draftCtx, onClearDraft, onOpenChat, onNav, 
                   return (
                     <label key={c.id} className={`recipient-chip ${checked ? 'is-on' : ''}`}>
                       <input type="checkbox" checked={checked} onChange={() => toggleRecipient(c.id)} />
+                      <CandidateAvatar candidate={c} size={22} />
                       <span><strong>{c.display_name}</strong> · {c.role} ({c.match_percent}%)</span>
                     </label>
                   );
@@ -309,8 +310,8 @@ function RecruiterOffersPage({ user, draftCtx, onClearDraft, onOpenChat, onNav, 
                   onClick={() => setStatusFilter(t.id)}>{t.label}</button>
               ))}
             </div>
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => onNav && onNav('talent-search')}>
-              <Icon.AI />Znajdź kandydatów
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => onNav && onNav('candidates')}>
+              <Icon.Users />Przeglądaj kandydatów
             </button>
           </div>
 
@@ -325,8 +326,8 @@ function RecruiterOffersPage({ user, draftCtx, onClearDraft, onOpenChat, onNav, 
               <p className="muted" style={{ margin: 0, maxWidth: 480, lineHeight: 1.5 }}>
                 Zaznacz dopasowanych kandydatów w Wyszukiwaniu AI lub na liście kandydatów dla oferty i wyślij im spersonalizowaną propozycję.
               </p>
-              <button type="button" className="btn btn-primary" style={{ marginTop: 6 }} onClick={() => onNav && onNav('talent-search')}>
-                <Icon.AI />Wyszukaj kandydatów AI
+              <button type="button" className="btn btn-primary" style={{ marginTop: 6 }} onClick={() => onNav && onNav('candidates')}>
+                <Icon.Users />Przeglądaj kandydatów
               </button>
             </div>
           ) : (
@@ -337,19 +338,32 @@ function RecruiterOffersPage({ user, draftCtx, onClearDraft, onOpenChat, onNav, 
                 return (
                   <article key={o.id} className="card vac-card" data-offer-id={o.id}>
                     <div className="vac-card-head">
-                      <div className="col gap-4" style={{ minWidth: 0 }}>
-                        <div className="row gap-8" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
-                          <h3 className="vac-card-title">{o.title || 'Oferta współpracy'}</h3>
-                          <span className="vac-status">
-                            <span className="dot" style={{ background: st.color }}></span>
-                            {st.label}
-                          </span>
-                        </div>
-                        <div className="vac-meta">
-                          <strong>{o.candidate_name}</strong>
-                          {o.job_title && <><span>·</span><span>{o.job_title}</span></>}
-                          {o.terms && <><span>·</span><span>{o.terms}</span></>}
-                          {o.created_at && <><span>·</span><span>{relTime(o.created_at)}</span></>}
+                      <div className="row gap-12" style={{ alignItems: 'center', minWidth: 0, flex: 1 }}>
+                        <CandidateAvatar
+                          candidate={{
+                            id: o.candidate_id,
+                            display_name: o.candidate_name,
+                            is_anonymous: o.candidate_is_anonymous !== undefined ? o.candidate_is_anonymous : o.status !== 'accepted',
+                            avatar_url: o.candidate_avatar_url || null,
+                            avatar_variant: o.candidate_avatar_variant || null
+                          }}
+                          size={42}
+                          showBadge
+                        />
+                        <div className="col gap-4" style={{ minWidth: 0 }}>
+                          <div className="row gap-8" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
+                            <h3 className="vac-card-title">{o.title || 'Oferta współpracy'}</h3>
+                            <span className="vac-status">
+                              <span className="dot" style={{ background: st.color }}></span>
+                              {st.label}
+                            </span>
+                          </div>
+                          <div className="vac-meta">
+                            <strong>{o.candidate_name}</strong>
+                            {o.job_title && <><span>·</span><span>{o.job_title}</span></>}
+                            {o.terms && <><span>·</span><span>{o.terms}</span></>}
+                            {o.created_at && <><span>·</span><span>{relTime(o.created_at)}</span></>}
+                          </div>
                         </div>
                       </div>
                       <div className="row gap-8 vac-actions">
@@ -385,7 +399,12 @@ function RecruiterOffersPage({ user, draftCtx, onClearDraft, onOpenChat, onNav, 
               Wysłać ofertę do {selectedRecipients.length} {plural(selectedRecipients.length, 'kandydata', 'kandydatów', 'kandydatów')}?
             </h2>
             <div className="tags">
-              {selectedRecipients.map((r) => <span key={r.id} className="tag tag-hi">{r.display_name}</span>)}
+              {selectedRecipients.map((r) => (
+                <span key={r.id} className="tag tag-hi" style={{ paddingLeft: 5 }}>
+                  <CandidateAvatar candidate={r} size={20} />
+                  {r.display_name}
+                </span>
+              ))}
             </div>
             <div className="offer-preview-body">
               <div style={{ fontWeight: 700, marginBottom: 4 }}>{title}</div>

@@ -34,7 +34,11 @@ const Icon = {
   Edit: (p) => <svg width="14" height="14" {...svgBase} {...p}><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z" /></svg>,
   Trash: (p) => <svg width="14" height="14" {...svgBase} {...p}><path d="M3 6h18" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg>,
   Refresh: (p) => <svg width="14" height="14" {...svgBase} {...p}><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" /><path d="M16 16h5v5" /></svg>,
-  ListPlus: (p) => <svg width="16" height="16" {...svgBase} {...p}><path d="M11 12H3M16 6H3M16 18H3M18 9v6M21 12h-6" /></svg>
+  ListPlus: (p) => <svg width="16" height="16" {...svgBase} {...p}><path d="M11 12H3M16 6H3M16 18H3M18 9v6M21 12h-6" /></svg>,
+  Users: (p) => <svg width="16" height="16" {...svgBase} {...p}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>,
+  Star: ({ filled, ...p }) => <svg width="14" height="14" {...svgBase} fill={filled ? 'currentColor' : 'none'} {...p}><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" /></svg>,
+  ChevronLeft: (p) => <svg width="14" height="14" {...svgBase} {...p}><path d="m15 18-6-6 6-6" /></svg>,
+  ChevronRight: (p) => <svg width="14" height="14" {...svgBase} {...p}><path d="m9 18 6-6-6-6" /></svg>
 };
 
 // ============ Status helpers (DESIGN.md §2 — application status colors, lighter tints on dark) ============
@@ -132,6 +136,189 @@ function Avatar({ name = 'AB', size = 36 }) {
   return <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.36 }}>{initials}</span>;
 }
 
+// ============ Candidate Avatar (photo / editorial SVG portrait / privacy-safe anonymous avatar) ============
+const CAND_AVATAR_PALETTES = [
+  { bg1: '#D6F5DC', bg2: '#A8EBB6', shirt: '#155E35', accent: '#2DBE49', anonFg: '#155E35' },
+  { bg1: '#DBEAFE', bg2: '#BFDBFE', shirt: '#1E40AF', accent: '#3B82F6', anonFg: '#1E3A8A' },
+  { bg1: '#EDE9FE', bg2: '#DDD6FE', shirt: '#5B21B6', accent: '#7C3AED', anonFg: '#4C1D95' },
+  { bg1: '#FCE7F3', bg2: '#FBCFE8', shirt: '#9D174D', accent: '#DB2777', anonFg: '#831843' },
+  { bg1: '#FEF3C7', bg2: '#FDE68A', shirt: '#92400E', accent: '#D97706', anonFg: '#78350F' },
+  { bg1: '#CCFBF1', bg2: '#99F6E4', shirt: '#115E59', accent: '#0D9488', anonFg: '#134E4A' },
+  { bg1: '#FFE4E6', bg2: '#FECDD3', shirt: '#9F1239', accent: '#E11D48', anonFg: '#881337' },
+  { bg1: '#E0E7FF', bg2: '#C7D2FE', shirt: '#3730A3', accent: '#4F46E5', anonFg: '#312E81' }
+];
+const CAND_SKINS = ['#F6D2B8', '#EAB896', '#D99B72', '#F3C7A9', '#C68459'];
+const CAND_HAIRS = ['#1F2421', '#4A3123', '#6E472B', '#2B303A', '#8C5A2B', '#161A1D'];
+
+function hashSeed(input) {
+  return Array.from(String(input || '0')).reduce((s, ch) => (s * 31 + ch.charCodeAt(0)) >>> 0, 17);
+}
+
+function CandidateAvatar({ candidate, name, id, avatarUrl, isAnonymous, size = 48, showBadge = false, className = '' }) {
+  const c = candidate || {};
+  const anon = isAnonymous !== undefined ? !!isAnonymous : !!c.is_anonymous;
+  const displayName = name || c.display_name || c.name || 'Kandydat';
+  const url = avatarUrl !== undefined ? avatarUrl : (c.avatar_url || '');
+  const variant = c.avatar_variant || null;
+  const seed = hashSeed(id || c.id || c.candidate_id || displayName);
+
+  const [broken, setBroken] = React.useState(false);
+  React.useEffect(() => { setBroken(false); }, [url]);
+
+  const palIdx = (variant && typeof variant.palette === 'number') ? variant.palette % CAND_AVATAR_PALETTES.length : seed % CAND_AVATAR_PALETTES.length;
+  const pal = CAND_AVATAR_PALETTES[palIdx];
+  const uid = `ca-${seed}-${size}`;
+
+  const renderBadge = () => {
+    if (!showBadge || size < 36) return null;
+    if (anon) {
+      return (
+        <span className="cand-avatar-badge is-anon" title="Profil anonimowy — dane ukryte do akceptacji oferty" aria-hidden="true">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z" />
+          </svg>
+        </span>
+      );
+    }
+    if (c.source === 'applied' || c.certificate_grade) {
+      return (
+        <span className="cand-avatar-badge is-verified" title={c.source === 'applied' ? 'Bezpośrednia aplikacja — profil otwarty' : `Certyfikat ${c.certificate_grade}`} aria-hidden="true">
+          <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M20 6 9 17l-5-5" />
+          </svg>
+        </span>
+      );
+    }
+    return null;
+  };
+
+  // Real photo when revealed and URL is available
+  if (!anon && url && !broken) {
+    return (
+      <span className={`cand-avatar ${className}`} style={{ width: size, height: size }}>
+        <span className="cand-avatar-frame">
+          <img src={url} alt={displayName} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+        </span>
+        {renderBadge()}
+      </span>
+    );
+  }
+
+  // Privacy-safe stylized avatar for anonymous candidates (distinct per candidate, never exposes appearance)
+  if (anon) {
+    const numMatch = /#(\d+)/.exec(displayName);
+    const shortTag = numMatch ? `#${numMatch[1].slice(-2)}` : '';
+    const ringRot = (seed % 6) * 30;
+    return (
+      <span className={`cand-avatar is-anon ${className}`} style={{ width: size, height: size }} aria-hidden="true">
+        <span className="cand-avatar-frame">
+          <svg viewBox="0 0 64 64" width="100%" height="100%" focusable="false">
+            <defs>
+              <linearGradient id={uid} x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor={pal.bg1} />
+                <stop offset="100%" stopColor={pal.bg2} />
+              </linearGradient>
+            </defs>
+            <rect width="64" height="64" fill={`url(#${uid})`} />
+            <circle cx="52" cy="12" r="18" fill={pal.accent} opacity="0.14" transform={`rotate(${ringRot} 32 32)`} />
+            <circle cx="12" cy="54" r="16" fill={pal.shirt} opacity="0.1" />
+            {/* Minimalist frosted person silhouette */}
+            <circle cx="32" cy="24" r="10.5" fill={pal.anonFg} opacity="0.82" />
+            <path d="M13 58c1.8-11 9.5-17 19-17s17.2 6 19 17" fill={pal.anonFg} opacity="0.82" />
+            {shortTag && size >= 40 && (
+              <text x="32" y="54" textAnchor="middle" fill="#FFFFFF" opacity="0.9"
+                fontFamily="var(--font-mono), monospace" fontWeight="700" fontSize="9.5">{shortTag}</text>
+            )}
+          </svg>
+        </span>
+        {renderBadge()}
+      </span>
+    );
+  }
+
+  // Editorial illustrated portrait for revealed candidates
+  const skin = CAND_SKINS[((variant && variant.skin) ?? (seed >> 2)) % CAND_SKINS.length];
+  const hair = CAND_HAIRS[((variant && variant.hairColor) ?? (seed >> 4)) % CAND_HAIRS.length];
+  const hairStyle = ((variant && variant.hairStyle) ?? (seed >> 6)) % 5; // 0: short, 1: bob, 2: wavy long, 3: side-part, 4: curly/top
+  const glasses = variant && typeof variant.glasses === 'boolean' ? variant.glasses : (seed % 4 === 0);
+
+  return (
+    <span className={`cand-avatar ${className}`} style={{ width: size, height: size }} aria-hidden="true">
+      <span className="cand-avatar-frame">
+        <svg viewBox="0 0 64 64" width="100%" height="100%" focusable="false">
+          <defs>
+            <linearGradient id={uid} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor={pal.bg1} />
+              <stop offset="100%" stopColor={pal.bg2} />
+            </linearGradient>
+          </defs>
+          <rect width="64" height="64" fill={`url(#${uid})`} />
+          <circle cx="54" cy="12" r="16" fill="#FFFFFF" opacity="0.32" />
+
+          {/* Back hair layer for longer styles */}
+          {hairStyle === 1 && (
+            <path d="M17 27c0-10 6.5-16 15-16s15 6 15 16v14c0 3-2.5 5-5 5H22c-2.5 0-5-2-5-5V27z" fill={hair} />
+          )}
+          {hairStyle === 2 && (
+            <path d="M16 27c0-10.5 7-16.5 16-16.5S48 16.5 48 27v20c0 2-2 4-4 4H20c-2 0-4-2-4-4V27z" fill={hair} />
+          )}
+
+          {/* Shoulders & sweater/shirt */}
+          <path d="M10 64c2-13.5 10.5-20 22-20s20 6.5 22 20H10z" fill={pal.shirt} />
+          <path d="M24 44.5c2.2 3.2 5 4.8 8 4.8s5.8-1.6 8-4.8" fill="none" stroke="#FFFFFF" strokeOpacity="0.32" strokeWidth="2.2" strokeLinecap="round" />
+
+          {/* Neck & head */}
+          <rect x="27.5" y="36" width="9" height="10" rx="4.5" fill={skin} />
+          <ellipse cx="32" cy="27.5" rx="11.2" ry="12.6" fill={skin} />
+
+          {/* Subtle ears */}
+          <circle cx="20.8" cy="28.5" r="2.3" fill={skin} />
+          <circle cx="43.2" cy="28.5" r="2.3" fill={skin} />
+
+          {/* Hair front layer */}
+          {hairStyle === 0 && (
+            <path d="M20.5 25c.4-7.8 5.2-12.5 11.8-12.5 6.4 0 11 4.4 11.3 12.2-1.8-3.4-5.5-5.2-11.2-5.2-5.8 0-9.6 1.8-11.9 5.5z" fill={hair} />
+          )}
+          {hairStyle === 1 && (
+            <path d="M20.2 26c.5-7.8 5.2-12.5 11.8-12.5 6.6 0 11.3 4.7 11.8 12.5-2.6-4.2-7.8-6-11.8-6-4 0-9.2 1.8-11.8 6z" fill={hair} />
+          )}
+          {hairStyle === 2 && (
+            <path d="M20 25.5c.8-7.5 5.4-12 12-12 6.6 0 11.2 4.5 12 12-3.5-3.2-7.2-4.6-12-4.6-4.8 0-8.5 1.4-12 4.6z" fill={hair} />
+          )}
+          {hairStyle === 3 && (
+            <path d="M20.4 25.2c.2-8.2 5.6-13.2 12.6-12.8 6 .4 10.4 4.8 10.6 12.2-2.6-4.2-6.8-4.5-10.8-5.4-4.2-.9-8.8.8-12.4 6z" fill={hair} />
+          )}
+          {hairStyle === 4 && (
+            <g fill={hair}>
+              <circle cx="23.5" cy="18.5" r="4.6" />
+              <circle cx="29" cy="15.5" r="5" />
+              <circle cx="35.5" cy="15.5" r="5" />
+              <circle cx="40.5" cy="18.8" r="4.5" />
+              <circle cx="21" cy="23" r="3.4" />
+              <circle cx="43" cy="23" r="3.4" />
+            </g>
+          )}
+
+          {/* Facial features (minimalist editorial) */}
+          <circle cx="27.8" cy="28" r="1.45" fill="#1A1D1B" />
+          <circle cx="36.2" cy="28" r="1.45" fill="#1A1D1B" />
+          <path d="M28.6 33.4c1.9 1.7 4.9 1.7 6.8 0" fill="none" stroke="#1A1D1B" strokeOpacity="0.65" strokeWidth="1.5" strokeLinecap="round" />
+
+          {/* Optional minimalist glasses */}
+          {glasses && (
+            <g fill="none" stroke="#1A1D1B" strokeOpacity="0.72" strokeWidth="1.4">
+              <rect x="23.4" y="25.2" width="7.6" height="5.6" rx="2.4" />
+              <rect x="33" y="25.2" width="7.6" height="5.6" rx="2.4" />
+              <path d="M31 27.8h2" />
+            </g>
+          )}
+        </svg>
+      </span>
+      {renderBadge()}
+    </span>
+  );
+}
+
 // ============ Match column (big % + coverage bar) ============
 function MatchCol({ value }) {
   return (
@@ -212,29 +399,32 @@ function EmployerSidebar({ page, onNav, user, company, hasCompanyVacancies = tru
   if (isLegacy) {
     items.push({ id: 'jobs', label: 'Oferty firmy', icon: <Icon.Briefcase /> });
     items.push({ id: 'company', label: 'Profil firmy', icon: <Icon.Building /> });
-  } else if (isCompany && hasCompanyVacancies) {
-    items.push({ id: 'company-jobs', label: 'Oferty firmy', icon: <Icon.Briefcase />, badge: pendingClaims });
+  } else {
+    items.push({ id: 'candidates', label: 'Kandydaci', icon: <Icon.Users /> });
+    if (isCompany && hasCompanyVacancies) {
+      items.push({ id: 'company-jobs', label: 'Oferty firmy', icon: <Icon.Briefcase />, badge: pendingClaims });
+    }
   }
   items.push({ id: 'my-jobs', label: 'Własne oferty', icon: <Icon.ListPlus /> });
   if (!isLegacy) {
-    items.push({ id: 'talent-search', label: 'Wyszukiwanie AI', icon: <Icon.AI /> });
     items.push({ id: 'offers', label: 'Oferty wysłane', icon: <Icon.Send /> });
     items.push({ id: 'chat', label: 'Czat', icon: <Icon.Chat />, badge: unreadMessages });
   }
   items.push({ id: 'settings', label: 'Ustawienia', icon: <Icon.Settings /> });
 
   const st = company ? EMPLOYER_STATUS[company.status] : null;
+  const isActive = (id) => page === id || (id === 'candidates' && page === 'talent-search');
 
   return (
     <SidebarShell>
       <nav className="nav-list" aria-label="Nawigacja rekrutera">
         {items.map((it) =>
           <button key={it.id} type="button"
-            className={`nav-item ${page === it.id ? 'is-active' : ''}`}
-            aria-current={page === it.id ? 'page' : undefined}
+            className={`nav-item ${isActive(it.id) ? 'is-active' : ''}`}
+            aria-current={isActive(it.id) ? 'page' : undefined}
             onClick={() => onNav(it.id)}>
             {it.icon}{it.label}
-            {it.badge > 0 && <span className="cnt" aria-label={`${it.badge} do potwierdzenia`}>{it.badge}</span>}
+            {it.badge > 0 && <span className="cnt" aria-label={`${it.badge} oczekujących`}>{it.badge}</span>}
             {it.tag && !it.badge && <span className="nav-stage-tag">{it.tag}</span>}
           </button>
         )}
@@ -590,4 +780,4 @@ function Loader({ text, fullscreen }) {
   );
 }
 
-Object.assign(window, { Loader, CompanyLogo, useEscape, ErrorState, ErrorBoundary, Icon, Logo, Avatar, MatchCol, Sidebar, EmployerSidebar, EMPLOYER_STATUS, JobRow, JobPage, Toast, STATUS, STATUS_ORDER, relTime, splitSkills, normalizeSalary, formatPln, initialsOf, plural, profileCompleteness });
+Object.assign(window, { Loader, CompanyLogo, CandidateAvatar, useEscape, ErrorState, ErrorBoundary, Icon, Logo, Avatar, MatchCol, Sidebar, EmployerSidebar, EMPLOYER_STATUS, JobRow, JobPage, Toast, STATUS, STATUS_ORDER, relTime, splitSkills, normalizeSalary, formatPln, initialsOf, plural, profileCompleteness });

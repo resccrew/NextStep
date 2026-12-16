@@ -225,3 +225,15 @@ Screens: `design/` (light + `-ciemny` dark). Open them next to `frontend/support
 - **Zaproszenia:** each card says what the company sees after acceptance; side card with the visibility toggle and the AI sentence.
 - No emoji anywhere (replace `🔔` / `▶` glyphs in the current code with inline SVG).
 - **Light background = neutral grey** (no green tint), so the mint accent never fights the base. Mint lives only in accents.
+
+## 12. Ekran „Kandydaci” (panel rekrutera — lustro ekranu „Oferty”)
+
+Główny ekran rekrutera (`#/candidates`, górny punkt w `EmployerSidebar`, otwierany od razu po zalogowaniu — analogicznie do `Oferty` u kandydata). Łączy katalog kandydatów, wyszukiwanie AI po opisie (F10) oraz filtrowanie pod konkretną ofertę firmy lub własną (F13):
+
+1. **Żywy nagłówek statusu:** pulsująca zielona kropka (`live-dot`), podsumowanie „Dostępnych N kandydatów · M z dopasowaniem 80%+ · K aplikowało bezpośrednio” oraz szybki przełącznik kontekstu (Wszyscy kandydaci / wybrana oferta rekrutera).
+2. **Inteligentna wyszukiwarka + tryb:** pole wyszukiwania z podpowiedziami popularnych ról/technologii, przyciskiem czyszczenia i segmented control **Dopasowanie AI / Filtry klasyczne** z 1-liniowym objaśnieniem. W trybie AI rozpoznane kryteria (rola, poziom, lokalizacja, format, umiejętności) pokazują się jako edytowalne chipy pod polem.
+3. **Zakładki-kolekcje z licznikami:** `Wszyscy` · `Najlepsze 80%+` · `Aplikowali` · `Otwarci na oferty` · `Remote` · `Shortlista` (aktywna zakładka z dolną linią `--ink`).
+4. **Pasek filtrów z licznikami wewnątrz chipa:** poziom (`Junior / Mid / Senior / Lead`), format (`Zdalnie / Hybrydowo / Biuro`), min. `%` (`60%+ / 75%+ / 85%+`), przełącznik widoku **Szczegóły / Kompakt** (ukrywa linię umiejętności i podsumowanie AI), sortowanie (`Dopasowanie / Najnowsze / Poziom`) oraz rząd aktywnych filtrów z `Wyczyść filtry`.
+5. **Wiersz kandydata (lustro `JobRow`):** animowany niestandardowy checkbox, `CandidateAvatar` (48px okrągły awatar — zdjęcie `avatar_url` lub wektorowy portret dla ujawnionych profili oraz stylizowana sylwetka z tarczą prywatności dla profili anonimowych), `MatchCol` (% + pasek pokrycia), nazwa lub etykieta anonimowa + odznaki (`APLIKOWAŁ` / `OTWARTY NA OFERTY`, `CERTYFIKAT`, `NOWY`), meta-linia, umiejętności (`✓ ... · brak: ...`) i 1-liniowe `why` (w widoku `Szczegóły`), akcje **Shortlista** (gwiazdka), **Oferta**, **Profil** oraz `×` **Ukryj** z Toastem **Cofnij**.
+6. **Pływający pasek zaznaczenia masowego (`bulk-bar`):** wysuwa się sprężyście od dołu po zaznaczeniu 1+ kandydatów (stos awatarów `.avatar-stack`, `Wybrano N`, `Zaznacz wszystkich`, `Wyczyść`, główny przycisk miętowy `Utwórz ofertę (N)`).
+7. **Rozszerzony panel profilu (slide-over drawer — lustro `JobPage`):** nawigacja `N z M` · `‹ Poprzedni / Następny ›` oraz skróty `← / → / Esc`, sekcja „Dlaczego X% dopasowania” z paskiem pokrycia i listą wymagań, kontakt/CV z poszanowaniem anonimowości oraz przyklejona prawa kolumna akcji (`Wyślij ofertę AI`, `Otwórz czat`, `Shortlista`, status oferty, informacja o prywatności i `ai_disclaimer`).

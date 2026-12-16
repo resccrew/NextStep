@@ -1,4 +1,4 @@
-/* global React, Icon, Loader, ErrorState, PageHead, Avatar, relTime */
+/* global React, Icon, Loader, ErrorState, PageHead, Avatar, CandidateAvatar, relTime */
 const { useState: useStateC, useEffect: useEffectC, useRef: useRefC, useCallback: useCallbackC } = React;
 
 const CHAT_POLL_MS = 4000;
@@ -228,8 +228,8 @@ function ChatPage({ user, initialConvId = null, onUnreadChange, onNav, onToast }
           <p className="muted" style={{ margin: 0, maxWidth: 500, lineHeight: 1.55 }}>
             Wątek czatu tworzy się automatycznie w momencie wysłania oferty do kandydata.
           </p>
-          <button type="button" className="btn btn-primary" style={{ marginTop: 8 }} onClick={() => onNav && onNav('talent-search')}>
-            <Icon.AI />Znajdź kandydatów AI
+          <button type="button" className="btn btn-primary" style={{ marginTop: 8 }} onClick={() => onNav && onNav('candidates')}>
+            <Icon.Users />Przeglądaj kandydatów
           </button>
         </div>
       </>
@@ -257,7 +257,21 @@ function ChatPage({ user, initialConvId = null, onUnreadChange, onNav, onToast }
                 className={`chat-item ${active ? 'is-active' : ''}`}
                 data-conv-id={c.id}
                 onClick={() => { setActiveId(c.id); setMobileOpen(true); }}>
-                <Avatar name={c.peer_name || '?'} size={38} />
+                {isRecruiter ? (
+                  <CandidateAvatar
+                    candidate={{
+                      id: c.candidate_id,
+                      display_name: c.peer_name,
+                      is_anonymous: !!c.peer_is_anonymous,
+                      avatar_url: c.peer_avatar_url || null,
+                      avatar_variant: c.peer_avatar_variant || null
+                    }}
+                    size={38}
+                    showBadge
+                  />
+                ) : (
+                  <Avatar name={c.peer_name || '?'} size={38} />
+                )}
                 <div className="chat-item-body">
                   <div className="chat-item-top">
                     <strong className="chat-peer">{c.peer_name}</strong>
@@ -284,7 +298,21 @@ function ChatPage({ user, initialConvId = null, onUnreadChange, onNav, onToast }
                 <button type="button" className="btn btn-ghost btn-sm chat-back-btn" onClick={() => setMobileOpen(false)}>
                   <Icon.ArrowLeft />Rozmowy
                 </button>
-                <Avatar name={activeConv.peer_name || '?'} size={34} />
+                {isRecruiter ? (
+                  <CandidateAvatar
+                    candidate={{
+                      id: activeConv.candidate_id,
+                      display_name: activeConv.peer_name,
+                      is_anonymous: !!activeConv.peer_is_anonymous,
+                      avatar_url: activeConv.peer_avatar_url || null,
+                      avatar_variant: activeConv.peer_avatar_variant || null
+                    }}
+                    size={36}
+                    showBadge
+                  />
+                ) : (
+                  <Avatar name={activeConv.peer_name || '?'} size={34} />
+                )}
                 <div className="col" style={{ minWidth: 0 }}>
                   <strong style={{ fontSize: 15 }}>{activeConv.peer_name}</strong>
                   <span className="muted" style={{ fontSize: 12 }}>

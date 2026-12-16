@@ -1,4 +1,4 @@
-/* global React, ReactDOM, Icon, LoginPage, OnboardingPage, HomePage, SearchPage, ProfilePage, SavedPage, SettingsPage, InvitationsPage, CompanyProfilePage, CompanyJobsPage, CandidatesPage, RecommendationsFeed, Sidebar, EmployerSidebar, VerifyEmailStep, Stage2Stub, MyJobsPage, RecruiterCompanyJobsPage, TalentSearchPage, JobCandidatesPage, RecruiterOffersPage, CandidateOffersPage, ChatPage, JobPage, Toast, ErrorState, ErrorBoundary, Loader, JOBS, STATUS, useJobStatuses, relTime, profileCompleteness */
+/* global React, ReactDOM, Icon, LoginPage, OnboardingPage, HomePage, SearchPage, ProfilePage, SavedPage, SettingsPage, InvitationsPage, CompanyProfilePage, CompanyJobsPage, CandidatesPage, CandidatesCatalogPage, RecommendationsFeed, Sidebar, EmployerSidebar, VerifyEmailStep, Stage2Stub, MyJobsPage, RecruiterCompanyJobsPage, TalentSearchPage, JobCandidatesPage, RecruiterOffersPage, CandidateOffersPage, ChatPage, JobPage, Toast, ErrorState, ErrorBoundary, Loader, JOBS, STATUS, useJobStatuses, relTime, profileCompleteness */
 const { useState, useEffect, useMemo, useCallback, useRef } = React;
 
 const SESSION_EXPIRED = 'Sesja wygasła. Zaloguj się ponownie.';
@@ -10,13 +10,11 @@ const routeBase = (route) => String(route || '').split('/')[0];
 // 'recruiter' is the new contract; 'employer' is the legacy employer account (back-compat).
 const isRecruiterType = (u) => !!u && ['recruiter', 'employer'].includes(u.account_type);
 const CANDIDATE_ROUTES = ['home', 'search', 'saved', 'invitations', 'my-jobs', 'chat', 'profile', 'settings'];
-const RECRUITER_ROUTES = ['company-jobs', 'jobs', 'company', 'my-jobs', 'talent-search', 'offers', 'chat', 'settings'];
+const RECRUITER_ROUTES = ['candidates', 'company-jobs', 'jobs', 'company', 'my-jobs', 'talent-search', 'offers', 'chat', 'settings'];
 const defaultRouteFor = (u) => {
   if (!u) return 'search';
   if (u.account_type === 'employer') return 'jobs';
-  if (u.account_type === 'recruiter') {
-    return u.recruiter && u.recruiter.kind === 'company' ? 'company-jobs' : 'my-jobs';
-  }
+  if (u.account_type === 'recruiter') return 'candidates';
   return 'search';
 };
 // Company recruiters must confirm the e-mail code (F3) before they see the cabinet.
@@ -36,8 +34,8 @@ const SHOW_DEV_TOOLS = new URLSearchParams(window.location.search).has('dev');
 const PAGE_TITLES = {
   home: 'Home', search: 'Oferty', saved: 'Aplikacje', invitations: 'Zaproszenia', profile: 'Profil',
   settings: 'Ustawienia', jobs: 'Oferty firmy', company: 'Profil firmy',
-  'company-jobs': 'Oferty firmy', 'my-jobs': 'Własne oferty',
-  'talent-search': 'Wyszukiwanie AI', offers: 'Oferty wysłane', chat: 'Czat'
+  candidates: 'Kandydaci', 'company-jobs': 'Oferty firmy', 'my-jobs': 'Własne oferty',
+  'talent-search': 'Kandydaci', offers: 'Oferty wysłane', chat: 'Czat'
 };
 
 const WORK_MODE_LABEL = { remote: 'Zdalnie', hybrid: 'Hybrydowo', office: 'Biuro' };
@@ -461,10 +459,21 @@ function App() {
   const isIndependentRecruiter = user?.account_type === 'recruiter' && user?.recruiter?.kind === 'independent';
 
   useEffect(() => {
-    if (!isCompanyRecruiter) return;
+    if (!isCompanyRecruiter || !user || user.isDevMock) return;
     const rec = user.recruiter || {};
     const scraping = rec.company_scrape_status === 'pending' || rec.company_scrape_status === 'in_progress';
     setCompanyMeta((prev) => ({ ...prev, hasVacancies: scraping ? true : rec.has_vacancies !== false }));
+    window.NSApi.get('/api/recruiting/company-jobs/status/')
+      .then((res) => {
+        if (!res.ok || !res.data) return;
+        const st = res.data.status;
+        const stillScanning = st === 'pending' || st === 'in_progress';
+        setCompanyMeta({
+          hasVacancies: stillScanning || res.data.has_vacancies !== false,
+          pendingClaims: Number(res.data.pending_claims) || 0
+        });
+      })
+      .catch(() => {});
   }, [user?.id, isCompanyRecruiter, user?.recruiter?.has_vacancies, user?.recruiter?.company_scrape_status]);
 
   // F4: role-based route guard (soft redirect + toast).
@@ -798,7 +807,15 @@ function App() {
         onDone={() => setToast({ msg: '', actionLabel: '', action: null })} />
     );
     let employerContent;
-    if (page === 'company' && isLegacyEmployer) {
+    if (candidateJob) {
+      employerContent = isLegacyEmployer
+        ? <CandidatesPage job={candidateJob} fetchWithAuth={fetchWithAuth}
+            onToast={showToast} onBack={() => { setCandidateJob(null); window.scrollTo(0, 0); }} />
+        : <JobCandidatesPage user={user} job={candidateJob} onToast={showToast}
+            onBack={() => { setCandidateJob(null); window.scrollTo(0, 0); }}
+            onCreateOffer={(ctx) => { setOfferDraftCtx(ctx); goRecruiter('offers'); }}
+            onOpenChat={(convId) => { setActiveConvId(convId); goRecruiter('chat'); }} />;
+    } else if (page === 'company' && isLegacyEmployer) {
       employerContent = <CompanyProfilePage company={employerProfile} loading={employerLoading}
         fetchWithAuth={fetchWithAuth} onCreated={setEmployerProfile} onToast={showToast} />;
     } else if (page === 'settings') {
@@ -809,9 +826,10 @@ function App() {
         ? <MyJobsPage user={user} onToast={showToast}
             onOpenCandidates={(j) => { setCandidateJob(j); window.scrollTo(0, 0); }} />
         : <Stage2Stub title="Własne oferty" description="Zarządzanie własnymi ofertami pracy." />;
-    } else if (page === 'talent-search') {
-      employerContent = <TalentSearchPage onToast={showToast}
-        onCreateOffer={(ctx) => { setOfferDraftCtx(ctx); goRecruiter('offers'); }} />;
+    } else if (page === 'candidates' || page === 'talent-search') {
+      employerContent = <CandidatesCatalogPage user={user} initialMode="ai" onToast={showToast}
+        onCreateOffer={(ctx) => { setOfferDraftCtx(ctx); goRecruiter('offers'); }}
+        onOpenChat={(convId) => { setActiveConvId(convId); goRecruiter('chat'); }} />;
     } else if (page === 'offers') {
       employerContent = <RecruiterOffersPage user={user} draftCtx={offerDraftCtx}
         onClearDraft={() => setOfferDraftCtx(null)}
@@ -820,13 +838,6 @@ function App() {
     } else if (page === 'chat') {
       employerContent = <ChatPage user={user} initialConvId={activeConvId}
         onUnreadChange={setUnreadMessages} onNav={goRecruiter} onToast={showToast} />;
-    } else if (candidateJob) {
-      employerContent = isLegacyEmployer
-        ? <CandidatesPage job={candidateJob} fetchWithAuth={fetchWithAuth}
-            onToast={showToast} onBack={() => { setCandidateJob(null); window.scrollTo(0, 0); }} />
-        : <JobCandidatesPage job={candidateJob} onToast={showToast}
-            onBack={() => { setCandidateJob(null); window.scrollTo(0, 0); }}
-            onCreateOffer={(ctx) => { setOfferDraftCtx(ctx); goRecruiter('offers'); }} />;
     } else if (isCompanyRecruiter) {
       employerContent = typeof RecruiterCompanyJobsPage !== 'undefined'
         ? <RecruiterCompanyJobsPage user={user} onToast={showToast} onNav={goRecruiter}
