@@ -948,3 +948,31 @@ button.card:active { transform: scale(.99); }
 @media (max-width: 720px) {
   .vac-grid-2, .vac-grid-3 { grid-template-columns: 1fr; }
 }
+
+/* ============ Milestone 1: Company jobs, scraping & claims (F6-F9) ============ */
+.scrape-card { align-items: center; gap: 16px; }
+.scrape-steps {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 16px;
+  font-size: 13px; color: var(--muted);
+}
+.scrape-step { display: inline-flex; align-items: center; gap: 7px; }
+.scrape-step.is-done { color: var(--ink2); font-weight: 500; }
+.scrape-step.is-now { color: var(--ink); font-weight: 600; }
+.sec-title { font-size: 16px; font-weight: 700; color: var(--ink); }
+.source-badge {
+  display: inline-flex; align-items: center; font-family: var(--font-mono);
+  font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px;
+  background: var(--surface2); color: var(--ink2);
+}
+.source-badge.is-protocol { background: var(--mintSoft); color: var(--accent); }
+.source-badge.is-praca { background: var(--surface2); color: var(--ink); border: 1px solid var(--ghostLine); }
+.new-pill {
+  display: inline-flex; align-items: center;
+  font-size: 11px; font-weight: 700; letter-spacing: .02em;
+  padding: 2px 8px; border-radius: 999px;
+  background: var(--accentFill); color: var(--onAccent);
+}
+.claim-card { gap: 12px; }
+.claim-card.is-new, .vac-card.is-new {
+  border-color: var(--mintLine); background: var(--mintTint);
+}

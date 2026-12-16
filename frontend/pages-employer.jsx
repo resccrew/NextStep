@@ -1,4 +1,4 @@
-/* global React, Icon, Loader, EMPLOYER_STATUS, PageHead, MatchCol, plural */
+/* global React, Icon, Loader, ErrorState, EMPLOYER_STATUS, PageHead, MatchCol, plural, relTime */
 const { useState: useStateE, useEffect: useEffectE, useRef: useRefE, useCallback: useCallbackE } = React;
 
 const AI_DISCLAIMER_FALLBACK = 'AI tylko rekomenduje — decyzję podejmuje człowiek.';
@@ -517,3 +517,428 @@ function CandidatesPage({ job, fetchWithAuth, onToast, onBack }) {
 }
 
 Object.assign(window, { CompanyProfilePage, CompanyJobsPage, CandidatesPage, CompanyStatusBanner });
+
+// ============ F6 / F7 / F8 / F9: Recruiter company jobs, scraping & claims triage ============
+const SCRAPE_MAX_POLLS = 20;
+
+function fmtCooldownE(sec) {
+  const s = Math.max(0, Math.ceil(sec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function SourceBadge({ source }) {
+  const s = String(source || 'NextStep').toLowerCase();
+  const cls = s.includes('protocol') ? 'is-protocol' : s.includes('praca') ? 'is-praca' : 'is-nextstep';
+  return <span className={`source-badge ${cls}`}>{source || 'NextStep'}</span>;
+}
+
+function RecruiterCompanyJobsPage({ user, onToast, onNav, onMetaChange, onOpenCandidates }) {
+  const companyName = (user && user.recruiter && user.recruiter.company_name) || 'Twojej firmy';
+  const [scrapeStatus, setScrapeStatus] = useStateE(
+    (user && user.recruiter && user.recruiter.company_scrape_status) || 'pending'
+  );
+  const [pending, setPending] = useStateE([]);
+  const [confirmed, setConfirmed] = useStateE([]);
+  const [initialLoading, setInitialLoading] = useStateE(true);
+  const [loadError, setLoadError] = useStateE('');
+  const [timedOut, setTimedOut] = useStateE(false);
+  const [cooldown, setCooldown] = useStateE(0);
+  const [refreshing, setRefreshing] = useStateE(false);
+  const [busyClaimId, setBusyClaimId] = useStateE(null);
+
+  const pollTimer = useRefE(null);
+  const pollCount = useRefE(0);
+  const mounted = useRefE(true);
+
+  useEffectE(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (pollTimer.current) clearTimeout(pollTimer.current);
+    };
+  }, []);
+
+  // Countdown timer for "Pobierz nowe oferty" cooldown (F8)
+  useEffectE(() => {
+    if (cooldown <= 0) return undefined;
+    const t = setTimeout(() => setCooldown((n) => Math.max(0, n - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
+
+  const notifyMeta = useCallbackE((nextPending, nextConfirmed, status) => {
+    if (!onMetaChange) return;
+    const scanning = status === 'pending' || status === 'in_progress';
+    const hasAny = scanning || nextPending.length > 0 || nextConfirmed.length > 0;
+    onMetaChange({ hasVacancies: hasAny, pendingClaims: nextPending.length });
+  }, [onMetaChange]);
+
+  const loadClaims = useCallbackE(async (statusOverride) => {
+    const [pRes, cRes] = await Promise.all([
+      window.NSApi.get('/api/recruiting/claims/?status=pending'),
+      window.NSApi.get('/api/recruiting/claims/?status=confirmed')
+    ]);
+    if (!mounted.current) return;
+    if (!pRes.ok || !cRes.ok) {
+      setLoadError((!pRes.ok ? pRes.error.message : cRes.error.message) || 'Nie udało się pobrać ofert firmy.');
+      return;
+    }
+    const pList = window.NSApi.listOf(pRes.data);
+    const cList = window.NSApi.listOf(cRes.data);
+    setPending(pList);
+    setConfirmed(cList);
+    notifyMeta(pList, cList, statusOverride || scrapeStatus);
+  }, [notifyMeta, scrapeStatus]);
+
+  const pollStatus = useCallbackE(async () => {
+    if (pollTimer.current) { clearTimeout(pollTimer.current); pollTimer.current = null; }
+    const res = await window.NSApi.get('/api/recruiting/company-jobs/status/');
+    if (!mounted.current) return;
+    setInitialLoading(false);
+    if (!res.ok) {
+      setLoadError(res.error.message || 'Nie udało się sprawdzić statusu wyszukiwania.');
+      return;
+    }
+    setLoadError('');
+    const data = res.data || {};
+    const st = data.status || 'completed';
+    setScrapeStatus(st);
+    if (typeof data.refresh_available_in === 'number' && data.refresh_available_in > 0) {
+      setCooldown(data.refresh_available_in);
+    }
+
+    if (st === 'pending' || st === 'in_progress') {
+      pollCount.current += 1;
+      if (pollCount.current >= SCRAPE_MAX_POLLS) {
+        setTimedOut(true);
+        return;
+      }
+      setTimedOut(false);
+      pollTimer.current = setTimeout(pollStatus, POLL_EVERY_MS);
+    } else {
+      pollCount.current = 0;
+      setTimedOut(false);
+      await loadClaims(st);
+    }
+  }, [loadClaims]);
+
+  useEffectE(() => {
+    pollCount.current = 0;
+    pollStatus();
+  }, [user && user.id]);
+
+  // F8: Trigger refresh ("Pobierz nowe oferty") with 429 cooldown handling
+  const triggerRefresh = async () => {
+    if (refreshing || cooldown > 0) return;
+    setRefreshing(true);
+    setLoadError('');
+    setTimedOut(false);
+    const res = await window.NSApi.post('/api/recruiting/company-jobs/refresh/', {});
+    if (!mounted.current) return;
+    setRefreshing(false);
+    if (!res.ok) {
+      if (res.error.kind === 'rate_limit') {
+        const wait = res.error.retryAfter || 30;
+        setCooldown(wait);
+      }
+      onToast && onToast(res.error.message || 'Nie udało się uruchomić pobierania nowych ofert.');
+      return;
+    }
+    setScrapeStatus((res.data && res.data.status) || 'pending');
+    pollCount.current = 0;
+    onToast && onToast('Szukamy nowych ofert Twojej firmy…');
+    pollTimer.current = setTimeout(pollStatus, POLL_EVERY_MS);
+  };
+
+  // F7: Decide on a claim ("Moja" / "Nie moja") with undo toast
+  const decideClaim = async (claim, nextStatus) => {
+    if (busyClaimId) return;
+    const prevStatus = claim.status;
+    setBusyClaimId(claim.id);
+    const res = await window.NSApi.patch(`/api/recruiting/claims/${claim.id}/`, { status: nextStatus });
+    if (!mounted.current) return;
+    setBusyClaimId(null);
+    if (!res.ok) {
+      onToast && onToast(res.error.message || 'Nie udało się zapisać wyboru.');
+      return;
+    }
+    const updated = res.data;
+    const nextPending = nextStatus === 'pending'
+      ? [updated, ...pending.filter((c) => c.id !== claim.id)]
+      : pending.filter((c) => c.id !== claim.id);
+    const nextConfirmed = nextStatus === 'confirmed'
+      ? [updated, ...confirmed.filter((c) => c.id !== claim.id)]
+      : confirmed.filter((c) => c.id !== claim.id);
+    setPending(nextPending);
+    setConfirmed(nextConfirmed);
+    notifyMeta(nextPending, nextConfirmed, scrapeStatus);
+
+    if (nextStatus === 'confirmed') {
+      onToast && onToast(`Dodano „${claim.job.title}” do Moich ofert.`, 'Cofnij', () => undoClaim(claim, prevStatus));
+    } else if (nextStatus === 'rejected') {
+      onToast && onToast(`Odrzucono „${claim.job.title}”.`, 'Cofnij', () => undoClaim(claim, prevStatus));
+    }
+  };
+
+  const undoClaim = async (claim, restoreStatus) => {
+    const res = await window.NSApi.patch(`/api/recruiting/claims/${claim.id}/`, { status: restoreStatus || 'pending' });
+    if (!mounted.current || !res.ok) return;
+    await loadClaims(scrapeStatus);
+    onToast && onToast('Cofnięto zmianę.');
+  };
+
+  const isScanning = scrapeStatus === 'pending' || scrapeStatus === 'in_progress';
+  const hasExisting = pending.length > 0 || confirmed.length > 0;
+
+  // Initial load
+  if (initialLoading) {
+    return <Loader text="Sprawdzamy oferty Twojej firmy…" />;
+  }
+
+  // Network / API error
+  if (loadError && !hasExisting) {
+    return <ErrorState title="Nie udało się pobrać ofert firmy" text={loadError} onRetry={pollStatus} />;
+  }
+
+  // F6: Scraping screen (when scanning and nothing is shown yet, or timed out)
+  if (isScanning && !hasExisting) {
+    if (timedOut) {
+      return (
+        <>
+          <PageHead title="Oferty firmy">
+            <span className="muted">{companyName}</span>
+          </PageHead>
+          <div className="card card-lg stub-card" role="status">
+            <h2 style={{ fontSize: 20, fontWeight: 700, margin: 0 }}>Wyszukiwanie trwa dłużej niż zwykle</h2>
+            <p className="muted" style={{ margin: 0, maxWidth: 500, lineHeight: 1.5 }}>
+              Nadal nie otrzymaliśmy wyników dla firmy {companyName}. Możesz ponowić próbę albo dodać własną ofertę ręcznie.
+            </p>
+            <div className="row gap-8" style={{ flexWrap: 'wrap', marginTop: 6 }}>
+              <button type="button" className="btn btn-primary" onClick={triggerRefresh} disabled={refreshing}>
+                <Icon.Refresh />Spróbuj ponownie
+              </button>
+              <button type="button" className="btn btn-ghost" onClick={() => onNav && onNav('my-jobs')}>
+                <Icon.Plus />Dodaj własną ofertę
+              </button>
+            </div>
+          </div>
+        </>
+      );
+    }
+
+    return (
+      <>
+        <PageHead title="Szukamy ofert Twojej firmy…">
+          <span className="muted">Sprawdzamy aktualne ogłoszenia <strong>{companyName}</strong> na theprotocol.it i praca.pl.</span>
+        </PageHead>
+        <div className="card card-lg scrape-card" role="status" aria-live="polite">
+          <Loader text={scrapeStatus === 'in_progress'
+            ? 'Analizujemy znalezione oferty i dopasowujemy je do firmy…'
+            : 'Łączymy się z portalami pracy (theprotocol.it, praca.pl)…'} />
+          <div className="scrape-steps">
+            <span className="scrape-step is-done"><span className="dot" style={{ background: 'var(--st-offer)' }}></span>E-mail potwierdzony</span>
+            <span className={`scrape-step ${scrapeStatus === 'in_progress' ? 'is-done' : 'is-now'}`}>
+              <span className="dot" style={{ background: scrapeStatus === 'in_progress' ? 'var(--st-offer)' : 'var(--st-interview)' }}></span>
+              Pobieranie ogłoszeń
+            </span>
+            <span className={`scrape-step ${scrapeStatus === 'in_progress' ? 'is-now' : ''}`}>
+              <span className="dot" style={{ background: scrapeStatus === 'in_progress' ? 'var(--st-interview)' : 'var(--toggleOff)' }}></span>
+              Przygotowanie listy do wyboru
+            </span>
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  // F6: Failed scrape with no existing offers
+  if (scrapeStatus === 'failed' && !hasExisting) {
+    return (
+      <>
+        <PageHead title="Oferty firmy">
+          <span className="muted">{companyName}</span>
+        </PageHead>
+        <div className="card card-lg stub-card" role="alert">
+          <h2 style={{ fontSize: 20, fontWeight: 700, margin: 0 }}>Nie udało się pobrać ofert firmy {companyName}</h2>
+          <p className="muted" style={{ margin: 0, maxWidth: 520, lineHeight: 1.5 }}>
+            Wystąpił problem podczas skanowania portali pracy. Możesz ponowić wyszukiwanie albo od razu dodać własne ogłoszenie.
+          </p>
+          <div className="row gap-8" style={{ flexWrap: 'wrap', marginTop: 6 }}>
+            <button type="button" className="btn btn-primary" onClick={triggerRefresh} disabled={refreshing || cooldown > 0}>
+              <Icon.Refresh />{cooldown > 0 ? `Spróbuj ponownie za ${fmtCooldownE(cooldown)}` : 'Spróbuj ponownie'}
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={() => onNav && onNav('my-jobs')}>
+              <Icon.Plus />Dodaj własną ofertę
+            </button>
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  // F9: Completed scan with 0 vacancies (has_vacancies === false)
+  if (!isScanning && !hasExisting) {
+    return (
+      <>
+        <PageHead title="Oferty firmy">
+          <span className="muted">{companyName}</span>
+        </PageHead>
+        <div className="card card-lg stub-card" data-empty-company-jobs="true">
+          <div className="stub-icon" aria-hidden="true"><Icon.Briefcase width="22" height="22" /></div>
+          <h2 style={{ fontSize: 22, fontWeight: 700, margin: 0 }}>Nie znaleźliśmy otwartych ofert dla {companyName}</h2>
+          <p className="muted" style={{ margin: 0, maxWidth: 540, lineHeight: 1.55 }}>
+            Nie znaleźliśmy aktywnych ogłoszeń Twojej firmy na theprotocol.it ani praca.pl (lub wszystkie zostały odrzucone).
+            Możesz dodać własną ofertę bezpośrednio w NextStep albo wyszukać kandydatów przez AI.
+          </p>
+          <div className="row gap-8" style={{ flexWrap: 'wrap', marginTop: 8 }}>
+            <button type="button" className="btn btn-primary" onClick={() => onNav && onNav('my-jobs')}>
+              <Icon.Plus />Dodaj własną ofertę
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={() => onNav && onNav('talent-search')}>
+              <Icon.AI />Wyszukaj kandydatów AI
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={triggerRefresh} disabled={refreshing || cooldown > 0}>
+              <Icon.Refresh />{cooldown > 0 ? `Sprawdź ponownie za ${fmtCooldownE(cooldown)}` : 'Sprawdź ponownie'}
+            </button>
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  // F7 + F8: Pending claims triage + Confirmed "Moje oferty"
+  return (
+    <>
+      <PageHead title="Moje oferty" right={
+        <div className="row gap-8" style={{ flexWrap: 'wrap' }}>
+          <button type="button" className="btn btn-ghost" onClick={triggerRefresh}
+            disabled={refreshing || isScanning || cooldown > 0}>
+            <Icon.Refresh />
+            {isScanning ? 'Szukamy nowych ofert…'
+              : cooldown > 0 ? `Pobierz nowe za ${fmtCooldownE(cooldown)}`
+              : 'Pobierz nowe oferty'}
+          </button>
+          <button type="button" className="btn btn-primary" onClick={() => onNav && onNav('my-jobs')}>
+            <Icon.Plus />Własne oferty
+          </button>
+        </div>
+      }>
+        <span className="muted">
+          {companyName} · {confirmed.length} {plural(confirmed.length, 'potwierdzona oferta', 'potwierdzone oferty', 'potwierdzonych ofert')}
+          {pending.length > 0 ? ` · ${pending.length} do rozpatrzenia` : ''}
+        </span>
+      </PageHead>
+
+      {isScanning && (
+        <div className="pending-banner" role="status" style={{ marginBottom: 16 }}>
+          <Icon.Refresh />
+          <span>Trwa wyszukiwanie nowych ofert dla {companyName}… Nowe ogłoszenia pojawią się automatycznie.</span>
+        </div>
+      )}
+
+      {/* F7: Pending claims triage ("Moja" / "Nie moja") */}
+      {pending.length > 0 && (
+        <section className="col gap-12" style={{ marginBottom: 24 }} aria-label="Oferty do potwierdzenia">
+          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
+            <h2 className="sec-title" style={{ margin: 0 }}>
+              Znalezione oferty do potwierdzenia ({pending.length})
+            </h2>
+            <span className="muted" style={{ fontSize: 13 }}>Zaznacz, które ogłoszenia należą do Ciebie.</span>
+          </div>
+
+          {pending.map((claim) => {
+            const job = claim.job || {};
+            const busy = busyClaimId === claim.id;
+            return (
+              <article key={claim.id} className={`card claim-card ${claim.is_new ? 'is-new' : ''}`} data-claim-id={claim.id}>
+                <div className="vac-card-head">
+                  <div className="col gap-6" style={{ minWidth: 0 }}>
+                    <div className="row gap-8" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
+                      <SourceBadge source={job.source_name} />
+                      {claim.is_new && <span className="new-pill">Nowa</span>}
+                      <h3 className="vac-card-title">{job.title}</h3>
+                    </div>
+                    <div className="vac-meta">
+                      {job.experience_level && <span>{LEVEL_LABEL[job.experience_level] || job.experience_level}</span>}
+                      {job.work_mode && <><span>·</span><span>{FORMAT_LABEL_E[job.work_mode] || job.work_mode}</span></>}
+                      {job.location && <><span>·</span><span>{job.location}</span></>}
+                      {job.salary && <><span>·</span><strong>{job.salary}</strong></>}
+                      {job.published_at && <><span>·</span><span>{relTime(job.published_at)}</span></>}
+                    </div>
+                  </div>
+                  <div className="row gap-8 vac-actions">
+                    <button type="button" className="btn btn-primary btn-sm" disabled={busy}
+                      onClick={() => decideClaim(claim, 'confirmed')}>
+                      <Icon.Check />Moja
+                    </button>
+                    <button type="button" className="btn btn-ghost btn-sm" disabled={busy}
+                      onClick={() => decideClaim(claim, 'rejected')}>
+                      <Icon.X />Nie moja
+                    </button>
+                  </div>
+                </div>
+                {Array.isArray(job.tags) && job.tags.length > 0 && (
+                  <div className="tags">
+                    {job.tags.map((t) => <span key={t} className="tag">{t}</span>)}
+                  </div>
+                )}
+              </article>
+            );
+          })}
+        </section>
+      )}
+
+      {/* F8: Confirmed company jobs ("Moje oferty") */}
+      <section className="col gap-12" aria-label="Potwierdzone oferty firmy">
+        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
+          <h2 className="sec-title" style={{ margin: 0 }}>
+            Potwierdzone oferty ({confirmed.length})
+          </h2>
+        </div>
+
+        {confirmed.length === 0 ? (
+          <div className="card card-lg" style={{ gap: 8 }}>
+            <p className="muted" style={{ margin: 0 }}>
+              Potwierdź oferty z listy powyżej klikając <strong>Moja</strong>, żeby pojawiły się tutaj.
+            </p>
+          </div>
+        ) : (
+          confirmed.map((claim) => {
+            const job = claim.job || {};
+            const busy = busyClaimId === claim.id;
+            return (
+              <article key={claim.id} className={`card vac-card ${claim.is_new ? 'is-new' : ''}`} data-confirmed-claim-id={claim.id}>
+                <div className="vac-card-head">
+                  <div className="col gap-6" style={{ minWidth: 0 }}>
+                    <div className="row gap-8" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
+                      <SourceBadge source={job.source_name} />
+                      {claim.is_new && <span className="new-pill">Nowa</span>}
+                      <h3 className="vac-card-title">{job.title}</h3>
+                    </div>
+                    <div className="vac-meta">
+                      {job.experience_level && <span>{LEVEL_LABEL[job.experience_level] || job.experience_level}</span>}
+                      {job.work_mode && <><span>·</span><span>{FORMAT_LABEL_E[job.work_mode] || job.work_mode}</span></>}
+                      {job.location && <><span>·</span><span>{job.location}</span></>}
+                      {job.salary && <><span>·</span><strong>{job.salary}</strong></>}
+                      {job.published_at && <><span>·</span><span>{relTime(job.published_at)}</span></>}
+                    </div>
+                  </div>
+                  <div className="row gap-8 vac-actions">
+                    <button type="button" className="btn btn-ghost btn-sm" disabled={busy}
+                      onClick={() => decideClaim(claim, 'rejected')}>
+                      Odepnij
+                    </button>
+                  </div>
+                </div>
+                {Array.isArray(job.tags) && job.tags.length > 0 && (
+                  <div className="tags">
+                    {job.tags.map((t) => <span key={t} className="tag">{t}</span>)}
+                  </div>
+                )}
+              </article>
+            );
+          })
+        )}
+      </section>
+    </>
+  );
+}
