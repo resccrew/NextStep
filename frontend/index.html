@@ -1,780 +1,1698 @@
 <!DOCTYPE html>
-<html>
+<html lang="pl">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<script src="./support.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NextStep — Zrób swój next step. Dopasowanie AI dla IT w Polsce</title>
+  <meta name="description" content="Trzy kroki profilu — i dostajesz oferty IT z polskich portali posortowane według dopasowania AI. Z wynikiem 0–100% i jasnym uzasadnieniem przy każdej ofercie.">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="landing.css">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('ns_landing_theme');
+        if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+      } catch (e) {}
+    })();
+  </script>
 </head>
 <body>
-<x-dc>
-<helmet>
-<title>NextStep — Zrób swój next step</title>
-<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
-<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
-<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&amp;family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
-<style>
-html,body{margin:0;padding:0;background:#F7FAF5;color:#0B1F12;font-family:'Geist',ui-sans-serif,system-ui,sans-serif;font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
-*{box-sizing:border-box}
-a{color:#0B1F12;text-decoration:none}
-a:hover{color:#1F3A27}
-::selection{background:#0B1F12;color:#96FF99}
-@keyframes ns-blink{0%,100%{opacity:1}50%{opacity:.2}}
-.hero-snake{position:absolute;left:calc(12.5% - 42px);width:84px;height:142px;pointer-events:none;transition:bottom .9s cubic-bezier(.2,.8,.2,1)}
-.hero-snake img{display:block;width:84px;height:142px}
-.hero-snake-reveal{position:absolute;inset:0;overflow:hidden;animation:ns-snake-up 1.6s .3s cubic-bezier(.45,.05,.35,1) backwards}
-.hero-snake-reveal>div{animation:ns-snake-counter 1.6s .3s cubic-bezier(.45,.05,.35,1) backwards}
-.hero-snake-tongue{position:absolute;left:77.2px;top:17.2px;width:24.3px;height:15.7px;transform:scale(0);transform-origin:1.4px 5.7px;animation:ns-snake-hiss 4s 2s linear infinite}
-.hero-snake-tongue svg{display:block;width:100%;height:100%}
-@keyframes ns-snake-up{from{transform:translateY(100%)}to{transform:translateY(0)}}
-@keyframes ns-snake-counter{from{transform:translateY(-100%)}to{transform:translateY(0)}}
-@keyframes ns-snake-hiss{0%{transform:scale(0)}3%{transform:scale(1) rotate(-10deg)}5%{transform:scale(1) rotate(12deg)}7%{transform:scale(1) rotate(-6deg)}10%,13%{transform:scale(0)}16%{transform:scale(1) rotate(10deg)}18%{transform:scale(1) rotate(-12deg)}20%{transform:scale(1) rotate(6deg)}23%,100%{transform:scale(0)}}
-@media (max-width:600px){.hero-snake{transform:scale(.72);transform-origin:50% 100%}}
-/* Crisp 2D Swiss-Bauhaus animated geometric background */
-.hero-bg-wrap{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;--mx:0px;--my:0px;--mx2:0px;--my2:0px}
-.hero-2d-layer{position:absolute;inset:0;will-change:transform;transition:transform .28s cubic-bezier(.2,.8,.2,1)}
-.hero-2d-back{transform:translate3d(var(--mx),var(--my),0)}
-.hero-2d-front{transform:translate3d(var(--mx2),var(--my2),0)}
-.hero-2d-svg{width:100%;height:100%;display:block}
-@keyframes ns-2d-spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
-@keyframes ns-2d-spin-rev{from{transform:rotate(360deg)}to{transform:rotate(0deg)}}
-@keyframes ns-2d-float-y{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(0,-16px,0)}}
-@keyframes ns-2d-float-diag{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(14px,-14px,0)}}
-@keyframes ns-2d-float-x{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(-18px,8px,0)}}
-@keyframes ns-2d-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
-.g-spin{transform-box:fill-box;transform-origin:center;animation:ns-2d-spin 42s linear infinite}
-.g-spin-slow{transform-box:fill-box;transform-origin:center;animation:ns-2d-spin-rev 64s linear infinite}
-.g-spin-med{transform-box:fill-box;transform-origin:center;animation:ns-2d-spin 18s linear infinite}
-.g-float-y{animation:ns-2d-float-y 7.5s ease-in-out infinite}
-.g-float-diag{animation:ns-2d-float-diag 9.5s ease-in-out infinite}
-.g-float-x{animation:ns-2d-float-x 11s ease-in-out infinite}
-.g-pulse{transform-box:fill-box;transform-origin:center;animation:ns-2d-pulse 6.5s ease-in-out infinite}
 
-/* Hero entrance & tactile buttons */
-@keyframes ns-fade-up{from{opacity:0;transform:translate3d(0,22px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
-.ns-hero-enter>*{animation:ns-fade-up .75s cubic-bezier(.22,1,.36,1) backwards}
-.ns-hero-enter>*:nth-child(1){animation-delay:.05s}
-.ns-hero-enter>*:nth-child(2){animation-delay:.14s}
-.ns-hero-enter>*:nth-child(3){animation-delay:.24s}
-.ns-hero-enter>*:nth-child(4){animation-delay:.34s}
-.ns-btn{transition:transform .26s cubic-bezier(.22,1,.36,1),box-shadow .26s cubic-bezier(.22,1,.36,1),background-color .2s ease,color .2s ease !important}
-.ns-btn:hover{transform:translate(-2px,-2px);box-shadow:4px 4px 0 #0B1F12}
-.ns-btn:active{transform:translate(1px,1px);box-shadow:1px 1px 0 #0B1F12}
-
-/* Interactive staircase & landing cards */
-.ns-step-card{transition:height .9s cubic-bezier(.2,.8,.2,1),transform .34s cubic-bezier(.22,1,.36,1),box-shadow .34s cubic-bezier(.22,1,.36,1) !important;will-change:transform}
-.ns-step-card:hover{transform:translateY(-10px);box-shadow:0 -10px 28px -10px rgba(11,31,18,.22);z-index:3}
-
-.ns-card{position:relative;transition:transform .34s cubic-bezier(.22,1,.36,1),box-shadow .34s cubic-bezier(.22,1,.36,1),border-color .25s ease,background-color .25s ease;will-change:transform}
-.ns-card-step{overflow:hidden}
-.ns-card-step::after{content:'';position:absolute;inset:0;background:radial-gradient(320px circle at var(--cx,50%) var(--cy,50%),rgba(150,255,153,.22),transparent 65%);opacity:0;transition:opacity .35s ease;pointer-events:none}
-.ns-card-step:hover::after{opacity:1}
-.ns-card-step:hover{background:#FBFFFC !important}
-.ns-card-step .ns-step-inner{transition:transform .34s cubic-bezier(.22,1,.36,1),box-shadow .34s cubic-bezier(.22,1,.36,1),border-color .25s ease}
-.ns-card-step:hover .ns-step-inner{transform:translateY(-4px);box-shadow:0 12px 24px -12px rgba(11,31,18,.18);border-color:rgba(11,31,18,.35) !important}
-.ns-card-step .ns-step-shape{transition:transform .45s cubic-bezier(.22,1,.36,1)}
-.ns-card-step:hover .ns-step-shape{transform:scale(1.12) rotate(12deg)}
-
-/* 3D tilt + light sheen featured AI match card */
-.ns-tilt-stage{perspective:1000px}
-.ns-tilt-card{position:relative;transform-style:preserve-3d;transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(var(--ty,0px));transition:transform .22s cubic-bezier(.22,1,.36,1),box-shadow .32s cubic-bezier(.22,1,.36,1);will-change:transform;overflow:hidden}
-.ns-tilt-card::before{content:'';position:absolute;inset:-2px;background:radial-gradient(420px circle at var(--sx,50%) var(--sy,50%),rgba(150,255,153,.36),rgba(255,255,255,.28) 35%,transparent 65%);opacity:var(--so,0);transition:opacity .3s ease;pointer-events:none;z-index:2}
-.ns-tilt-card:hover{box-shadow:16px 16px 0 #0B1F12 !important}
-@keyframes ns-float-slow{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(-10px,12px,0)}}
-@keyframes ns-float-rot{0%,100%{transform:rotate(45deg) translate3d(0,0,0)}50%{transform:rotate(51deg) translate3d(8px,-10px,0)}}
-.ns-ai-orb{animation:ns-float-slow 10s ease-in-out infinite}
-.ns-ai-sq{animation:ns-float-rot 12s ease-in-out infinite}
-
-/* Light & dark grid cards hover */
-.ns-lift-card:hover{transform:translateY(-6px);box-shadow:6px 6px 0 #0B1F12 !important}
-.ns-dark-card:hover{transform:translateY(-6px);border-color:rgba(150,255,153,.65) !important;box-shadow:0 16px 36px -16px rgba(150,255,153,.28)}
-.ns-faq-card{transition:transform .26s cubic-bezier(.22,1,.36,1),box-shadow .26s cubic-bezier(.22,1,.36,1),background-color .22s ease}
-.ns-faq-card:hover{transform:translateX(4px);box-shadow:4px 4px 0 #0B1F12}
-
-/* Scroll reveal */
-.ns-reveal{opacity:0;transform:translate3d(0,26px,0) scale(.985);transition:opacity .7s cubic-bezier(.22,1,.36,1),transform .7s cubic-bezier(.22,1,.36,1);transition-delay:var(--rd,0ms);will-change:opacity,transform}
-.ns-reveal.is-visible{opacity:1;transform:translate3d(0,0,0) scale(1)}
-
-@media (prefers-reduced-motion:reduce){.hero-snake-reveal,.hero-snake-reveal>div,.hero-snake-tongue,.g-spin,.g-spin-slow,.g-spin-med,.g-float-y,.g-float-diag,.g-float-x,.g-pulse,.ns-hero-enter>*,.ns-ai-orb,.ns-ai-sq{animation:none !important}.hero-2d-layer,.ns-tilt-card,.ns-card,.ns-step-card,.ns-btn{transform:none !important;transition:none !important}.ns-reveal{opacity:1 !important;transform:none !important}}
-</style>
-</helmet>
-
-<div style="min-height:100vh;overflow-x:hidden">
-
-  <!-- HERO -->
-  <section id="top" data-screen-label="Hero" style="position:relative;background:#96FF99;overflow:hidden">
-    <div class="hero-bg-wrap" aria-hidden="true">
-      <div class="hero-2d-layer hero-2d-back">
-        <svg class="hero-2d-svg" viewBox="0 0 1440 760" preserveAspectRatio="xMidYMid slice" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <!-- Quiet architectural quarter-circle anchored top-left (clears headline) -->
-          <circle cx="0" cy="0" r="248" fill="#B8FFBA" opacity="0.72"/>
-          <circle cx="0" cy="0" r="248" stroke="#0B1F12" stroke-opacity="0.1" stroke-width="1.5"/>
-
-          <!-- Architectural stepped grid line anchored bottom-left -->
-          <g class="g-float-y">
-            <path d="M-10 704 H96 V640 H160 V576 H224" stroke="#0B1F12" stroke-opacity="0.14" stroke-width="1.5"/>
-            <circle cx="224" cy="576" r="4.5" fill="#0B1F12" opacity="0.22"/>
-          </g>
-
-          <!-- Large Bauhaus concentric ring + slow dashed orbit framing steps 03 & 04 -->
-          <g class="g-spin-slow">
-            <circle cx="1220" cy="210" r="320" stroke="#0B1F12" stroke-opacity="0.14" stroke-width="1.5" stroke-dasharray="10 10"/>
-          </g>
-          <g class="g-pulse">
-            <circle cx="1220" cy="210" r="236" fill="#D6FFD8" opacity="0.82"/>
-            <circle cx="1220" cy="210" r="236" stroke="#0B1F12" stroke-opacity="0.16" stroke-width="1.5"/>
-          </g>
-
-          <!-- Clean flat 2D semicircle horizon grounding the staircase -->
-          <g class="g-float-x">
-            <path d="M680 760 A260 260 0 0 1 1200 760 Z" fill="#78F37F" opacity="0.65"/>
-            <path d="M680 760 A260 260 0 0 1 1200 760" stroke="#0B1F12" stroke-opacity="0.14" stroke-width="1.5"/>
-          </g>
-
-          <!-- Subtle rising diagonal guide line echoing the 4 steps -->
-          <line x1="710" y1="360" x2="1120" y2="118" stroke="#0B1F12" stroke-opacity="0.12" stroke-width="1.5" stroke-dasharray="6 8"/>
-        </svg>
-      </div>
-      <div class="hero-2d-layer hero-2d-front">
-        <svg class="hero-2d-svg" viewBox="0 0 1440 760" preserveAspectRatio="xMidYMid slice" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <!-- Ordered ascending 2D motif above the staircase (step 1 -> 2 -> 3 -> 4 rhythm) -->
-          <!-- 1: Crisp white 2D square -->
-          <g class="g-float-y">
-            <rect x="734" y="316" width="24" height="24" rx="4" fill="#FFFFFF" stroke="#0B1F12" stroke-width="1.8"/>
-          </g>
-
-          <!-- 2: Crisp 2D dark bullseye dot -->
-          <g class="g-float-diag">
-            <circle cx="842" cy="252" r="11" fill="#0B1F12"/>
-            <circle cx="842" cy="252" r="20" stroke="#0B1F12" stroke-opacity="0.28" stroke-width="1.5"/>
-          </g>
-
-          <!-- 3: Crisp 2D green rotated diamond -->
-          <g class="g-float-y">
-            <g class="g-spin-med">
-              <rect x="942" y="170" width="38" height="38" rx="6" fill="#2DBE49" stroke="#0B1F12" stroke-width="1.8"/>
-            </g>
-          </g>
-
-          <!-- 4: Crisp 2D Swiss plus-cross at the top of the arc -->
-          <g class="g-spin" opacity="0.72">
-            <path d="M1072 114 V138 M1060 126 H1084" stroke="#0B1F12" stroke-width="2" stroke-linecap="round"/>
-          </g>
-
-          <!-- Bold 2D green ring peeking cleanly from far right edge behind step 04 -->
-          <g class="g-float-diag">
-            <circle cx="1414" cy="368" r="46" fill="#2DBE49" stroke="#0B1F12" stroke-width="1.8"/>
-            <circle cx="1414" cy="368" r="18" fill="#96FF99" stroke="#0B1F12" stroke-width="1.5"/>
-          </g>
-        </svg>
-      </div>
-    </div>
-    <sc-if value="{{ showGrid }}" hint-placeholder-val="{{ true }}">
-      <div style="position:absolute;inset:0;z-index:1;background-image:linear-gradient(rgba(11,31,18,0.055) 1px,transparent 1px),linear-gradient(90deg,rgba(11,31,18,0.055) 1px,transparent 1px);background-size:64px 64px;pointer-events:none"></div>
-    </sc-if>
-    <header style="position:relative;z-index:2;max-width:1360px;margin:0 auto;padding:24px 40px;display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap">
-      <a href="#top" style="display:flex;align-items:center;gap:10px">
-        <img src="assets/logo-wordmark.svg" alt="NextStep" style="height:26px;width:auto;display:block">
+  <!-- ========================================================================
+       STICKY HEADER & CLAUDE.COM-STYLE MEGA-MENU
+       ======================================================================== -->
+  <header class="ns-header" id="nsHeader">
+    <div class="ns-container ns-header-inner">
+      <a href="#/" class="ns-brand" data-route="home" aria-label="NextStep — Strona główna">
+        <img class="ns-logo-light" src="assets/logo-wordmark.svg" alt="NextStep">
+        <img class="ns-logo-dark" src="assets/logo-wordmark-white.svg" alt="NextStep">
       </a>
-      <nav style="display:flex;gap:28px;flex-wrap:wrap;font-size:14px;font-weight:600">
-        <a href="#jak" style-hover="text-decoration:underline;text-underline-offset:4px">Jak to działa</a>
-        <a href="#ai" style-hover="text-decoration:underline;text-underline-offset:4px">Dopasowanie AI</a>
-        <a href="#zrodla" style-hover="text-decoration:underline;text-underline-offset:4px">Źródła</a>
-        <a href="#dla-kogo" style-hover="text-decoration:underline;text-underline-offset:4px">Dla kogo</a>
-        <a href="#faq" style-hover="text-decoration:underline;text-underline-offset:4px">FAQ</a>
+
+      <nav class="ns-nav" aria-label="Nawigacja główna">
+        <!-- Mega-Menu 1: Produkt -->
+        <div class="ns-nav-item" data-mega="produkt">
+          <button type="button" class="ns-nav-trigger" aria-expanded="false">
+            Produkt
+            <svg class="ns-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg>
+          </button>
+          <div class="ns-mega" role="menu">
+            <div class="ns-mega-grid">
+              <div>
+                <p class="ns-mega-col-title">Kluczowe funkcje</p>
+                <div class="ns-mega-list">
+                  <a href="#/dopasowanie-ai" class="ns-mega-link" data-route="dopasowanie-ai">
+                    <span class="ns-mega-icon">
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="2.2" fill="currentColor"/></svg>
+                    </span>
+                    <span>
+                      <span class="ns-mega-link-title">Dopasowanie AI <span class="ns-badge ns-badge--mint">0–100%</span></span>
+                      <span class="ns-mega-link-desc">Formuła + re-rank AI z jasnym uzasadnieniem przy każdej ofercie.</span>
+                    </span>
+                  </a>
+                  <a href="#/" class="ns-mega-link" data-route="home" data-scroll="simulator">
+                    <span class="ns-mega-icon">
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 13h3v-3h3V7h3V4h3"/></svg>
+                    </span>
+                    <span>
+                      <span class="ns-mega-link-title">Kanał Rekomendacje</span>
+                      <span class="ns-mega-link-desc">Szybki feed pełnoekranowy, który uczy się Twoich wyborów.</span>
+                    </span>
+                  </a>
+                </div>
+              </div>
+              <div>
+                <p class="ns-mega-col-title">Zaufanie i dane</p>
+                <div class="ns-mega-list">
+                  <a href="#/prywatnosc" class="ns-mega-link" data-route="prywatnosc">
+                    <span class="ns-mega-icon">
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 1.5L13.5 4v4c0 3.2-2.2 5.4-5.5 6.5C4.7 13.4 2.5 11.2 2.5 8V4L8 1.5z"/></svg>
+                    </span>
+                    <span>
+                      <span class="ns-mega-link-title">Prywatność i EU AI Act</span>
+                      <span class="ns-mega-link-desc">Anonimowe karty i pełna kontrola widoczności profilu.</span>
+                    </span>
+                  </a>
+                  <a href="#/prywatnosc" class="ns-mega-link" data-route="prywatnosc" data-scroll="zrodla-page">
+                    <span class="ns-mega-icon">
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>
+                    </span>
+                    <span>
+                      <span class="ns-mega-link-title">Źródła ofert</span>
+                      <span class="ns-mega-link-desc">praca.pl aktywne na żywo + kolejne polskie portale IT.</span>
+                    </span>
+                  </a>
+                </div>
+              </div>
+            </div>
+            <div class="ns-mega-footer">
+              <span>Gotowy na swój następny krok?</span>
+              <a href="app.html#/register">Otwórz aplikację NextStep →</a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mega-Menu 2: Dla rekruterów -->
+        <div class="ns-nav-item" data-mega="rekruterzy">
+          <button type="button" class="ns-nav-trigger" aria-expanded="false">
+            Dla rekruterów
+            <svg class="ns-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg>
+          </button>
+          <div class="ns-mega" role="menu">
+            <div class="ns-mega-grid">
+              <div>
+                <p class="ns-mega-col-title">Panel Rekrutera</p>
+                <div class="ns-mega-list">
+                  <a href="#/rekruterzy" class="ns-mega-link" data-route="rekruterzy">
+                    <span class="ns-mega-icon">
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
+                    </span>
+                    <span>
+                      <span class="ns-mega-link-title">Wyszukiwanie AI po opisie <span class="ns-badge ns-badge--mint">NOWOŚĆ</span></span>
+                      <span class="ns-mega-link-desc">Wpisz kogo szukasz — AI wyodrębni stack, poziom i dopasuje kandydatów.</span>
+                    </span>
+                  </a>
+                  <a href="#/rekruterzy" class="ns-mega-link" data-route="rekruterzy" data-scroll="anonymity-demo">
+                    <span class="ns-mega-icon">
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 015 0v2"/></svg>
+                    </span>
+                    <span>
+                      <span class="ns-mega-link-title">Anonimowe dopasowania</span>
+                      <span class="ns-mega-link-desc">Dane kontaktowe dopiero po akceptacji zaproszenia przez kandydata.</span>
+                    </span>
+                  </a>
+                </div>
+              </div>
+              <div>
+                <p class="ns-mega-col-title">Komunikacja i oferty</p>
+                <div class="ns-mega-list">
+                  <a href="#/rekruterzy" class="ns-mega-link" data-route="rekruterzy">
+                    <span class="ns-mega-icon">
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 3.5h12v8H5.5L2 14V3.5z"/></svg>
+                    </span>
+                    <span>
+                      <span class="ns-mega-link-title">Oferty AI i bezpośredni czat</span>
+                      <span class="ns-mega-link-desc">Generuj spersonalizowane wiadomości i rozmawiaj bez pośredników.</span>
+                    </span>
+                  </a>
+                  <a href="#/plany" class="ns-mega-link" data-route="plany" data-plan-tab="recruiters">
+                    <span class="ns-mega-icon">
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M2 7h12"/></svg>
+                    </span>
+                    <span>
+                      <span class="ns-mega-link-title">Plany dla firm i rekruterów</span>
+                      <span class="ns-mega-link-desc">Dla rekruterów niezależnych i zweryfikowanych zespołów HR.</span>
+                    </span>
+                  </a>
+                </div>
+              </div>
+            </div>
+            <div class="ns-mega-footer">
+              <span>Rekrutujesz specjalistów IT w Polsce?</span>
+              <a href="app.html#/register">Załóż konto rekrutera →</a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Direct Route Links -->
+        <div class="ns-nav-item">
+          <a href="#/dopasowanie-ai" class="ns-nav-trigger" data-route="dopasowanie-ai">Dopasowanie AI</a>
+        </div>
+        <div class="ns-nav-item">
+          <a href="#/plany" class="ns-nav-trigger" data-route="plany">Plany</a>
+        </div>
+        <div class="ns-nav-item">
+          <a href="#/prywatnosc" class="ns-nav-trigger" data-route="prywatnosc">Prywatność</a>
+        </div>
       </nav>
-      <div style="display:flex;gap:8px;align-items:center">
-        <a href="app.html" style="padding:10px 16px;font-size:14px;font-weight:600;white-space:nowrap">Zaloguj się</a>
-        <a href="app.html" style="padding:10px 18px;border-radius:10px;background:#0B1F12;color:#96FF99;font-size:14px;font-weight:700;white-space:nowrap" style-hover="background:#000;color:#96FF99">Załóż konto →</a>
-      </div>
-    </header>
 
-    <div style="position:relative;z-index:2;max-width:1360px;margin:0 auto;padding:48px 40px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:40px;align-items:end">
-      <div class="ns-hero-enter" style="display:flex;flex-direction:column;gap:24px;padding-bottom:72px">
-        <span style="font-family:'Geist Mono',monospace;font-size:13px;font-weight:500;display:flex;align-items:center;gap:10px"><span style="width:8px;height:8px;background:#0B1F12;animation:ns-blink 1.6s infinite"></span>[ AI · PRACA W IT · POLSKA ]</span>
-        <h1 style="margin:0;font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:clamp(64px,9.4vw,136px);line-height:0.88;letter-spacing:-0.055em;text-wrap:balance">Zrób swój next&nbsp;step.</h1>
-        <p style="margin:0;font-size:19px;line-height:1.5;max-width:480px;color:#1F3A27;text-wrap:pretty">Trzy kroki profilu — i dostajesz oferty z polskich portali posortowane według tego, jak bardzo do Ciebie pasują. Z wynikiem i uzasadnieniem przy każdej.</p>
-        <div style="display:flex;gap:12px;flex-wrap:wrap">
-          <a href="app.html" style="padding:17px 26px;border-radius:12px;background:#0B1F12;color:#96FF99;font-size:16px;font-weight:700;white-space:nowrap" style-hover="background:#000;color:#96FF99">Zacznij za darmo →</a>
-          <a href="#jak" style="padding:17px 26px;border-radius:12px;border:1.5px solid #0B1F12;font-size:16px;font-weight:700;white-space:nowrap" style-hover="background:#0B1F12;color:#96FF99">Jak to działa</a>
-        </div>
+      <div class="ns-header-actions">
+        <button type="button" class="ns-theme-btn" id="themeToggle" aria-label="Przełącz motyw jasny/ciemny" title="Zmień motyw">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        </button>
+        <a href="app.html#/login" class="ns-login-link">Zaloguj się</a>
+        <a href="#/rekruterzy" class="ns-btn ns-btn--outline ns-btn--sm" data-route="rekruterzy">Dla rekruterów</a>
+        <a href="app.html#/register" class="ns-btn ns-btn--primary ns-btn--sm">Zacznij za darmo →</a>
+        <button type="button" class="ns-burger" id="burgerBtn" aria-label="Otwórz menu" aria-expanded="false">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
       </div>
+    </div>
+  </header>
 
-      <div style="position:relative;height:560px;display:flex;align-items:flex-end;border-right:2px solid #0B1F12">
-        <div class="hero-snake" aria-hidden="true" style="bottom:{{ h1 }}px">
-          <span class="hero-snake-tongue"><svg viewBox="-1 -4 17 11"><path d="M0 0Q4.5 1.8 9 1L14 -2.2M9 1L13.5 5.5" fill="none" stroke="#F2545B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-          <div class="hero-snake-reveal"><div><img src="assets/logo-mark.svg" alt=""></div></div>
-        </div>
-        <div class="ns-step-card" style="flex:1;min-width:0;height:{{ h1 }}px;transition:height .9s cubic-bezier(.2,.8,.2,1);overflow:hidden;background:#D6FFD8;border-top:2px solid #0B1F12;border-left:2px solid #0B1F12;padding:18px;display:flex;flex-direction:column;justify-content:space-between;gap:12px">
-          <span style="font-family:'Geist Mono',monospace;font-size:12px">01 / PROFIL</span>
-          <span style="font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:22px;line-height:1.05;letter-spacing:-0.02em">Frontend Developer · Mid</span>
-        </div>
-        <div class="ns-step-card" style="flex:1;min-width:0;height:{{ h2 }}px;transition:height .9s .1s cubic-bezier(.2,.8,.2,1);overflow:hidden;background:#fff;border-top:2px solid #0B1F12;border-left:2px solid #0B1F12;padding:18px;display:flex;flex-direction:column;justify-content:space-between;gap:12px">
-          <span style="font-family:'Geist Mono',monospace;font-size:12px">02 / UMIEJĘTNOŚCI</span>
-          <div style="display:flex;flex-wrap:wrap;gap:6px">
-            <span style="padding:4px 9px;border-radius:6px;background:#0B1F12;color:#96FF99;font-size:12px;font-weight:600">React</span>
-            <span style="padding:4px 9px;border-radius:6px;background:#0B1F12;color:#96FF99;font-size:12px;font-weight:600">TypeScript</span>
-            <span style="padding:4px 9px;border-radius:6px;background:#0B1F12;color:#96FF99;font-size:12px;font-weight:600">Next.js</span>
-            <span style="padding:4px 9px;border-radius:6px;border:1px solid #0B1F12;font-size:12px;font-weight:600">GraphQL</span>
-          </div>
-        </div>
-        <div class="ns-step-card" style="flex:1;min-width:0;height:{{ h3 }}px;transition:height .9s .2s cubic-bezier(.2,.8,.2,1);overflow:hidden;background:#2DBE49;border-top:2px solid #0B1F12;border-left:2px solid #0B1F12;padding:18px;display:flex;flex-direction:column;justify-content:space-between;gap:12px">
-          <span style="font-family:'Geist Mono',monospace;font-size:12px">03 / PREFERENCJE</span>
-          <div style="display:flex;flex-direction:column;gap:8px">
-            <span style="font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:22px;letter-spacing:-0.02em">Remote · Hybrid</span>
-            <div style="height:8px;background:rgba(11,31,18,0.2)"><div style="width:45%;height:100%;background:#0B1F12"></div></div>
-            <span style="font-family:'Geist Mono',monospace;font-size:12px">od $4 500</span>
-          </div>
-        </div>
-        <div class="ns-step-card" style="flex:1.1;min-width:0;height:{{ h4 }}px;transition:height .9s .3s cubic-bezier(.2,.8,.2,1);overflow:hidden;background:#0B1F12;color:#fff;border-top:2px solid #0B1F12;border-left:2px solid #0B1F12;padding:20px;container-type:inline-size;display:flex;flex-direction:column;justify-content:space-between;gap:12px">
-          <span style="font-family:'Geist Mono',monospace;font-size:12px;color:#96FF99">04 / OFERTY</span>
-          <div style="display:flex;flex-direction:column;gap:10px">
-            <span style="font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:clamp(36px,44cqw,88px);line-height:0.9;letter-spacing:-0.05em;color:#96FF99;white-space:nowrap">90%</span>
-            <span style="font-size:15px;font-weight:600;line-height:1.3">Privacy Data Analyst with German</span>
-            <span style="font-family:'Geist Mono',monospace;font-size:12px;color:rgba(255,255,255,0.7)">Kraków · 7–8 tys. zł</span>
-          </div>
+  <!-- Mobile Navigation Drawer -->
+  <div class="ns-mobile-drawer" id="mobileDrawer" aria-hidden="true">
+    <a href="#/" class="ns-mobile-link" data-route="home">Strona główna <span>→</span></a>
+    <a href="#/dopasowanie-ai" class="ns-mobile-link" data-route="dopasowanie-ai">Dopasowanie AI <span>→</span></a>
+    <a href="#/rekruterzy" class="ns-mobile-link" data-route="rekruterzy">Dla rekruterów <span>→</span></a>
+    <a href="#/plany" class="ns-mobile-link" data-route="plany">Plany i cennik <span>→</span></a>
+    <a href="#/prywatnosc" class="ns-mobile-link" data-route="prywatnosc">Prywatność i źródła <span>→</span></a>
+    <div style="display:flex;gap:10px;margin-top:8px">
+      <a href="app.html#/login" class="ns-btn ns-btn--outline ns-btn--full">Zaloguj się</a>
+      <a href="app.html#/register" class="ns-btn ns-btn--primary ns-btn--full">Załóż konto →</a>
+    </div>
+  </div>
+
+  <!-- Secondary Sub-Nav Breadcrumb + AI Page Utility Bar (Cowork pattern, visible on sub-pages) -->
+  <div class="ns-subnav" id="nsSubnav" style="display:none">
+    <div class="ns-container ns-subnav-inner">
+      <div class="ns-breadcrumb">
+        <a href="#/" data-route="home">NextStep</a>
+        <span>/</span>
+        <strong id="nsBreadcrumbCurrent">Dopasowanie AI</strong>
+      </div>
+      <div class="ns-util-menu" id="nsUtilMenu">
+        <button type="button" class="ns-util-trigger" id="nsUtilTrigger" aria-expanded="false">
+          Odkryj tutaj
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6l4 4 4-4"/></svg>
+        </button>
+        <div class="ns-util-pop" role="menu">
+          <button type="button" class="ns-util-item" id="utilAskAi"><span>Zapytaj NextStep AI o tę stronę</span><span>↑</span></button>
+          <button type="button" class="ns-util-item" id="utilCopyMd"><span>Kopiuj podsumowanie (Markdown)</span><span>⎘</span></button>
+          <a href="app.html#/register" class="ns-util-item"><span>Przejdź do aplikacji</span><span>→</span></a>
         </div>
       </div>
     </div>
-  </section>
+  </div>
 
-  <!-- TICKER / FACTS -->
-  <section data-screen-label="Fakty" style="background:#0B1F12;color:#fff">
-    <div style="max-width:1360px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
-      <div style="padding:36px 40px;border-right:1px solid rgba(150,255,153,0.18);display:flex;flex-direction:column;gap:8px"><span style="font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:56px;line-height:1;letter-spacing:-0.04em;color:#96FF99">3</span><span style="font-family:'Geist Mono',monospace;font-size:13px;color:rgba(255,255,255,0.75)">KROKI DO PIERWSZYCH OFERT</span></div>
-      <div style="padding:36px 40px;border-right:1px solid rgba(150,255,153,0.18);display:flex;flex-direction:column;gap:8px"><span style="font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:56px;line-height:1;letter-spacing:-0.04em;color:#96FF99">0–100%</span><span style="font-family:'Geist Mono',monospace;font-size:13px;color:rgba(255,255,255,0.75)">WYNIK PRZY KAŻDEJ OFERCIE</span></div>
-      <div style="padding:36px 40px;border-right:1px solid rgba(150,255,153,0.18);display:flex;flex-direction:column;gap:8px"><span style="font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:56px;line-height:1;letter-spacing:-0.04em;color:#96FF99">4</span><span style="font-family:'Geist Mono',monospace;font-size:13px;color:rgba(255,255,255,0.75)">POZIOMY: JUNIOR → LEAD</span></div>
-      <div style="padding:36px 40px;display:flex;flex-direction:column;gap:8px"><span style="font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:56px;line-height:1;letter-spacing:-0.04em;color:#96FF99">1 klik</span><span style="font-family:'Geist Mono',monospace;font-size:13px;color:rgba(255,255,255,0.75)">DO ORYGINALNEGO OGŁOSZENIA</span></div>
-    </div>
-  </section>
+  <!-- ========================================================================
+       PAGE 1: STRONA GŁÓWNA (#/)
+       Claude.com Conversion Architecture × NextStep Bauhaus Identity
+       ======================================================================== -->
+  <main id="nsMain">
+    <div class="ns-page is-active" data-page="home">
 
-  <!-- HOW IT WORKS -->
-  <section id="jak" data-screen-label="Jak to działa" style="padding:128px 40px;background:#F7FAF5">
-    <div style="max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:56px">
-      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:32px;flex-wrap:wrap">
-        <div style="display:flex;flex-direction:column;gap:16px;max-width:760px">
-          <span style="font-family:'Geist Mono',monospace;font-size:13px">[ 01 — JAK TO DZIAŁA ]</span>
-          <h2 style="margin:0;font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:clamp(44px,6vw,80px);line-height:0.92;letter-spacing:-0.045em;text-wrap:balance">Trzy kroki. Potem oferty przychodzą same.</h2>
+      <!-- HERO: Split 2-Column Zero-Scroll Auth + Interactive Editorial Stage -->
+      <section class="ns-hero ns-geo-stage" id="homeHero">
+        <div class="ns-geo-grid" aria-hidden="true"></div>
+        <!-- Signature 2D Swiss-Bauhaus Animated Geometric Figures (Parallax) -->
+        <div class="ns-geo-wrap" aria-hidden="true">
+          <div class="ns-geo-layer ns-geo-back">
+            <svg class="ns-geo-svg" viewBox="0 0 1440 760" preserveAspectRatio="xMidYMid slice" fill="none">
+              <circle cx="0" cy="0" r="248" fill="#B8FFBA" opacity="0.72"/>
+              <circle cx="0" cy="0" r="248" stroke="#0B1F12" stroke-opacity="0.12" stroke-width="1.5"/>
+              <g class="g-float-y">
+                <path d="M-10 704 H96 V640 H160 V576 H224" stroke="#0B1F12" stroke-opacity="0.16" stroke-width="1.5"/>
+                <circle cx="224" cy="576" r="5" fill="#0B1F12" opacity="0.24"/>
+              </g>
+              <g class="g-spin-slow">
+                <circle cx="1240" cy="180" r="320" stroke="#0B1F12" stroke-opacity="0.15" stroke-width="1.5" stroke-dasharray="10 10"/>
+              </g>
+              <g class="g-pulse">
+                <circle cx="1240" cy="180" r="228" fill="#D6FFD8" opacity="0.78"/>
+                <circle cx="1240" cy="180" r="228" stroke="#0B1F12" stroke-opacity="0.16" stroke-width="1.5"/>
+              </g>
+              <g class="g-float-x">
+                <path d="M580 760 A260 260 0 0 1 1100 760 Z" fill="#78F37F" opacity="0.58"/>
+                <path d="M580 760 A260 260 0 0 1 1100 760" stroke="#0B1F12" stroke-opacity="0.14" stroke-width="1.5"/>
+              </g>
+            </svg>
+          </div>
+          <div class="ns-geo-layer ns-geo-front">
+            <svg class="ns-geo-svg" viewBox="0 0 1440 760" preserveAspectRatio="xMidYMid slice" fill="none">
+              <g class="g-float-y">
+                <rect x="642" y="138" width="24" height="24" rx="4" fill="#FFFFFF" stroke="#0B1F12" stroke-width="1.8"/>
+              </g>
+              <g class="g-float-diag">
+                <circle cx="592" cy="542" r="10" fill="#0B1F12"/>
+                <circle cx="592" cy="542" r="19" stroke="#0B1F12" stroke-opacity="0.28" stroke-width="1.5"/>
+              </g>
+              <g class="g-float-y">
+                <g class="g-spin-med">
+                  <rect x="1328" y="102" width="36" height="36" rx="6" fill="#2DBE49" stroke="#0B1F12" stroke-width="1.8"/>
+                </g>
+              </g>
+              <g class="g-spin" opacity="0.75">
+                <path d="M686 64 V88 M674 76 H698" stroke="#0B1F12" stroke-width="2" stroke-linecap="round"/>
+              </g>
+              <g class="g-float-diag">
+                <circle cx="1418" cy="410" r="44" fill="#2DBE49" stroke="#0B1F12" stroke-width="1.8"/>
+                <circle cx="1418" cy="410" r="17" fill="#96FF99" stroke="#0B1F12" stroke-width="1.5"/>
+              </g>
+            </svg>
+          </div>
         </div>
-        <a href="app.html" style="padding:14px 22px;border-radius:12px;border:1.5px solid #0B1F12;font-size:15px;font-weight:700;white-space:nowrap" style-hover="background:#0B1F12;color:#96FF99">Załóż profil →</a>
-      </div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));border:1.5px solid #0B1F12;border-radius:16px;overflow:hidden;background:#fff">
-        <div style="padding:32px;display:flex;flex-direction:column;gap:28px;border-right:1.5px solid #0B1F12">
-          <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-family:'Geist Mono',monospace;font-size:13px">KROK 01</span><span style="width:40px;height:40px;background:#D6FFD8;border:1.5px solid #0B1F12"></span></div>
-          <div style="padding:18px;border-radius:12px;background:#F7FAF5;border:1px solid rgba(11,31,18,0.15);display:flex;flex-direction:column;gap:10px">
-            <span style="font-size:12px;font-weight:600;color:#3D5244">Jakiej pracy szukasz?</span>
-            <span style="padding:10px 12px;border-radius:8px;background:#fff;border:1.5px solid #0B1F12;font-size:14px;font-weight:500">Frontend Developer<span style="animation:ns-blink 1s infinite">|</span></span>
-            <div style="display:flex;gap:6px;flex-wrap:wrap">
-              <span style="padding:4px 10px;border-radius:6px;border:1px solid rgba(11,31,18,0.3);font-size:12px">Junior</span>
-              <span style="padding:4px 10px;border-radius:6px;background:#0B1F12;color:#96FF99;font-size:12px;font-weight:600">Mid-level</span>
-              <span style="padding:4px 10px;border-radius:6px;border:1px solid rgba(11,31,18,0.3);font-size:12px">Senior</span>
+
+        <div class="ns-container ns-geo-content">
+          <div class="ns-hero-grid">
+            <!-- Left Column: Claude.com Zero-Scroll Auth & Value Stack -->
+            <div class="ns-hero-left">
+              <span class="ns-eyebrow"><span class="ns-live-dot ns-live-dot--ink"></span>[ AI · PRACA W IT · POLSKA ]</span>
+              <h1 class="ns-h1">Zrób swój next&nbsp;step.</h1>
+              <p class="ns-hero-subtitle">Twój partner AI w szukaniu pracy w IT. Trzy kroki profilu — i widzisz oferty z polskich portali z wynikiem 0–100% oraz jasnym uzasadnieniem.</p>
+
+              <!-- Bordered Quick-Start Auth Card -->
+              <div class="ns-auth-card" id="heroAuthCard">
+                <div class="ns-role-switch" role="tablist" aria-label="Wybierz tryb konta">
+                  <button type="button" class="ns-role-btn is-active" role="tab" aria-selected="true" data-hero-role="candidate">Szukam pracy</button>
+                  <button type="button" class="ns-role-btn" role="tab" aria-selected="false" data-hero-role="recruiter">Jestem rekruterem</button>
+                </div>
+
+                <a href="app.html#/register" class="ns-google-btn" id="heroGoogleBtn">
+                  <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+                    <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 01-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z"/>
+                    <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 009 18z"/>
+                    <path fill="#FBBC05" d="M3.97 10.72A5.41 5.41 0 013.68 9c0-.6.1-1.18.29-1.72V4.95H.96A9 9 0 000 9c0 1.45.35 2.82.96 4.05l3.01-2.33z"/>
+                    <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58C13.46.89 11.43 0 9 0A9 9 0 00.96 4.95l3.01 2.33C4.68 5.16 6.66 3.58 9 3.58z"/>
+                  </svg>
+                  <span id="heroGoogleLabel">Kontynuuj przez Google</span>
+                </a>
+
+                <div class="ns-divider">LUB</div>
+
+                <form class="ns-email-form" id="heroEmailForm">
+                  <label for="heroEmailInput" class="sr-only">Adres e-mail</label>
+                  <input type="email" id="heroEmailInput" class="ns-input" placeholder="Wpisz swój adres e-mail" autocomplete="email">
+                  <button type="submit" class="ns-btn ns-btn--primary ns-btn--full" id="heroEmailSubmit">Kontynuuj przez e-mail →</button>
+                </form>
+
+                <p class="ns-auth-fineprint">
+                  Kontynuując, akceptujesz <a href="#/prywatnosc" data-route="prywatnosc">Politykę prywatności</a>. Konto kandydata jest w pełni bezpłatne.
+                </p>
+              </div>
+
+              <div class="ns-hero-secondary-row">
+                <a href="#simulator" class="ns-btn ns-btn--outline ns-btn--sm" data-scroll="simulator">Sprawdź symulator AI ↓</a>
+                <a href="#/dopasowanie-ai" class="ns-btn ns-btn--white ns-btn--sm" data-route="dopasowanie-ai">Jak liczymy dopasowanie →</a>
+              </div>
+            </div>
+
+            <!-- Right Column: Interactive Editorial Stage (Staircase + Snake + Live Views) -->
+            <div class="ns-hero-stage ns-geo-stage">
+              <div class="ns-geo-grid ns-geo-grid--dark" aria-hidden="true"></div>
+              <div class="ns-geo-wrap" aria-hidden="true">
+                <div class="ns-geo-layer ns-geo-back">
+                  <svg class="ns-geo-svg" viewBox="0 0 700 600" preserveAspectRatio="xMidYMid slice" fill="none">
+                    <g class="g-spin-slow">
+                      <circle cx="560" cy="110" r="180" stroke="#96FF99" stroke-opacity="0.18" stroke-width="1.5" stroke-dasharray="8 8"/>
+                    </g>
+                    <g class="g-pulse">
+                      <circle cx="560" cy="110" r="112" fill="#96FF99" fill-opacity="0.08" stroke="#96FF99" stroke-opacity="0.22" stroke-width="1.5"/>
+                    </g>
+                    <g class="g-float-y">
+                      <rect x="380" y="96" width="22" height="22" rx="4" fill="#96FF99" stroke="#0B1F12" stroke-width="1.5"/>
+                    </g>
+                    <g class="g-spin">
+                      <path d="M292 134 V154 M282 144 H302" stroke="#96FF99" stroke-width="2" stroke-linecap="round" opacity="0.7"/>
+                    </g>
+                  </svg>
+                </div>
+              </div>
+
+              <div class="ns-stage-top">
+                <span class="ns-eyebrow" style="color:#96FF99"><span class="ns-live-dot"></span>PODGLĄD NA ŻYWO</span>
+                <div class="ns-stage-tabs" role="tablist" aria-label="Widok prezentacji">
+                  <button type="button" class="ns-stage-tab is-active" role="tab" aria-selected="true" data-stage-tab="stairs">4 kroki</button>
+                  <button type="button" class="ns-stage-tab" role="tab" aria-selected="false" data-stage-tab="match">Wynik AI</button>
+                  <button type="button" class="ns-stage-tab" role="tab" aria-selected="false" data-stage-tab="recruiter">Rekruter</button>
+                </div>
+              </div>
+
+              <div class="ns-stage-body">
+                <!-- Stage Tab 1: Signature 4-Step Staircase + Animated Snake -->
+                <div class="ns-stage-view is-active" data-stage-view="stairs">
+                  <div style="padding-bottom:8px">
+                    <p style="margin:0;font-family:var(--font-display);font-weight:700;font-size:24px;line-height:1.15;max-width:440px">Od profilu do najlepiej dopasowanych ofert w 2 minuty.</p>
+                  </div>
+                  <div class="ns-staircase-wrap">
+                    <div class="hero-snake" aria-hidden="true">
+                      <span class="hero-snake-tongue"><svg viewBox="-1 -4 17 11"><path d="M0 0Q4.5 1.8 9 1L14 -2.2M9 1L13.5 5.5" fill="none" stroke="#F2545B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                      <div class="hero-snake-reveal"><div><img src="assets/logo-mark.svg" alt=""></div></div>
+                    </div>
+
+                    <div class="ns-step-col ns-step-col--1">
+                      <span class="ns-step-tag">01 / PROFIL</span>
+                      <span class="ns-step-title">Frontend · Mid</span>
+                    </div>
+                    <div class="ns-step-col ns-step-col--2">
+                      <span class="ns-step-tag">02 / STACK</span>
+                      <div style="display:flex;flex-wrap:wrap;gap:5px">
+                        <span class="ns-chip-mini">React</span>
+                        <span class="ns-chip-mini">TS</span>
+                        <span class="ns-chip-mini">Next.js</span>
+                      </div>
+                    </div>
+                    <div class="ns-step-col ns-step-col--3">
+                      <span class="ns-step-tag">03 / FORMAT</span>
+                      <div style="display:flex;flex-direction:column;gap:6px">
+                        <span class="ns-step-title">Remote · Hybrid</span>
+                        <div style="height:7px;background:rgba(11,31,18,0.2)"><div style="width:65%;height:100%;background:#0B1F12"></div></div>
+                        <span class="ns-step-tag">od 16 tys. zł</span>
+                      </div>
+                    </div>
+                    <div class="ns-step-col ns-step-col--4">
+                      <span class="ns-step-tag">04 / OFERTY</span>
+                      <div style="display:flex;flex-direction:column;gap:8px">
+                        <span class="ns-step-score">92%</span>
+                        <span style="font-size:14px;font-weight:700;line-height:1.25">Senior Frontend Engineer</span>
+                        <span class="ns-step-tag">Remote · 18–22 tys. zł</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Stage Tab 2: Live AI Match Preview -->
+                <div class="ns-stage-view" data-stage-view="match">
+                  <div class="ns-stage-card">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px">
+                      <div>
+                        <span class="ns-badge ns-badge--mint">NAJLEPSZE DOPASOWANIE</span>
+                        <h3 class="ns-h3" style="margin-top:10px;color:#fff">Privacy Data Analyst with German</h3>
+                        <p style="margin:4px 0 0;font-size:13.5px;color:rgba(255,255,255,0.72)">Kraków · Hybrydowo · 12–15 tys. zł</p>
+                      </div>
+                      <span style="font-family:var(--font-display);font-weight:800;font-size:44px;line-height:1;color:#96FF99">90%</span>
+                    </div>
+                    <div style="padding:14px;border-radius:10px;background:rgba(150,255,153,0.1);border:1px solid rgba(150,255,153,0.3);font-size:14px;line-height:1.5">
+                      <strong style="color:#96FF99;font-family:var(--font-mono);font-size:11px;display:block;margin-bottom:4px">DLACZEGO PASUJE</strong>
+                      Pokrywa się: SQL, Python, RODO, język niemiecki (C1). Brakuje jedynie Power BI — warto podkreślić doświadczenie z Tableau.
+                    </div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap">
+                      <span class="ns-badge ns-badge--soft">✓ SQL</span>
+                      <span class="ns-badge ns-badge--soft">✓ Python</span>
+                      <span class="ns-badge ns-badge--soft">✓ Niemiecki</span>
+                      <span class="ns-badge" style="color:rgba(255,255,255,0.65);border-color:rgba(255,255,255,0.25)">brak: Power BI</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Stage Tab 3: Recruiter Anonymous Card Preview -->
+                <div class="ns-stage-view" data-stage-view="recruiter">
+                  <div class="ns-stage-card">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+                      <div style="display:flex;align-items:center;gap:12px">
+                        <span style="width:44px;height:44px;border-radius:999px;background:#96FF99;color:#0B1F12;display:flex;align-items:center;justify-content:center;font-weight:800">
+                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L20 6v6c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10V6l8-4z"/></svg>
+                        </span>
+                        <div>
+                          <div style="font-weight:700;font-size:16px">Kandydat #42 <span class="ns-badge ns-badge--mint" style="margin-left:6px">ANONIMOWY</span></div>
+                          <div style="font-size:13px;color:rgba(255,255,255,0.68)">Senior · Zdalnie · Otwarty na oferty</div>
+                        </div>
+                      </div>
+                      <span style="font-family:var(--font-display);font-weight:800;font-size:34px;color:#96FF99">94%</span>
+                    </div>
+                    <p style="margin:0;font-size:14px;color:rgba(255,255,255,0.82)">Silne pokrycie React + TypeScript + Next.js. Dane kontaktowe i CV ujawniane dopiero po akceptacji zaproszenia.</p>
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:8px;border-top:1px solid rgba(150,255,153,0.18)">
+                      <span style="font-family:var(--font-mono);font-size:11px;color:rgba(255,255,255,0.6)">AI tylko rekomenduje — decyzję podejmuje człowiek.</span>
+                      <a href="#/rekruterzy" class="ns-btn ns-btn--mint ns-btn--sm" data-route="rekruterzy">Panel rekrutera →</a>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
-          <div style="display:flex;flex-direction:column;gap:8px"><h3 style="margin:0;font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:28px;letter-spacing:-0.03em">Powiedz, kim jesteś</h3><p style="margin:0;font-size:15px;line-height:1.55;color:#3D5244">Stanowisko i poziom doświadczenia. AI rozumie podobne tytuły: Front-end Engineer, JS Developer, UI Engineer.</p></div>
         </div>
-        <div style="padding:32px;display:flex;flex-direction:column;gap:28px;border-right:1.5px solid #0B1F12">
-          <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-family:'Geist Mono',monospace;font-size:13px">KROK 02</span><span style="width:40px;height:40px;border-radius:999px;background:#2DBE49;border:1.5px solid #0B1F12"></span></div>
-          <div style="padding:18px;border-radius:12px;background:#F7FAF5;border:1px solid rgba(11,31,18,0.15);display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;min-height:130px">
-            <span style="padding:4px 10px;border-radius:6px;background:#0B1F12;color:#96FF99;font-size:12px;font-weight:600">✓ React</span>
-            <span style="padding:4px 10px;border-radius:6px;background:#0B1F12;color:#96FF99;font-size:12px;font-weight:600">✓ TypeScript</span>
-            <span style="padding:4px 10px;border-radius:6px;border:1px solid rgba(11,31,18,0.3);font-size:12px">Vue</span>
-            <span style="padding:4px 10px;border-radius:6px;background:#0B1F12;color:#96FF99;font-size:12px;font-weight:600">✓ Next.js</span>
-            <span style="padding:4px 10px;border-radius:6px;border:1px solid rgba(11,31,18,0.3);font-size:12px">Node.js</span>
-            <span style="padding:4px 10px;border-radius:6px;border:1px solid rgba(11,31,18,0.3);font-size:12px">GraphQL</span>
-            <span style="padding:4px 10px;border-radius:6px;border:1px solid rgba(11,31,18,0.3);font-size:12px">Figma</span>
-            <span style="padding:4px 10px;border-radius:6px;border:1px solid rgba(11,31,18,0.3);font-size:12px">SQL</span>
-          </div>
-          <div style="display:flex;flex-direction:column;gap:8px"><h3 style="margin:0;font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:28px;letter-spacing:-0.03em">Wybierz umiejętności</h3><p style="margin:0;font-size:15px;line-height:1.55;color:#3D5244">Minimum trzy. AI uwzględni powiązane technologie z pięciu grup: Development, Design, Marketing, Analytics, Management.</p></div>
-        </div>
-        <div style="padding:32px;display:flex;flex-direction:column;gap:28px">
-          <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-family:'Geist Mono',monospace;font-size:13px">KROK 03</span><span style="width:40px;height:40px;background:#0B1F12;transform:rotate(45deg) scale(0.75)"></span></div>
-          <div style="padding:18px;border-radius:12px;background:#F7FAF5;border:1px solid rgba(11,31,18,0.15);display:flex;flex-direction:column;gap:12px;min-height:130px">
-            <div style="display:flex;gap:6px;flex-wrap:wrap">
-              <span style="padding:4px 10px;border-radius:6px;background:#0B1F12;color:#96FF99;font-size:12px;font-weight:600">Remote</span>
-              <span style="padding:4px 10px;border-radius:6px;background:#0B1F12;color:#96FF99;font-size:12px;font-weight:600">Hybrid</span>
-              <span style="padding:4px 10px;border-radius:6px;border:1px solid rgba(11,31,18,0.3);font-size:12px">Biuro</span>
-              <span style="padding:4px 10px;border-radius:6px;border:1px solid rgba(11,31,18,0.3);font-size:12px">Relokacja</span>
-            </div>
-            <div style="display:flex;justify-content:space-between;font-family:'Geist Mono',monospace;font-size:12px"><span>WYNAGRODZENIE</span><strong>$4 500</strong></div>
-            <div style="height:8px;background:rgba(11,31,18,0.12)"><div style="width:42%;height:100%;background:#2DBE49"></div></div>
-          </div>
-          <div style="display:flex;flex-direction:column;gap:8px"><h3 style="margin:0;font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:28px;letter-spacing:-0.03em">Ustal, jak chcesz pracować</h3><p style="margin:0;font-size:15px;line-height:1.55;color:#3D5244">Format pracy, relokacja i wynagrodzenie. Nietrafione oferty odpadają, zanim je zobaczysz.</p></div>
-        </div>
-      </div>
-    </div>
-  </section>
+      </section>
 
-  <!-- AI MATCHING -->
-  <section id="ai" data-screen-label="Dopasowanie AI" style="padding:0 40px 128px;background:#F7FAF5">
-    <div style="max-width:1280px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr));gap:24px">
-      <div style="padding:48px;border-radius:16px;background:#0B1F12;color:#fff;display:flex;flex-direction:column;justify-content:space-between;gap:40px">
-        <div style="display:flex;flex-direction:column;gap:18px">
-          <span style="font-family:'Geist Mono',monospace;font-size:13px;color:#96FF99">[ 02 — DOPASOWANIE AI ]</span>
-          <h2 style="margin:0;font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:clamp(40px,5vw,68px);line-height:0.94;letter-spacing:-0.045em;text-wrap:balance">Każda oferta mówi, <span style="color:#96FF99">dlaczego</span> pasuje.</h2>
-          <p style="margin:0;font-size:17px;line-height:1.6;color:rgba(255,255,255,0.78);max-width:460px">Zamiast setek ogłoszeń — krótka lista posortowana według dopasowania. Przy każdej ofercie widzisz wynik i uzasadnienie: które umiejętności się pokrywają i co warto podkreślić.</p>
+      <!-- FACTS TELEMETRY STRIP -->
+      <section class="ns-facts" aria-label="Kluczowe liczby">
+        <div class="ns-container">
+          <div class="ns-facts-grid">
+            <div class="ns-fact-cell ns-reveal"><span class="ns-fact-num">3</span><span class="ns-fact-label">Kroki do pierwszych ofert</span></div>
+            <div class="ns-fact-cell ns-reveal"><span class="ns-fact-num">0–100%</span><span class="ns-fact-label">Wynik i uzasadnienie przy ofercie</span></div>
+            <div class="ns-fact-cell ns-reveal"><span class="ns-fact-num">4</span><span class="ns-fact-label">Poziomy: Junior → Lead</span></div>
+            <div class="ns-fact-cell ns-reveal"><span class="ns-fact-num">1 klik</span><span class="ns-fact-label">Do oryginalnego ogłoszenia</span></div>
+          </div>
         </div>
-        <div style="display:flex;flex-direction:column;border-top:1px solid rgba(150,255,153,0.25)">
-          <div style="display:flex;gap:16px;padding:16px 0;border-bottom:1px solid rgba(150,255,153,0.25)"><span style="font-family:'Geist Mono',monospace;font-size:13px;color:#96FF99;width:28px">A</span><span style="font-size:15px">Wynik liczony z Twojego profilu, nie ze słów kluczowych</span></div>
-          <div style="display:flex;gap:16px;padding:16px 0;border-bottom:1px solid rgba(150,255,153,0.25)"><span style="font-family:'Geist Mono',monospace;font-size:13px;color:#96FF99;width:28px">B</span><span style="font-size:15px">Wyszukiwanie klasyczne lub AI — jednym przełącznikiem</span></div>
-          <div style="display:flex;gap:16px;padding:16px 0;border-bottom:1px solid rgba(150,255,153,0.25)"><span style="font-family:'Geist Mono',monospace;font-size:13px;color:#96FF99;width:28px">C</span><span style="font-size:15px">Zapisane oferty zawsze pod ręką</span></div>
+      </section>
+
+      <!-- OPEN 3x2 HAIRLINE CAPABILITIES GRID (Cowork Block 2 — NO boxed cards!) -->
+      <section class="ns-section ns-geo-stage" style="background:var(--surface);border-bottom:1.5px solid var(--hair)">
+        <div class="ns-geo-wrap" aria-hidden="true">
+          <div class="ns-geo-layer ns-geo-back">
+            <svg class="ns-geo-svg" viewBox="0 0 1440 620" preserveAspectRatio="xMidYMid slice" fill="none">
+              <circle cx="1390" cy="90" r="170" fill="#D6FFD8" opacity="0.55"/>
+              <g class="g-float-y"><rect x="44" y="480" width="22" height="22" rx="4" fill="#96FF99" stroke="#0B1F12" stroke-width="1.6"/></g>
+              <g class="g-spin"><path d="M1280 510 V536 M1267 523 H1293" stroke="#0B1F12" stroke-width="2" stroke-linecap="round" opacity="0.45"/></g>
+            </svg>
+          </div>
         </div>
-      </div>
-      <div class="ns-tilt-stage" style="position:relative;padding:48px;border-radius:16px;background:#96FF99;overflow:hidden;display:flex;align-items:center;justify-content:center;min-height:560px">
-        <div class="ns-ai-orb" style="position:absolute;width:360px;height:360px;border-radius:999px;border:1.5px solid #0B1F12;right:-120px;top:-120px"></div>
-        <div class="ns-ai-sq" style="position:absolute;width:200px;height:200px;background:#2DBE49;border:1.5px solid #0B1F12;left:-60px;bottom:-60px;transform:rotate(45deg)"></div>
-        <div class="ns-tilt-card" style="position:relative;width:100%;max-width:440px;padding:26px;border-radius:14px;background:#fff;border:1.5px solid #0B1F12;box-shadow:10px 10px 0 #0B1F12;display:flex;flex-direction:column;gap:18px">
-          <div style="display:flex;justify-content:space-between;gap:16px;align-items:flex-start">
-            <div style="display:flex;flex-direction:column;gap:6px">
-              <span style="font-family:'Geist Mono',monospace;font-size:11px">NAJLEPSZE DOPASOWANIE</span>
-              <span style="font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:26px;line-height:1.05;letter-spacing:-0.03em">Privacy Data Analyst with German</span>
-              <span style="font-size:13px;color:#3D5244">Kraków · On-site · pełny etat</span>
-            </div>
-            <div style="position:relative;width:72px;height:72px;flex-shrink:0">
-              <svg width="72" height="72" style="transform:rotate(-90deg);display:block">
-                <circle cx="36" cy="36" r="32" stroke="#E3EEE5" stroke-width="7" fill="none"></circle>
-                <circle cx="36" cy="36" r="32" stroke="#2DBE49" stroke-width="7" fill="none" stroke-dasharray="201.06" stroke-dashoffset="{{ dash }}" style="transition:stroke-dashoffset 1.4s .4s cubic-bezier(.2,.7,.2,1)"></circle>
+        <div class="ns-container ns-geo-content">
+          <div class="ns-section-head ns-section-head--center">
+            <div class="ns-pictogram" aria-hidden="true">
+              <svg width="72" height="72" viewBox="0 0 72 72" fill="none">
+                <circle cx="36" cy="36" r="30" fill="#D6FFD8" stroke="#0B1F12" stroke-width="1.8"/>
+                <path d="M22 48h8v-8h8v-8h8v-8h6" stroke="#0B1F12" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="52" cy="24" r="4" fill="#2DBE49" stroke="#0B1F12" stroke-width="1.5"/>
               </svg>
-              <span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:19px">90%</span>
+            </div>
+            <span class="ns-eyebrow">[ 01 — MOŻLIWOŚCI ]</span>
+            <h2 class="ns-h2">Wszystko, co skraca drogę do lepszej pracy w IT.</h2>
+          </div>
+
+          <div class="ns-hairline-grid">
+            <div class="ns-hairline-cell ns-reveal">
+              <span class="ns-hairline-icon"><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="2.2" fill="currentColor"/></svg></span>
+              <h3 class="ns-h3">Dopasowanie 0–100%</h3>
+              <p style="margin:0;color:var(--muted);font-size:15px">Każda oferta dostaje konkretny wynik liczony z Twojego stacku, poziomu i widełek — nie z przypadkowych słów kluczowych.</p>
+            </div>
+            <div class="ns-hairline-cell ns-reveal">
+              <span class="ns-hairline-icon"><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 8h12M8 2v12"/></svg></span>
+              <h3 class="ns-h3">Jasne „Masz / Brakuje”</h3>
+              <p style="margin:0;color:var(--muted);font-size:15px">Od razu widzisz pokrycie umiejętności i jednozdaniowe uzasadnienie AI po polsku, co warto podkreślić w aplikacji.</p>
+            </div>
+            <div class="ns-hairline-cell ns-reveal">
+              <span class="ns-hairline-icon"><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="2" width="10" height="12" rx="2"/><path d="M6 6h4M6 9h4"/></svg></span>
+              <h3 class="ns-h3">Kanał Rekomendacje</h3>
+              <p style="margin:0;color:var(--muted);font-size:15px">Pełnoekranowy feed w rytmie jeden ekran = jedna oferta. Zapisujesz lub ukrywasz jednym skrótem klawiszowym.</p>
+            </div>
+            <div class="ns-hairline-cell ns-reveal">
+              <span class="ns-hairline-icon"><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 1.5L13.5 4v4c0 3.2-2.2 5.4-5.5 6.5C4.7 13.4 2.5 11.2 2.5 8V4L8 1.5z"/></svg></span>
+              <h3 class="ns-h3">Anonimowość domyślnie</h3>
+              <p style="margin:0;color:var(--muted);font-size:15px">Rekruterzy widzą tylko anonimową kartę (poziom + stack). Imię, e-mail i CV ujawniasz dopiero po akceptacji.</p>
+            </div>
+            <div class="ns-hairline-cell ns-reveal">
+              <span class="ns-hairline-icon"><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12l4-4 3 3 5-6"/></svg></span>
+              <h3 class="ns-h3">Tablica aplikacji</h3>
+              <p style="margin:0;color:var(--muted);font-size:15px">Śledzisz wszystkie wysłane CV, rozmowy i oferty w jednym miejscu — bez arkuszy kalkulacyjnych.</p>
+            </div>
+            <div class="ns-hairline-cell ns-reveal">
+              <span class="ns-hairline-icon"><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 4h12v7H5.5L2 14V4z"/></svg></span>
+              <h3 class="ns-h3">Bezpośredni czat z firmą</h3>
+              <p style="margin:0;color:var(--muted);font-size:15px">Gdy zweryfikowany rekruter wyśle Ci ofertę AI, jednym kliknięciem otwierasz czat bez pośredników.</p>
             </div>
           </div>
-          <div style="padding:14px;border-radius:10px;background:#F7FAF5;border:1px solid rgba(11,31,18,0.15);display:flex;flex-direction:column;gap:4px">
-            <span style="font-family:'Geist Mono',monospace;font-size:11px;color:#3D5244">DLACZEGO TO DOPASOWANIE</span>
-            <span style="font-size:14px;line-height:1.5">SQL i Python pokrywają się z wymaganiami. Niemiecki to kluczowy atut — warto go wyróżnić w CV.</span>
+        </div>
+      </section>
+
+      <!-- CROWN-JEWEL INTERACTIVE SHOWCASE (Cowork Block 4: 4 Tabs, Hand-Drawn Arrow, Alternating Plates & Side Flip) -->
+      <section class="ns-section ns-geo-stage" id="simulator">
+        <div class="ns-geo-wrap" aria-hidden="true">
+          <div class="ns-geo-layer ns-geo-back">
+            <svg class="ns-geo-svg" viewBox="0 0 1440 860" preserveAspectRatio="xMidYMid slice" fill="none">
+              <g class="g-spin-slow"><circle cx="1360" cy="140" r="240" stroke="#0B1F12" stroke-opacity="0.09" stroke-width="1.5" stroke-dasharray="10 10"/></g>
+              <g class="g-float-y"><path d="M-20 760 H84 V700 H148 V640 H212" stroke="#0B1F12" stroke-opacity="0.14" stroke-width="1.5"/><circle cx="212" cy="640" r="4.5" fill="#2DBE49"/></g>
+              <g class="g-float-diag"><circle cx="96" cy="160" r="12" fill="#0B1F12"/><circle cx="96" cy="160" r="24" stroke="#0B1F12" stroke-opacity="0.24" stroke-width="1.5"/></g>
+            </svg>
           </div>
-          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
-            <div style="padding:10px;border-radius:8px;border:1px solid rgba(11,31,18,0.2);display:flex;flex-direction:column;gap:2px"><span style="font-family:'Geist Mono',monospace;font-size:10px;color:#3D5244">PENSJA</span><span style="font-size:13px;font-weight:700">7–8 tys. zł</span></div>
-            <div style="padding:10px;border-radius:8px;border:1px solid rgba(11,31,18,0.2);display:flex;flex-direction:column;gap:2px"><span style="font-family:'Geist Mono',monospace;font-size:10px;color:#3D5244">FORMAT</span><span style="font-size:13px;font-weight:700">On-site</span></div>
-            <div style="padding:10px;border-radius:8px;border:1px solid rgba(11,31,18,0.2);display:flex;flex-direction:column;gap:2px"><span style="font-family:'Geist Mono',monospace;font-size:10px;color:#3D5244">DODANO</span><span style="font-size:13px;font-weight:700">2 godz. temu</span></div>
+        </div>
+
+        <div class="ns-container ns-geo-content">
+          <div class="ns-section-head ns-section-head--center" style="margin-bottom:20px">
+            <span class="ns-eyebrow">[ 02 — PRZETESTUJ FUNKCJE NA ŻYWO ]</span>
+            <h2 class="ns-h2">Zobacz, jak NextStep działa w praktyce.</h2>
+            <div class="ns-showcase-tabs" role="tablist" id="showcaseTabs" style="margin-top:10px">
+              <button type="button" class="ns-showcase-tab is-active" data-sc-tab="match" data-sc-plate="ns-plate--mint">Dopasowanie AI</button>
+              <button type="button" class="ns-showcase-tab" data-sc-tab="feed" data-sc-plate="ns-plate--sage">Kanał Rekomendacje</button>
+              <button type="button" class="ns-showcase-tab" data-sc-tab="pipeline" data-sc-plate="ns-plate--cream">Tablica Aplikacji</button>
+              <button type="button" class="ns-showcase-tab" data-sc-tab="recruiter" data-sc-plate="ns-plate--ink">Panel Rekrutera</button>
+            </div>
           </div>
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
-            <span style="font-size:13px;font-weight:600">☆ Zapisz</span>
-            <span style="padding:10px 16px;border-radius:10px;background:#0B1F12;color:#96FF99;font-size:13px;font-weight:700">Zobacz na praca.pl →</span>
+
+          <!-- Cowork-Style Hand-Drawn Curved Arrow Callout -->
+          <div class="ns-callout-wrap" aria-hidden="true">
+            <svg width="26" height="22" viewBox="0 0 28 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 4C11 4 19 8 22 19M17 16l5 4 3-6"/>
+            </svg>
+            <span>WSKAZÓWKA: Klikaj elementy poniżej — to działające podglądy produktu, nie statyczne zrzuty</span>
+          </div>
+
+          <!-- Interactive Textured Plate Container -->
+          <div class="ns-plate ns-plate--mint ns-geo-stage" id="showcasePlate">
+            <div class="ns-geo-wrap" aria-hidden="true">
+              <div class="ns-geo-layer ns-geo-back">
+                <svg class="ns-geo-svg" viewBox="0 0 1200 560" preserveAspectRatio="xMidYMid slice" fill="none">
+                  <circle cx="1140" cy="40" r="180" stroke="#0B1F12" stroke-opacity="0.16" stroke-width="1.5"/>
+                  <g class="g-spin-med"><rect x="-30" y="420" width="130" height="130" rx="16" fill="#2DBE49" fill-opacity="0.45" stroke="#0B1F12" stroke-width="1.6"/></g>
+                  <g class="g-float-y"><rect x="1080" y="450" width="24" height="24" rx="4" fill="#FFFFFF" stroke="#0B1F12" stroke-width="1.6"/></g>
+                </svg>
+              </div>
+            </div>
+
+            <!-- TAB 1: Dopasowanie AI (Left Dark Control -> Right 3D-Tilt Match Card) -->
+            <div class="ns-plate-panel is-active" data-sc-panel="match">
+              <div class="ns-plate-grid">
+                <div class="ns-float-dark">
+                  <span class="ns-eyebrow" style="color:#96FF99">[ TWÓJ PROFIL · KONTEKST ]</span>
+                  <h3 class="ns-h3" style="color:#fff">Klikaj umiejętności i patrz na wynik:</h3>
+                  <div class="ns-skill-grid" id="simSkillGrid">
+                    <button type="button" class="ns-skill-pill is-selected" data-skill="React">✓ React</button>
+                    <button type="button" class="ns-skill-pill is-selected" data-skill="TypeScript">✓ TypeScript</button>
+                    <button type="button" class="ns-skill-pill is-selected" data-skill="Next.js">✓ Next.js</button>
+                    <button type="button" class="ns-skill-pill" data-skill="GraphQL">+ GraphQL</button>
+                    <button type="button" class="ns-skill-pill" data-skill="Node.js">+ Node.js</button>
+                    <button type="button" class="ns-skill-pill" data-skill="Tailwind">+ Tailwind</button>
+                    <button type="button" class="ns-skill-pill" data-skill="Testing">+ Playwright</button>
+                  </div>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid rgba(150,255,153,0.2)">
+                    <span class="ns-badge ns-badge--soft">Źródła: praca.pl</span>
+                    <span class="ns-badge ns-badge--soft">NextStep Direct</span>
+                  </div>
+                </div>
+
+                <div class="ns-tilt-stage" style="min-height:auto">
+                  <div class="ns-tilt-card" id="simTiltCard">
+                    <div style="display:flex;justify-content:space-between;gap:16px;align-items:flex-start">
+                      <div style="display:flex;flex-direction:column;gap:6px">
+                        <span class="ns-eyebrow" style="font-size:11px;color:#157A2E">NAJLEPSZE DOPASOWANIE</span>
+                        <span style="font-family:var(--font-display);font-weight:700;font-size:25px;line-height:1.08;letter-spacing:-0.03em">Senior Frontend Engineer</span>
+                        <span style="font-size:13px;color:#3D5244">NordWave Tech · Zdalnie · B2B / UoP</span>
+                      </div>
+                      <div class="ns-ring-wrap">
+                        <svg class="ns-ring-svg" width="76" height="76">
+                          <circle cx="38" cy="38" r="32" stroke="#E3EEE5" stroke-width="7" fill="none"/>
+                          <circle id="simRingArc" cx="38" cy="38" r="32" stroke="#2DBE49" stroke-width="7" fill="none" stroke-dasharray="201.06" stroke-dashoffset="42" stroke-linecap="round" style="transition:stroke-dashoffset 0.55s cubic-bezier(.22,1,.36,1)"/>
+                        </svg>
+                        <span class="ns-ring-val" id="simScoreVal">79%</span>
+                      </div>
+                    </div>
+                    <div style="padding:14px;border-radius:10px;background:#F7FAF5;border:1px solid rgba(11,31,18,0.16);display:flex;flex-direction:column;gap:4px">
+                      <span style="font-family:var(--font-mono);font-size:11px;color:#3D5244">DLACZEGO TO DOPASOWANIE</span>
+                      <span id="simReasonText" style="font-size:14px;line-height:1.5">Pokrywa się: React, TypeScript, Next.js. Brakuje: GraphQL, Playwright.</span>
+                    </div>
+                    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+                      <div style="padding:10px;border-radius:8px;border:1px solid rgba(11,31,18,0.18)"><span style="font-family:var(--font-mono);font-size:10px;color:#3D5244;display:block">WIDEŁKI</span><strong style="font-size:13px">18–23 tys. zł</strong></div>
+                      <div style="padding:10px;border-radius:8px;border:1px solid rgba(11,31,18,0.18)"><span style="font-family:var(--font-mono);font-size:10px;color:#3D5244;display:block">FORMAT</span><strong style="font-size:13px">Zdalnie</strong></div>
+                      <div style="padding:10px;border-radius:8px;border:1px solid rgba(11,31,18,0.18)"><span style="font-family:var(--font-mono);font-size:10px;color:#3D5244;display:block">ŹRÓDŁO</span><strong style="font-size:13px">praca.pl</strong></div>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+                      <a href="#/dopasowanie-ai" data-route="dopasowanie-ai" style="font-size:13.5px;font-weight:700;text-decoration:underline;text-underline-offset:3px">Pełna formuła AI</a>
+                      <a href="app.html#/register" class="ns-btn ns-btn--primary ns-btn--sm">Zobacz swoje oferty →</a>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- TAB 2: Kanał Rekomendacje (FLIPS SIDE! Left Interactive Swipe Card -> Right Dark Context) -->
+            <div class="ns-plate-panel" data-sc-panel="feed">
+              <div class="ns-plate-grid is-flipped">
+                <div style="background:#FFFFFF;color:#0B1F12;border:2px solid #0B1F12;border-radius:16px;padding:26px;box-shadow:10px 10px 0 #0B1F12;display:flex;flex-direction:column;gap:16px" id="feedDemoCard">
+                  <div style="display:flex;justify-content:space-between;align-items:center">
+                    <span class="ns-badge ns-badge--mint" id="feedDemoBadge">NOWA · 89% DOPASOWANIA</span>
+                    <span style="font-family:var(--font-mono);font-size:12px;color:#3D5244" id="feedDemoCounter">1 z 3</span>
+                  </div>
+                  <h3 class="ns-h3" id="feedDemoTitle">Fullstack Engineer (React + Node)</h3>
+                  <p style="margin:0;font-size:14px;color:#3D5244" id="feedDemoMeta">FinPulse · Warszawa / Zdalnie · 19–24 tys. zł</p>
+                  <p style="margin:0;padding:12px;border-radius:10px;background:#F7FAF5;font-size:14px" id="feedDemoWhy">✓ React, TypeScript, Node.js · brak: Docker. Zespół produktowy z bezpośrednim wpływem na architekturę.</p>
+                  <div style="display:flex;gap:10px;flex-wrap:wrap">
+                    <button type="button" class="ns-btn ns-btn--primary ns-btn--sm" data-feed-act="save">Zapisz (S)</button>
+                    <button type="button" class="ns-btn ns-btn--outline ns-btn--sm" data-feed-act="skip" style="color:#0B1F12;border-color:#0B1F12">Nie dla mnie (H)</button>
+                    <button type="button" class="ns-btn ns-btn--mint ns-btn--sm" data-feed-act="next">Następna oferta ↓</button>
+                  </div>
+                </div>
+
+                <div class="ns-float-dark">
+                  <span class="ns-eyebrow" style="color:#96FF99">[ KANAŁ REKOMENDACJE ]</span>
+                  <h3 class="ns-h3" style="color:#fff">Przeglądaj oferty szybciej niż kiedykolwiek.</h3>
+                  <p style="margin:0;font-size:14.5px;color:rgba(255,255,255,0.8)">Każda Twoja decyzja (Zapisz / Pomiń) natychmiast uczy algorytm, jakich firm i projektów szukać częściej.</p>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;font-family:var(--font-mono);font-size:11.5px;color:#96FF99">
+                    <span>[ ↑ / ↓ Nawigacja ]</span>
+                    <span>[ S Zapisz ]</span>
+                    <span>[ H Ukryj ]</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- TAB 3: Tablica Aplikacji (Left Dark Summary -> Right Interactive Status Pipeline) -->
+            <div class="ns-plate-panel" data-sc-panel="pipeline">
+              <div class="ns-plate-grid">
+                <div class="ns-float-dark">
+                  <span class="ns-eyebrow" style="color:#96FF99">[ TABLICA APLIKACJI ]</span>
+                  <h3 class="ns-h3" style="color:#fff">Kliknij status po prawej, aby go zmienić.</h3>
+                  <p style="margin:0;font-size:14.5px;color:rgba(255,255,255,0.8)">Każda zmiana statusu działa w 1 klik i zawsze daje możliwość cofnięcia w dolnym powiadomieniu.</p>
+                  <div style="display:flex;gap:10px;flex-wrap:wrap;font-family:var(--font-mono);font-size:11.5px">
+                    <span style="color:#9AA59E">● Zapisana</span>
+                    <span style="color:#5B8DEF">● Wysłana</span>
+                    <span style="color:#E3A93B">● Rozmowa</span>
+                    <span style="color:#2DBE49">● Oferta</span>
+                  </div>
+                </div>
+
+                <div style="background:#FFFFFF;color:#0B1F12;border:2px solid #0B1F12;border-radius:16px;padding:22px;box-shadow:10px 10px 0 #0B1F12;display:flex;flex-direction:column;gap:12px" id="pipelineDemoList">
+                  <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-radius:10px;background:#F7FAF5;border:1px solid rgba(11,31,18,0.14)">
+                    <div><strong style="display:block;font-size:15px">Senior Frontend Engineer</strong><span style="font-size:12.5px;color:#3D5244">NordWave Tech · 92%</span></div>
+                    <button type="button" class="ns-status-btn" data-cycle-status="2"><span class="ns-status-dot" style="background:#E3A93B"></span><span>Rozmowa</span></button>
+                  </div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-radius:10px;background:#F7FAF5;border:1px solid rgba(11,31,18,0.14)">
+                    <div><strong style="display:block;font-size:15px">React + TypeScript Dev</strong><span style="font-size:12.5px;color:#3D5244">CloudCraft · 88%</span></div>
+                    <button type="button" class="ns-status-btn" data-cycle-status="1"><span class="ns-status-dot" style="background:#5B8DEF"></span><span>Wysłana</span></button>
+                  </div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-radius:10px;background:#F7FAF5;border:1px solid rgba(11,31,18,0.14)">
+                    <div><strong style="display:block;font-size:15px">UI Systems Engineer</strong><span style="font-size:12.5px;color:#3D5244">VeloData · 85%</span></div>
+                    <button type="button" class="ns-status-btn" data-cycle-status="0"><span class="ns-status-dot" style="background:#9AA59E"></span><span>Zapisana</span></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- TAB 4: Panel Rekrutera (Dark Ink Plate, FLIPS SIDE!) -->
+            <div class="ns-plate-panel" data-sc-panel="recruiter">
+              <div class="ns-plate-grid is-flipped">
+                <div style="background:#FFFFFF;color:#0B1F12;border:2px solid #0B1F12;border-radius:16px;padding:24px;box-shadow:10px 10px 0 #96FF99;display:flex;flex-direction:column;gap:14px">
+                  <div style="display:flex;justify-content:space-between;align-items:center">
+                    <span class="ns-badge ns-badge--dark">KANDYDAT #42 · ANONIMOWY</span>
+                    <strong style="font-family:var(--font-display);font-size:30px;color:#157A2E">94%</strong>
+                  </div>
+                  <p style="margin:0;font-size:14.5px">✓ React, TypeScript, Next.js · brak: GraphQL. 5 lat w projektach SaaS, otwarty na pracę zdalną.</p>
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+                    <span style="font-family:var(--font-mono);font-size:11px;color:#3D5244">DANE UKRYTE DO AKCEPTACJI</span>
+                    <a href="#/rekruterzy" data-route="rekruterzy" class="ns-btn ns-btn--primary ns-btn--sm">Przetestuj pełny panel →</a>
+                  </div>
+                </div>
+                <div class="ns-float-dark" style="border-color:rgba(150,255,153,0.35)">
+                  <span class="ns-eyebrow" style="color:#96FF99">[ WYSZUKIWANIE AI DLA REKRUTERÓW ]</span>
+                  <h3 class="ns-h3" style="color:#fff">Opisujesz rolę własnymi słowami.</h3>
+                  <p style="margin:0;font-size:14.5px;color:rgba(255,255,255,0.8)">NextStep sam wyciąga wymagania, filtruje dostępnych kandydatów i generuje spersonalizowaną ofertę z poszanowaniem prywatności i EU AI Act.</p>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
-      </div>
-    </div>
-  </section>
+      </section>
 
-  <!-- SOURCES -->
-  <section id="zrodla" data-screen-label="Źródła" style="padding:0 40px 128px;background:#F7FAF5">
-    <div style="max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:40px">
-      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:32px;flex-wrap:wrap">
-        <div style="display:flex;flex-direction:column;gap:16px;max-width:680px">
-          <span style="font-family:'Geist Mono',monospace;font-size:13px">[ 03 — ŹRÓDŁA OFERT ]</span>
-          <h2 style="margin:0;font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:clamp(40px,5vw,68px);line-height:0.94;letter-spacing:-0.045em;text-wrap:balance">Prawdziwe oferty z polskich portali.</h2>
-        </div>
-        <p style="margin:0;max-width:400px;font-size:16px;line-height:1.6;color:#3D5244">Ogłoszenia pobieramy na bieżąco, gdy wyszukujesz. Każda oferta prowadzi do oryginału — aplikujesz bezpośrednio u pracodawcy.</p>
-      </div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px">
-        <div style="padding:28px;border-radius:16px;background:#fff;border:1.5px solid #0B1F12;display:flex;flex-direction:column;gap:40px">
-          <div style="display:flex;justify-content:space-between;align-items:center"><span style="width:52px;height:52px;border-radius:12px;background:#96FF99;border:1.5px solid #0B1F12;display:flex;align-items:center;justify-content:center;font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:22px">P</span><span style="display:flex;align-items:center;gap:8px;font-family:'Geist Mono',monospace;font-size:12px"><span style="width:8px;height:8px;border-radius:999px;background:#2DBE49;animation:ns-blink 1.6s infinite"></span>AKTYWNE</span></div>
-          <div style="display:flex;flex-direction:column;gap:4px"><span style="font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:28px;letter-spacing:-0.03em">praca.pl</span><span style="font-size:14px;color:#3D5244">Oferty IT z całej Polski</span></div>
-        </div>
-        <div style="padding:28px;border-radius:16px;border:1.5px dashed rgba(11,31,18,0.35);display:flex;flex-direction:column;gap:40px">
-          <div style="display:flex;justify-content:space-between;align-items:center"><span style="width:52px;height:52px;border-radius:12px;border:1.5px dashed rgba(11,31,18,0.35)"></span><span style="font-family:'Geist Mono',monospace;font-size:12px;color:#3D5244">WKRÓTCE</span></div>
-          <div style="display:flex;flex-direction:column;gap:4px"><span style="font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:28px;letter-spacing:-0.03em;color:#3D5244">Kolejne źródło</span><span style="font-size:14px;color:#3D5244">W przygotowaniu</span></div>
-        </div>
-        <div style="padding:28px;border-radius:16px;border:1.5px dashed rgba(11,31,18,0.35);display:flex;flex-direction:column;gap:40px">
-          <div style="display:flex;justify-content:space-between;align-items:center"><span style="width:52px;height:52px;border-radius:12px;border:1.5px dashed rgba(11,31,18,0.35)"></span><span style="font-family:'Geist Mono',monospace;font-size:12px;color:#3D5244">WKRÓTCE</span></div>
-          <div style="display:flex;flex-direction:column;gap:4px"><span style="font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:28px;letter-spacing:-0.03em;color:#3D5244">Kolejne źródło</span><span style="font-size:14px;color:#3D5244">W przygotowaniu</span></div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- FOR WHOM: staircase -->
-  <section id="dla-kogo" data-screen-label="Dla kogo" style="background:#fff;border-top:1.5px solid #0B1F12;padding:128px 40px 0;overflow:hidden">
-    <div style="max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:56px">
-      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:32px;flex-wrap:wrap">
-        <div style="display:flex;flex-direction:column;gap:16px;max-width:680px">
-          <span style="font-family:'Geist Mono',monospace;font-size:13px">[ 04 — DLA KOGO ]</span>
-          <h2 style="margin:0;font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:clamp(40px,5vw,68px);line-height:0.94;letter-spacing:-0.045em;text-wrap:balance">Na każdym stopniu kariery w IT.</h2>
-        </div>
-        <p style="margin:0;max-width:400px;font-size:16px;line-height:1.6;color:#3D5244">Poziom doświadczenia wpływa na to, jakie oferty widzisz i jak liczony jest wynik dopasowania.</p>
-      </div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));align-items:end">
-        <div style="min-height:260px;padding:24px;background:#D6FFD8;border:2px solid #0B1F12;border-bottom:none;display:flex;flex-direction:column;gap:12px">
-          <span style="font-family:'Geist Mono',monospace;font-size:12px">0 – 1 ROK</span>
-          <span style="font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:40px;line-height:1;letter-spacing:-0.04em">Junior</span>
-          <p style="margin:0;font-size:15px;line-height:1.55">Pierwsza praca lub staż. Oferty, w których liczy się potencjał, a nie lata stażu.</p>
-        </div>
-        <div style="min-height:330px;padding:24px;background:#96FF99;border:2px solid #0B1F12;border-bottom:none;margin-left:-2px;display:flex;flex-direction:column;gap:12px">
-          <span style="font-family:'Geist Mono',monospace;font-size:12px">1 – 3 LATA</span>
-          <span style="font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:40px;line-height:1;letter-spacing:-0.04em">Mid-level</span>
-          <p style="margin:0;font-size:15px;line-height:1.55">Szukasz lepszego zespołu, stacku lub wynagrodzenia. Filtrujesz po formacie i widełkach.</p>
-        </div>
-        <div style="min-height:400px;padding:24px;background:#2DBE49;border:2px solid #0B1F12;border-bottom:none;margin-left:-2px;display:flex;flex-direction:column;gap:12px">
-          <span style="font-family:'Geist Mono',monospace;font-size:12px">3 – 6 LAT</span>
-          <span style="font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:40px;line-height:1;letter-spacing:-0.04em">Senior</span>
-          <p style="margin:0;font-size:15px;line-height:1.55">Wiesz, czego chcesz. AI odsiewa oferty poniżej Twojego poziomu i oczekiwań.</p>
-        </div>
-        <div style="min-height:470px;padding:24px;background:#0B1F12;color:#fff;border:2px solid #0B1F12;border-bottom:none;margin-left:-2px;display:flex;flex-direction:column;gap:12px">
-          <span style="font-family:'Geist Mono',monospace;font-size:12px;color:#96FF99">6+ LAT</span>
-          <span style="font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:40px;line-height:1;letter-spacing:-0.04em;color:#96FF99">Lead / Expert</span>
-          <p style="margin:0;font-size:15px;line-height:1.55;color:rgba(255,255,255,0.82)">Role liderskie i eksperckie, gdzie liczy się zakres odpowiedzialności, nie tylko technologie.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- TESTIMONIALS -->
-  <section data-screen-label="Opinie" style="background:#0B1F12;color:#fff;padding:128px 40px">
-    <div style="max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:56px">
-      <div style="display:flex;flex-direction:column;gap:16px">
-        <span style="font-family:'Geist Mono',monospace;font-size:13px;color:#96FF99">[ 05 — OPINIE ]</span>
-        <h2 style="margin:0;font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:clamp(40px,5vw,68px);line-height:0.94;letter-spacing:-0.045em">Co mówią użytkownicy.</h2>
-      </div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">
-        <figure style="margin:0;padding:32px;border-radius:16px;background:#96FF99;color:#0B1F12;display:flex;flex-direction:column;justify-content:space-between;gap:40px">
-          <blockquote style="margin:0;font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:26px;line-height:1.15;letter-spacing:-0.025em">„Pierwszy raz widzę, dlaczego oferta do mnie pasuje. Oszczędza mi to godziny przeglądania ogłoszeń.”</blockquote>
-          <figcaption style="display:flex;align-items:center;gap:12px"><span style="width:44px;height:44px;border-radius:999px;background:#0B1F12;color:#96FF99;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px">MK</span><div style="display:flex;flex-direction:column"><span style="font-size:14px;font-weight:700">Marta K.</span><span style="font-family:'Geist Mono',monospace;font-size:12px">FRONTEND · KRAKÓW</span></div></figcaption>
-        </figure>
-        <figure style="margin:0;padding:32px;border-radius:16px;border:1.5px solid rgba(150,255,153,0.4);display:flex;flex-direction:column;justify-content:space-between;gap:40px">
-          <blockquote style="margin:0;font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:26px;line-height:1.15;letter-spacing:-0.025em">„Ustawiłem profil w dwie minuty. Następnego dnia miałem listę ofert, które naprawdę miały sens.”</blockquote>
-          <figcaption style="display:flex;align-items:center;gap:12px"><span style="width:44px;height:44px;border-radius:999px;background:#96FF99;color:#0B1F12;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px">PW</span><div style="display:flex;flex-direction:column"><span style="font-size:14px;font-weight:700">Piotr W.</span><span style="font-family:'Geist Mono',monospace;font-size:12px;color:rgba(255,255,255,0.7)">BACKEND · WROCŁAW</span></div></figcaption>
-        </figure>
-        <figure style="margin:0;padding:32px;border-radius:16px;background:#fff;color:#0B1F12;display:flex;flex-direction:column;justify-content:space-between;gap:40px">
-          <blockquote style="margin:0;font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:26px;line-height:1.15;letter-spacing:-0.025em">„Jako junior nie wiedziałam, gdzie zacząć. NextStep pokazał mi oferty na moim poziomie.”</blockquote>
-          <figcaption style="display:flex;align-items:center;gap:12px"><span style="width:44px;height:44px;border-radius:999px;background:#2DBE49;color:#0B1F12;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px">AN</span><div style="display:flex;flex-direction:column"><span style="font-size:14px;font-weight:700">Anna N.</span><span style="font-family:'Geist Mono',monospace;font-size:12px">DATA ANALYST · WARSZAWA</span></div></figcaption>
-        </figure>
-      </div>
-    </div>
-  </section>
-
-  <!-- FAQ -->
-  <section id="faq" data-screen-label="FAQ" style="padding:128px 40px;background:#F7FAF5">
-    <div style="max-width:1280px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:56px;align-items:start">
-      <div style="display:flex;flex-direction:column;gap:16px">
-        <span style="font-family:'Geist Mono',monospace;font-size:13px">[ 06 — FAQ ]</span>
-        <h2 style="margin:0;font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:clamp(40px,5vw,68px);line-height:0.94;letter-spacing:-0.045em">Częste pytania.</h2>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:10px">
-        <sc-for list="{{ faqs }}" as="f" hint-placeholder-count="5">
-          <div style="border:1.5px solid #0B1F12;border-radius:12px;background:{{ f.bg }};overflow:hidden">
-            <button type="button" onClick="{{ f.toggle }}" style="width:100%;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 22px;border:0;background:transparent;font-family:'Geist',sans-serif;font-size:17px;font-weight:600;color:#0B1F12;text-align:left;cursor:pointer">
-              <span>{{ f.q }}</span>
-              <span style="flex-shrink:0;width:30px;height:30px;border-radius:8px;background:#0B1F12;color:#96FF99;display:flex;align-items:center;justify-content:center;font-family:'Geist Mono',monospace;font-size:16px">{{ f.sign }}</span>
-            </button>
-            <sc-if value="{{ f.open }}" hint-placeholder-val="{{ false }}">
-              <p style="margin:0;padding:0 64px 22px 22px;font-size:15px;line-height:1.6;color:#1F3A27">{{ f.a }}</p>
-            </sc-if>
+      <!-- SPLIT-PANE LIVE AGENT SPOTLIGHT (Cowork Block 3: Agent Working Beside Live Feed) -->
+      <section class="ns-section ns-geo-stage" style="background:var(--surface);border-top:1.5px solid var(--hair)">
+        <div class="ns-geo-wrap" aria-hidden="true">
+          <div class="ns-geo-layer ns-geo-back">
+            <svg class="ns-geo-svg" viewBox="0 0 1440 720" preserveAspectRatio="xMidYMid slice" fill="none">
+              <circle cx="80" cy="120" r="140" fill="#D6FFD8" opacity="0.5"/>
+              <g class="g-float-diag"><circle cx="1360" cy="580" r="46" fill="#2DBE49" stroke="#0B1F12" stroke-width="1.8"/><circle cx="1360" cy="580" r="18" fill="#96FF99" stroke="#0B1F12" stroke-width="1.5"/></g>
+            </svg>
           </div>
-        </sc-for>
-      </div>
+        </div>
+        <div class="ns-container ns-geo-content">
+          <div class="ns-desktop-frame ns-reveal">
+            <div class="ns-window-chrome">
+              <div class="ns-window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+              <span style="font-family:var(--font-mono);font-size:11.5px;color:rgba(255,255,255,0.68)">nextstep.app / silnik-dopasowania-ai</span>
+              <span class="ns-badge ns-badge--mint">PRACUJE NA ŻYWO</span>
+            </div>
+            <div class="ns-split-pane">
+              <div class="ns-pane-left" id="agentStepsPane">
+                <span class="ns-eyebrow" style="color:#96FF99"><span class="ns-live-dot"></span>AGENT NEXTSTEP AI</span>
+                <div class="ns-agent-step is-done" data-agent-step="0"><span>01</span><span>Pobrano 142 świeże oferty IT z praca.pl</span></div>
+                <div class="ns-agent-step is-running" data-agent-step="1"><span>02</span><span>Normalizuję 18 umiejętności i synonimy ról…</span></div>
+                <div class="ns-agent-step" data-agent-step="2"><span>03</span><span>Odsiewam oferty poza widełkami i formatem…</span></div>
+                <div class="ns-agent-step" data-agent-step="3"><span>04</span><span>Gotowe: 5 ofert 85%+ z uzasadnieniem AI</span></div>
+              </div>
+              <div class="ns-pane-right" id="agentFeedPane">
+                <span class="ns-eyebrow" style="color:rgba(255,255,255,0.6)">WYNIKOWY FEED KANDYDATA</span>
+                <div class="ns-feed-row is-highlighted" data-agent-row="0">
+                  <div><strong style="display:block">Senior Frontend Engineer</strong><span style="font-size:12.5px;color:rgba(255,255,255,0.68)">NordWave · Zdalnie · 18–23 tys. zł</span></div>
+                  <span class="ns-badge ns-badge--mint">94%</span>
+                </div>
+                <div class="ns-feed-row" data-agent-row="1">
+                  <div><strong style="display:block">TypeScript Product Engineer</strong><span style="font-size:12.5px;color:rgba(255,255,255,0.68)">CloudCraft · Zdalnie · 17–21 tys. zł</span></div>
+                  <span class="ns-badge ns-badge--mint">91%</span>
+                </div>
+                <div class="ns-feed-row" data-agent-row="2">
+                  <div><strong style="display:block">Next.js Lead Developer</strong><span style="font-size:12.5px;color:rgba(255,255,255,0.68)">VeloData · Hybrydowo · 22–26 tys. zł</span></div>
+                  <span class="ns-badge ns-badge--soft">87%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Asymmetric 40/60 editorial summary below stage (Cowork Block 3 footer) -->
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:32px;margin-top:36px;align-items:start">
+            <h3 class="ns-h2" style="font-size:clamp(28px,3.2vw,42px)">AI pracuje w tle, zanim otworzysz listę.</h3>
+            <div style="display:flex;flex-direction:column;gap:14px">
+              <p class="ns-lead">Nie musisz wpisywać dziesięciu kombinacji filtrów. NextStep normalizuje nazwy technologii, sprawdza wymagane oraz nice-to-have umiejętności i układa oferty od najbardziej trafnych.</p>
+              <div><a href="#/dopasowanie-ai" data-route="dopasowanie-ai" class="ns-btn ns-btn--outline ns-btn--sm">Zobacz pełną architekturę dopasowania →</a></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- HORIZONTAL HAIRLINE SPEC ROWS (Cowork Block 5: Anti-Repetition Break) -->
+      <section class="ns-section--tight ns-geo-stage">
+        <div class="ns-container ns-geo-content">
+          <div class="ns-section-head">
+            <div style="display:flex;flex-direction:column;gap:12px">
+              <span class="ns-eyebrow">[ 03 — EKOSYSTEM NEXTSTEP ]</span>
+              <h2 class="ns-h2">Zaprojektowane dla spokoju i kontroli.</h2>
+            </div>
+          </div>
+          <div class="ns-spec-rows">
+            <div class="ns-spec-row ns-reveal">
+              <div class="ns-spec-left">
+                <span class="ns-hairline-icon"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 13h3v-3h3V7h3V4h3"/></svg></span>
+                <h3 class="ns-h3">Profil jako źródło prawdy</h3>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:12px">
+                <p style="margin:0;color:var(--muted);font-size:15.5px">Zmieniasz widełki lub dodajesz umiejętność „Mam to — dodaj do profilu” prosto z oferty, a cały ranking przelicza się automatycznie.</p>
+                <div><a href="app.html#/register" class="ns-btn ns-btn--outline ns-btn--sm">Skonfiguruj profil →</a></div>
+              </div>
+            </div>
+            <div class="ns-spec-row ns-reveal">
+              <div class="ns-spec-left">
+                <span class="ns-hairline-icon"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg></span>
+                <h3 class="ns-h3">Dwa tryby szukania</h3>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:12px">
+                <p style="margin:0;color:var(--muted);font-size:15.5px">Przełączaj jednym kliknięciem między semantycznym Dopasowaniem AI a klasycznym wyszukiwaniem po słowach kluczowych.</p>
+                <div><a href="#/dopasowanie-ai" data-route="dopasowanie-ai" class="ns-btn ns-btn--outline ns-btn--sm">Przetestuj formułę →</a></div>
+              </div>
+            </div>
+            <div class="ns-spec-row ns-reveal">
+              <div class="ns-spec-left">
+                <span class="ns-hairline-icon"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 015 0v2"/></svg></span>
+                <h3 class="ns-h3">Prywatność i EU AI Act</h3>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:12px">
+                <p style="margin:0;color:var(--muted);font-size:15.5px">Anonimowe karty kandydatów, zgoda per zaproszenie i zasada „AI tylko rekomenduje — decyzję podejmuje człowiek”.</p>
+                <div><a href="#/prywatnosc" data-route="prywatnosc" class="ns-btn ns-btn--outline ns-btn--sm">Zasady prywatności →</a></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CAREER STAIRCASE ("DLA KOGO") -->
+      <section class="ns-geo-stage" style="background:var(--surface);border-top:1.5px solid var(--border);padding:104px 0 0">
+        <div class="ns-geo-wrap" aria-hidden="true">
+          <div class="ns-geo-layer ns-geo-back">
+            <svg class="ns-geo-svg" viewBox="0 0 1440 600" preserveAspectRatio="xMidYMid slice" fill="none">
+              <g class="g-float-diag">
+                <circle cx="1180" cy="110" r="14" fill="#0B1F12"/>
+                <circle cx="1180" cy="110" r="28" stroke="#0B1F12" stroke-opacity="0.22" stroke-width="1.5"/>
+              </g>
+              <g class="g-spin-med">
+                <rect x="1310" y="76" width="32" height="32" rx="6" fill="#2DBE49" stroke="#0B1F12" stroke-width="1.6"/>
+              </g>
+              <g class="g-float-y">
+                <circle cx="80" cy="240" r="46" fill="#D6FFD8" stroke="#0B1F12" stroke-opacity="0.16" stroke-width="1.5"/>
+              </g>
+            </svg>
+          </div>
+        </div>
+        <div class="ns-container ns-geo-content">
+          <div class="ns-section-head">
+            <div style="display:flex;flex-direction:column;gap:14px;max-width:680px">
+              <span class="ns-eyebrow">[ 02 — DLA KOGO ]</span>
+              <h2 class="ns-h2">Na każdym stopniu kariery w IT.</h2>
+            </div>
+            <p class="ns-lead" style="max-width:400px">Poziom doświadczenia bezpośrednio wpływa na to, jakie oferty widzisz i jak liczony jest procent dopasowania.</p>
+          </div>
+          <div class="ns-career-stairs">
+            <div class="ns-career-step ns-career-step--1 ns-reveal">
+              <span class="ns-eyebrow">0 – 1 ROK</span>
+              <span style="font-family:var(--font-display);font-weight:800;font-size:36px;line-height:1;letter-spacing:-0.04em">Junior</span>
+              <p style="margin:0;font-size:15px;line-height:1.55">Pierwsza praca lub staż. Oferty, w których liczy się potencjał i projekty, nie lata stażu.</p>
+            </div>
+            <div class="ns-career-step ns-career-step--2 ns-reveal">
+              <span class="ns-eyebrow">1 – 3 LATA</span>
+              <span style="font-family:var(--font-display);font-weight:800;font-size:36px;line-height:1;letter-spacing:-0.04em">Mid-level</span>
+              <p style="margin:0;font-size:15px;line-height:1.55">Szukasz lepszego stacku, zespołu lub wynagrodzenia. Filtrujesz po formacie i widełkach.</p>
+            </div>
+            <div class="ns-career-step ns-career-step--3 ns-reveal">
+              <span class="ns-eyebrow">3 – 6 LAT</span>
+              <span style="font-family:var(--font-display);font-weight:800;font-size:36px;line-height:1;letter-spacing:-0.04em">Senior</span>
+              <p style="margin:0;font-size:15px;line-height:1.55">Wiesz, czego chcesz. AI odsiewa oferty poniżej Twojego poziomu i oczekiwań.</p>
+            </div>
+            <div class="ns-career-step ns-career-step--4 ns-reveal">
+              <span class="ns-eyebrow" style="color:#96FF99">6+ LAT</span>
+              <span style="font-family:var(--font-display);font-weight:800;font-size:36px;line-height:1;letter-spacing:-0.04em;color:#96FF99">Lead / Expert</span>
+              <p style="margin:0;font-size:15px;line-height:1.55;color:rgba(255,255,255,0.82)">Role liderskie i architektoniczne, gdzie liczy się zakres odpowiedzialności, nie tylko technologie.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- BORDERLESS 3-COLUMN TESTIMONIAL CAROUSEL (Cowork Block 9) -->
+      <section class="ns-section--tight ns-geo-stage" style="background:var(--bg);border-top:1.5px solid var(--hair)">
+        <div class="ns-container ns-geo-content">
+          <div class="ns-section-head">
+            <div style="display:flex;flex-direction:column;gap:12px">
+              <span class="ns-eyebrow">[ OPINIE UŻYTKOWNIKÓW ]</span>
+              <h2 class="ns-h2">Co mówią kandydaci i rekruterzy.</h2>
+            </div>
+          </div>
+          <div class="ns-carousel-track" id="testimonialTrack"></div>
+          <div class="ns-carousel-controls">
+            <div class="ns-carousel-dots" id="testimonialDots"></div>
+            <div style="display:flex;gap:8px">
+              <button type="button" class="ns-carousel-btn" id="testPrev" aria-label="Poprzednie opinie">←</button>
+              <button type="button" class="ns-carousel-btn" id="testNext" aria-label="Następne opinie">→</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CLAUDE.COM-STYLE EXPLORE PLANS SECTION (#plany) -->
+      <section class="ns-section ns-geo-stage" id="homePlans">
+        <div class="ns-geo-wrap" aria-hidden="true">
+          <div class="ns-geo-layer ns-geo-back">
+            <svg class="ns-geo-svg" viewBox="0 0 1440 800" preserveAspectRatio="xMidYMid slice" fill="none">
+              <circle cx="60" cy="140" r="180" fill="#D6FFD8" opacity="0.55"/>
+              <g class="g-spin-slow">
+                <circle cx="60" cy="140" r="240" stroke="#0B1F12" stroke-opacity="0.1" stroke-width="1.5" stroke-dasharray="10 10"/>
+              </g>
+              <g class="g-float-diag">
+                <circle cx="1360" cy="640" r="54" fill="#96FF99" stroke="#0B1F12" stroke-width="1.8"/>
+                <circle cx="1360" cy="640" r="20" fill="#F7FAF5" stroke="#0B1F12" stroke-width="1.5"/>
+              </g>
+              <g class="g-float-y">
+                <rect x="1290" y="130" width="24" height="24" rx="4" fill="#FFFFFF" stroke="#0B1F12" stroke-width="1.6"/>
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        <div class="ns-container ns-geo-content">
+          <div class="ns-section-head ns-section-head--center">
+            <span class="ns-eyebrow">[ 03 — PLANY ]</span>
+            <h2 class="ns-h2">Poznaj <span class="ns-h2-muted">plany</span></h2>
+            <p class="ns-lead">Przejrzyste zasady dla specjalistów IT szukających pracy oraz rekruterów budujących zespoły.</p>
+            <div class="ns-segmented" role="tablist" aria-label="Wybierz kategorię planów" data-plan-switcher="home">
+              <button type="button" class="ns-seg-btn is-active" role="tab" aria-selected="true" data-plan-target="candidates">Kandydaci</button>
+              <button type="button" class="ns-seg-btn" role="tab" aria-selected="false" data-plan-target="recruiters">Rekruterzy i Firmy</button>
+            </div>
+          </div>
+
+          <!-- Tab 1: Kandydaci -->
+          <div class="ns-plans-grid" data-plan-panel="home-candidates">
+            <!-- Tier 1: Start (Free) -->
+            <article class="ns-plan-card ns-reveal">
+              <div class="ns-plan-icon" aria-hidden="true">
+                <svg width="42" height="42" viewBox="0 0 42 42" fill="none">
+                  <rect x="7" y="7" width="28" height="28" rx="6" fill="#D6FFD8" stroke="#0B1F12" stroke-width="1.8"/>
+                  <circle cx="21" cy="21" r="5" fill="#0B1F12"/>
+                </svg>
+              </div>
+              <div>
+                <h3 class="ns-h3">Start</h3>
+                <p class="ns-plan-sub">Wszystko, czego potrzebujesz, aby znaleźć pracę w IT.</p>
+              </div>
+              <div class="ns-plan-price">0 zł <small>/ zawsze</small></div>
+              <a href="app.html#/register" class="ns-btn ns-btn--primary ns-btn--full">Zacznij za darmo</a>
+              <span class="ns-plan-note">Bez karty · Bez zobowiązań</span>
+              <ul class="ns-plan-list">
+                <li><span class="ns-check">✓</span><span>Pełny profil IT i dopasowanie AI 0–100%</span></li>
+                <li><span class="ns-check">✓</span><span>Uzasadnienie przy każdej ofercie (masz / brakuje)</span></li>
+                <li><span class="ns-check">✓</span><span>Pełnoekranowy feed Rekomendacje</span></li>
+                <li><span class="ns-check">✓</span><span>Tablica aplikacji i statusy (Zapisana → Oferta)</span></li>
+                <li><span class="ns-check">✓</span><span>Anonimowa widoczność dla pracodawców (1 przełącznik)</span></li>
+              </ul>
+            </article>
+
+            <!-- Tier 2: Pro (Featured) -->
+            <article class="ns-plan-card ns-plan-card--featured ns-reveal">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <div class="ns-plan-icon" aria-hidden="true">
+                  <svg width="42" height="42" viewBox="0 0 42 42" fill="none">
+                    <circle cx="21" cy="21" r="17" stroke="#96FF99" stroke-width="1.6" stroke-dasharray="4 4"/>
+                    <rect x="12" y="12" width="18" height="18" rx="4" transform="rotate(45 21 21)" fill="#96FF99" stroke="#0B1F12" stroke-width="1.6"/>
+                  </svg>
+                </div>
+                <span class="ns-badge ns-badge--mint">WKRÓTCE</span>
+              </div>
+              <div>
+                <h3 class="ns-h3" style="color:#fff">NextStep Pro</h3>
+                <p class="ns-plan-sub">Dla specjalistów aktywnie negocjujących nową rolę.</p>
+              </div>
+              <div class="ns-plan-price" style="color:#96FF99">29 zł <small>/ mies.</small></div>
+              <a href="app.html#/register" class="ns-btn ns-btn--mint ns-btn--full">Dołącz do listy</a>
+              <span class="ns-plan-note">Wszystko z planu Start, plus:</span>
+              <ul class="ns-plan-list">
+                <li><span class="ns-check">✓</span><span>Natychmiastowe alerty dla ofert 85%+</span></li>
+                <li><span class="ns-check">✓</span><span>Porównanie widełek rynkowych na żywo</span></li>
+                <li><span class="ns-check">✓</span><span>Wskazówki AI do CV pod konkretną ofertę</span></li>
+                <li><span class="ns-check">✓</span><span>Priorytetowe zaproszenia od zweryfikowanych firm</span></li>
+              </ul>
+            </article>
+
+            <!-- Tier 3: SkillProof -->
+            <article class="ns-plan-card ns-reveal">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <div class="ns-plan-icon" aria-hidden="true">
+                  <svg width="42" height="42" viewBox="0 0 42 42" fill="none">
+                    <circle cx="21" cy="21" r="16" fill="#2DBE49" stroke="#0B1F12" stroke-width="1.8"/>
+                    <circle cx="21" cy="21" r="7" fill="#96FF99" stroke="#0B1F12" stroke-width="1.6"/>
+                  </svg>
+                </div>
+                <span class="ns-badge ns-badge--soft">SKILLPROOF</span>
+              </div>
+              <div>
+                <h3 class="ns-h3">SkillProof</h3>
+                <p class="ns-plan-sub">Potwierdź swoje umiejętności techniczne certyfikatem.</p>
+              </div>
+              <div class="ns-plan-price">Wkrótce</div>
+              <a href="#/prywatnosc" data-route="prywatnosc" class="ns-btn ns-btn--outline ns-btn--full">Dowiedz się więcej</a>
+              <span class="ns-plan-note">Integracja w trakcie budowy</span>
+              <ul class="ns-plan-list">
+                <li><span class="ns-check">✓</span><span>Praktyczne sprawdziany kodu i architektury</span></li>
+                <li><span class="ns-check">✓</span><span>Odznaka zweryfikowanego poziomu na karcie</span></li>
+                <li><span class="ns-check">✓</span><span>Dodatkowe +10 pkt w rankingu dopasowania</span></li>
+              </ul>
+            </article>
+          </div>
+
+          <!-- Tab 2: Rekruterzy i Firmy -->
+          <div class="ns-plans-grid ns-plans-grid--2" data-plan-panel="home-recruiters" style="display:none">
+            <article class="ns-plan-card">
+              <div class="ns-plan-icon" aria-hidden="true">
+                <svg width="42" height="42" viewBox="0 0 42 42" fill="none">
+                  <path d="M6 34h10V24h10V14h10V6" stroke="#0B1F12" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                  <circle cx="36" cy="6" r="3.5" fill="#2DBE49" stroke="#0B1F12" stroke-width="1.5"/>
+                </svg>
+              </div>
+              <div>
+                <h3 class="ns-h3">Rekruter Niezależny</h3>
+                <p class="ns-plan-sub">Dla freelancerów HR i rekruterów technicznych.</p>
+              </div>
+              <div class="ns-plan-price">0 zł <small>/ beta</small></div>
+              <a href="app.html#/register" class="ns-btn ns-btn--primary ns-btn--full">Załóż konto rekrutera</a>
+              <span class="ns-plan-note">Natychmiastowy dostęp · Bez domeny firmowej</span>
+              <ul class="ns-plan-list">
+                <li><span class="ns-check">✓</span><span>Własne ogłoszenia z bezpośrednią aplikacją</span></li>
+                <li><span class="ns-check">✓</span><span>Wyszukiwanie AI po opisie stanowiska <span class="ns-badge ns-badge--mint">NOWOŚĆ</span></span></li>
+                <li><span class="ns-check">✓</span><span>Anonimowe karty kandydatów z wynikiem dopasowania</span></li>
+                <li><span class="ns-check">✓</span><span>Generator ofert AI i bezpośredni czat po akceptacji</span></li>
+              </ul>
+            </article>
+
+            <article class="ns-plan-card ns-plan-card--featured">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <div class="ns-plan-icon" aria-hidden="true">
+                  <svg width="42" height="42" viewBox="0 0 42 42" fill="none">
+                    <rect x="5" y="15" width="12" height="22" rx="3" fill="#D6FFD8" stroke="#0B1F12" stroke-width="1.6"/>
+                    <rect x="15" y="9" width="12" height="28" rx="3" fill="#96FF99" stroke="#0B1F12" stroke-width="1.6"/>
+                    <rect x="25" y="4" width="12" height="33" rx="3" fill="#2DBE49" stroke="#0B1F12" stroke-width="1.6"/>
+                  </svg>
+                </div>
+                <span class="ns-badge ns-badge--mint">DLA FIRM</span>
+              </div>
+              <div>
+                <h3 class="ns-h3" style="color:#fff">Zespół &amp; Firma</h3>
+                <p class="ns-plan-sub">Dla zweryfikowanych firm IT rekrutujących w skali.</p>
+              </div>
+              <div class="ns-plan-price" style="color:#96FF99">Indywidualny</div>
+              <a href="#/rekruterzy" data-route="rekruterzy" class="ns-btn ns-btn--mint ns-btn--full">Zobacz możliwości dla firm →</a>
+              <span class="ns-plan-note">Wszystko z planu Niezależny, plus:</span>
+              <ul class="ns-plan-list">
+                <li><span class="ns-check">✓</span><span>Automatyczne pobieranie i przejmowanie ofert firmy</span></li>
+                <li><span class="ns-check">✓</span><span>Weryfikacja domeny firmowej (6-cyfrowy kod)</span></li>
+                <li><span class="ns-check">✓</span><span>Masowe wysyłanie ofert (do 50 kandydatów naraz)</span></li>
+                <li><span class="ns-check">✓</span><span>Zgodność z RODO i EU AI Act w każdym kroku</span></li>
+              </ul>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- CLAUDE.COM-STYLE CENTERED SINGLE-COLUMN FAQ ACCORDION (#faq) -->
+      <section class="ns-section ns-geo-stage" id="homeFaq" style="background:var(--surface);border-top:1.5px solid var(--border)">
+        <div class="ns-geo-wrap" aria-hidden="true">
+          <div class="ns-geo-layer ns-geo-back">
+            <svg class="ns-geo-svg" viewBox="0 0 1440 680" preserveAspectRatio="xMidYMid slice" fill="none">
+              <g class="g-float-y">
+                <circle cx="110" cy="220" r="12" fill="#0B1F12"/>
+                <circle cx="110" cy="220" r="24" stroke="#0B1F12" stroke-opacity="0.24" stroke-width="1.5"/>
+              </g>
+              <g class="g-spin-med">
+                <rect x="1310" y="170" width="34" height="34" rx="6" fill="#96FF99" stroke="#0B1F12" stroke-width="1.6"/>
+              </g>
+              <g class="g-float-x">
+                <path d="M1260 560 H1340 V500 H1410" stroke="#0B1F12" stroke-opacity="0.16" stroke-width="1.5"/>
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        <div class="ns-container-narrow ns-geo-content">
+          <div class="ns-section-head ns-section-head--center">
+            <span class="ns-eyebrow">[ 04 — FAQ ]</span>
+            <h2 class="ns-h2">Częste pytania</h2>
+          </div>
+
+          <div class="ns-faq-list" data-faq-group="home">
+            <div class="ns-faq-item is-open">
+              <button type="button" class="ns-faq-trigger" aria-expanded="true">
+                <span>Czy NextStep jest darmowy dla kandydatów?</span>
+                <span class="ns-faq-plus" aria-hidden="true">−</span>
+              </button>
+              <div class="ns-faq-panel"><div>
+                <p class="ns-faq-body">Tak. Założenie konta, konfiguracja profilu, przeglądanie dopasowanych ofert z uzasadnieniem AI oraz zarządzanie aplikacjami są bezpłatne.</p>
+              </div></div>
+            </div>
+
+            <div class="ns-faq-item">
+              <button type="button" class="ns-faq-trigger" aria-expanded="false">
+                <span>Jak dokładnie liczony jest procent dopasowania?</span>
+                <span class="ns-faq-plus" aria-hidden="true">+</span>
+              </button>
+              <div class="ns-faq-panel"><div>
+                <p class="ns-faq-body">Łączymy przejrzystą formułę (umiejętności wymagane, nice-to-have, poziom, widełki i format pracy) z oceną AI, która doprecyzowuje kolejność i generuje jednozdaniowe uzasadnienie po polsku. AI tylko rekomenduje — decyzję zawsze podejmujesz Ty.</p>
+              </div></div>
+            </div>
+
+            <div class="ns-faq-item">
+              <button type="button" class="ns-faq-trigger" aria-expanded="false">
+                <span>Czy pracodawcy widzą moje imię, e-mail lub CV?</span>
+                <span class="ns-faq-plus" aria-hidden="true">+</span>
+              </button>
+              <div class="ns-faq-panel"><div>
+                <p class="ns-faq-body">Nie. Dopóki nie włączysz widoczności w Ustawieniach, Twój profil jest całkowicie prywatny. Nawet gdy jesteś otwarty na oferty, rekruterzy widzą wyłącznie anonimową kartę (poziom, umiejętności, dopasowanie %). Dane kontaktowe pojawiają się dopiero po Twojej wyraźnej akceptacji zaproszenia.</p>
+              </div></div>
+            </div>
+
+            <div class="ns-faq-item">
+              <button type="button" class="ns-faq-trigger" aria-expanded="false">
+                <span>Skąd pochodzą oferty pracy?</span>
+                <span class="ns-faq-plus" aria-hidden="true">+</span>
+              </button>
+              <div class="ns-faq-panel"><div>
+                <p class="ns-faq-body">Pobieramy na bieżąco oferty IT z praca.pl oraz bezpośrednio od zweryfikowanych rekruterów publikujących na NextStep. Każde ogłoszenie zewnętrzne prowadzi jednym klikiem do oryginału.</p>
+              </div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FINAL MINT CTA BAND WITH BAUHAUS FIGURES + LABELED STAIRCASE -->
+      <section class="ns-section--mint ns-geo-stage" style="padding:108px 0 0">
+        <div class="ns-geo-grid" aria-hidden="true"></div>
+        <div class="ns-geo-wrap" aria-hidden="true">
+          <div class="ns-geo-layer ns-geo-back">
+            <svg class="ns-geo-svg" viewBox="0 0 1440 620" preserveAspectRatio="xMidYMid slice" fill="none">
+              <circle cx="0" cy="0" r="220" fill="#B8FFBA" opacity="0.72"/>
+              <g class="g-spin-slow">
+                <circle cx="1280" cy="180" r="260" stroke="#0B1F12" stroke-opacity="0.14" stroke-width="1.5" stroke-dasharray="10 10"/>
+              </g>
+              <g class="g-pulse">
+                <circle cx="1280" cy="180" r="180" fill="#D6FFD8" opacity="0.8"/>
+              </g>
+              <g class="g-float-y">
+                <rect x="190" y="210" width="26" height="26" rx="5" fill="#FFFFFF" stroke="#0B1F12" stroke-width="1.8"/>
+              </g>
+              <g class="g-spin-med">
+                <rect x="1120" y="130" width="36" height="36" rx="6" fill="#2DBE49" stroke="#0B1F12" stroke-width="1.8"/>
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        <div class="ns-container ns-geo-content" style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:24px">
+          <span class="ns-eyebrow">[ TWÓJ RUCH ]</span>
+          <h2 class="ns-h1" style="max-width:980px">Następny krok zaczyna się tutaj.</h2>
+          <p class="ns-lead" style="max-width:480px;color:#1F3A27">Załóż konto przez Google lub e-mail i zobacz pierwsze dopasowane oferty jeszcze dziś.</p>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">
+            <a href="app.html#/register" class="ns-btn ns-btn--primary ns-btn--lg">Zacznij za darmo →</a>
+            <a href="app.html#/login" class="ns-btn ns-btn--white ns-btn--lg">Mam już konto</a>
+          </div>
+        </div>
+
+        <div class="ns-container ns-geo-content" style="margin-top:68px">
+          <div style="display:flex;align-items:flex-end;height:150px">
+            <div style="position:relative;flex:1;height:40px;background:#D6FFD8;border:2px solid #0B1F12;border-bottom:0"><span style="position:absolute;left:14px;top:10px;font-family:var(--font-mono);font-size:11px;color:#0B1F12">01 / PROFIL</span></div>
+            <div style="position:relative;flex:1;height:76px;background:#FFFFFF;border:2px solid #0B1F12;border-bottom:0;margin-left:-2px"><span style="position:absolute;left:14px;top:10px;font-family:var(--font-mono);font-size:11px;color:#0B1F12">02 / STACK</span></div>
+            <div style="position:relative;flex:1;height:112px;background:#2DBE49;border:2px solid #0B1F12;border-bottom:0;margin-left:-2px"><span style="position:absolute;left:14px;top:10px;font-family:var(--font-mono);font-size:11px;color:#0B1F12">03 / PREFERENCJE</span></div>
+            <div style="position:relative;flex:1;height:148px;background:#0B1F12;border:2px solid #0B1F12;border-bottom:0;margin-left:-2px"><span style="position:absolute;left:14px;top:10px;font-family:var(--font-mono);font-size:11px;color:#96FF99">04 / TWOJE OFERTY →</span></div>
+          </div>
+        </div>
+      </section>
     </div>
-  </section>
 
-  <!-- FINAL CTA -->
-  <section id="start" data-screen-label="CTA" style="position:relative;overflow:hidden;background:#96FF99;border-top:1.5px solid #0B1F12;padding:128px 40px 0">
-    <div class="hero-bg-wrap" aria-hidden="true">
-      <div class="hero-2d-layer hero-2d-back">
-        <svg class="hero-2d-svg" viewBox="0 0 1440 760" preserveAspectRatio="xMidYMid slice" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <!-- Quiet architectural quarter-circle anchored top-left (clears headline) -->
-          <circle cx="0" cy="0" r="248" fill="#B8FFBA" opacity="0.72"/>
-          <circle cx="0" cy="0" r="248" stroke="#0B1F12" stroke-opacity="0.1" stroke-width="1.5"/>
+    <!-- ========================================================================
+         PAGE 2: DOPASOWANIE AI (#/dopasowanie-ai)
+         ======================================================================== -->
+    <div class="ns-page" data-page="dopasowanie-ai">
+      <section class="ns-subhero ns-geo-stage">
+        <div class="ns-geo-grid" aria-hidden="true"></div>
+        <div class="ns-geo-wrap" aria-hidden="true">
+          <div class="ns-geo-layer ns-geo-back">
+            <svg class="ns-geo-svg" viewBox="0 0 1440 480" preserveAspectRatio="xMidYMid slice" fill="none">
+              <g class="g-spin-slow"><circle cx="1220" cy="220" r="240" stroke="#0B1F12" stroke-opacity="0.14" stroke-width="1.5" stroke-dasharray="10 10"/></g>
+              <g class="g-pulse"><circle cx="1220" cy="220" r="150" fill="#D6FFD8" opacity="0.8"/></g>
+              <g class="g-spin-med"><rect x="1020" y="90" width="38" height="38" rx="6" fill="#2DBE49" stroke="#0B1F12" stroke-width="1.8"/></g>
+              <g class="g-float-y"><rect x="860" y="310" width="24" height="24" rx="4" fill="#FFFFFF" stroke="#0B1F12" stroke-width="1.8"/></g>
+            </svg>
+          </div>
+        </div>
+        <div class="ns-container ns-geo-content" style="display:flex;flex-direction:column;gap:18px;max-width:820px;margin-left:auto;margin-right:auto;text-align:center;align-items:center">
+          <span class="ns-eyebrow">[ SILNIK DOPASOWANIA AI ]</span>
+          <h1 class="ns-h1">Żadnej czarnej skrzynki.</h1>
+          <p class="ns-lead">Przejrzysta formuła punktowa + inteligentny re-rank AI. Przetestuj poniżej, jak każdy parametr Twojego profilu wpływa na wynik 0–100%.</p>
+        </div>
+      </section>
 
-          <!-- Architectural stepped grid line anchored bottom-left -->
-          <g class="g-float-y">
-            <path d="M-10 704 H96 V640 H160 V576 H224" stroke="#0B1F12" stroke-opacity="0.14" stroke-width="1.5"/>
-            <circle cx="224" cy="576" r="4.5" fill="#0B1F12" opacity="0.22"/>
-          </g>
+      <!-- Live Interactive Formula Playground -->
+      <section class="ns-section ns-geo-stage">
+        <div class="ns-container ns-geo-content">
+          <div class="ns-bento">
+            <div class="ns-panel">
+              <div style="display:flex;flex-direction:column;gap:22px">
+                <span class="ns-eyebrow">[ SYMULATOR FORMUŁY ]</span>
+                <h3 class="ns-h3">Dostosuj profil i obserwuj wynik</h3>
 
-          <!-- Large Bauhaus concentric ring + slow dashed orbit framing steps 03 & 04 -->
+                <div>
+                  <label style="font-family:var(--font-mono);font-size:12px;display:block;margin-bottom:8px">POZIOM DOŚWIADCZENIA (WAGA: 15%)</label>
+                  <div class="ns-segmented" id="pgLevelGroup">
+                    <button type="button" class="ns-seg-btn" data-pg-level="junior">Junior</button>
+                    <button type="button" class="ns-seg-btn" data-pg-level="middle">Mid</button>
+                    <button type="button" class="ns-seg-btn is-active" data-pg-level="senior">Senior</button>
+                    <button type="button" class="ns-seg-btn" data-pg-level="lead">Lead</button>
+                  </div>
+                </div>
+
+                <div>
+                  <label style="font-family:var(--font-mono);font-size:12px;display:block;margin-bottom:8px">FORMAT PRACY (WAGA: 5%)</label>
+                  <div class="ns-skill-grid" id="pgFormatGroup">
+                    <button type="button" class="ns-skill-pill ns-skill-pill--light is-selected" data-pg-format="remote">Zdalnie</button>
+                    <button type="button" class="ns-skill-pill ns-skill-pill--light" data-pg-format="hybrid">Hybrydowo</button>
+                    <button type="button" class="ns-skill-pill ns-skill-pill--light" data-pg-format="office">Biuro</button>
+                  </div>
+                </div>
+
+                <div>
+                  <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:12px;margin-bottom:8px">
+                    <span>OCZEKIWANE WYNAGRODZENIE (WAGA: 10%)</span>
+                    <strong id="pgSalaryVal">20 000 zł</strong>
+                  </div>
+                  <input type="range" id="pgSalaryRange" min="8000" max="32000" step="1000" value="20000" style="width:100%;accent-color:#2DBE49">
+                </div>
+
+                <div>
+                  <label style="font-family:var(--font-mono);font-size:12px;display:block;margin-bottom:8px">KLUCZOWE UMIEJĘTNOŚCI (WAGA: 60%)</label>
+                  <div class="ns-skill-grid" id="pgSkillsGroup">
+                    <button type="button" class="ns-skill-pill ns-skill-pill--light is-selected" data-pg-skill="React">✓ React</button>
+                    <button type="button" class="ns-skill-pill ns-skill-pill--light is-selected" data-pg-skill="TypeScript">✓ TypeScript</button>
+                    <button type="button" class="ns-skill-pill ns-skill-pill--light is-selected" data-pg-skill="Next.js">✓ Next.js</button>
+                    <button type="button" class="ns-skill-pill ns-skill-pill--light" data-pg-skill="GraphQL">+ GraphQL</button>
+                    <button type="button" class="ns-skill-pill ns-skill-pill--light" data-pg-skill="AWS">+ AWS</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Live Breakdown Output -->
+            <div class="ns-panel ns-panel--dark">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:16px">
+                <div>
+                  <span class="ns-eyebrow" style="color:#96FF99">ROZKŁAD PUNKTÓW</span>
+                  <h3 class="ns-h3" style="color:#fff;margin-top:6px">Senior Frontend · 18–23 tys. zł</h3>
+                </div>
+                <span id="pgTotalScore" style="font-family:var(--font-display);font-weight:800;font-size:56px;line-height:1;color:#96FF99">86%</span>
+              </div>
+
+              <div style="display:flex;flex-direction:column;gap:16px">
+                <div class="ns-bar-row">
+                  <div style="display:flex;justify-content:space-between;font-size:13px"><span>Wymagane umiejętności + Nice-to-have</span><strong id="pgBarSkillsTxt" style="color:#96FF99">48 / 60</strong></div>
+                  <div class="ns-bar-track"><div class="ns-bar-fill" id="pgBarSkills" style="width:80%"></div></div>
+                </div>
+                <div class="ns-bar-row">
+                  <div style="display:flex;justify-content:space-between;font-size:13px"><span>Poziom doświadczenia</span><strong id="pgBarLevelTxt" style="color:#96FF99">15 / 15</strong></div>
+                  <div class="ns-bar-track"><div class="ns-bar-fill" id="pgBarLevel" style="width:100%"></div></div>
+                </div>
+                <div class="ns-bar-row">
+                  <div style="display:flex;justify-content:space-between;font-size:13px"><span>Widełki wynagrodzenia</span><strong id="pgBarSalaryTxt" style="color:#96FF99">10 / 10</strong></div>
+                  <div class="ns-bar-track"><div class="ns-bar-fill" id="pgBarSalary" style="width:100%"></div></div>
+                </div>
+                <div class="ns-bar-row">
+                  <div style="display:flex;justify-content:space-between;font-size:13px"><span>Format pracy</span><strong id="pgBarFormatTxt" style="color:#96FF99">5 / 5</strong></div>
+                  <div class="ns-bar-track"><div class="ns-bar-fill" id="pgBarFormat" style="width:100%"></div></div>
+                </div>
+                <div class="ns-bar-row">
+                  <div style="display:flex;justify-content:space-between;font-size:13px"><span>Korekta AI Re-rank (−5 do +5)</span><strong style="color:#96FF99">+3 pkt</strong></div>
+                  <div class="ns-bar-track"><div class="ns-bar-fill" style="width:76%;background:#96FF99"></div></div>
+                </div>
+              </div>
+
+              <div style="padding:14px;border-radius:10px;background:rgba(150,255,153,0.1);border:1px solid rgba(150,255,153,0.28);font-size:13.5px">
+                <strong style="color:#96FF99">Zasada przejrzystości:</strong> AI tylko rekomenduje — decyzję podejmuje człowiek. Każdy procent ma konkretne uzasadnienie.
+              </div>
+            </div>
+          </div>
+
+          <!-- Before vs After Comparison -->
+          <div style="margin-top:64px">
+            <div class="ns-compare-grid">
+              <div class="ns-panel">
+                <span class="ns-eyebrow" style="color:var(--muted)">KLASYCZNE PORTALE</span>
+                <h3 class="ns-h3">Przeglądanie setek ogłoszeń ręcznie</h3>
+                <ul class="ns-plan-list">
+                  <li><span>×</span><span>Wyszukiwanie tylko po dokładnym słowie kluczowym</span></li>
+                  <li><span>×</span><span>Brak informacji, których wymagań brakuje w profilu</span></li>
+                  <li><span>×</span><span>Te same ogłoszenia powtarzające się co tydzień</span></li>
+                </ul>
+              </div>
+              <div class="ns-panel ns-panel--mint">
+                <span class="ns-eyebrow">NEXTSTEP AI</span>
+                <h3 class="ns-h3">Krótka lista posortowana pod Ciebie</h3>
+                <ul class="ns-plan-list">
+                  <li><span class="ns-check">✓</span><span>AI rozumie synonimy ról (Frontend / UI / JS Engineer)</span></li>
+                  <li><span class="ns-check">✓</span><span>Jasna linia umiejętności: ✓ masz · brak: ...</span></li>
+                  <li><span class="ns-check">✓</span><span>Pełna historia aplikacji i powiadomienia o nowych 80%+</span></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ========================================================================
+         PAGE 3: DLA REKRUTERÓW (#/rekruterzy)
+         ======================================================================== -->
+    <div class="ns-page" data-page="rekruterzy">
+      <section class="ns-subhero ns-geo-stage">
+        <div class="ns-geo-grid" aria-hidden="true"></div>
+        <div class="ns-geo-wrap" aria-hidden="true">
+          <div class="ns-geo-layer ns-geo-back">
+            <svg class="ns-geo-svg" viewBox="0 0 1440 480" preserveAspectRatio="xMidYMid slice" fill="none">
+              <circle cx="140" cy="80" r="170" fill="#B8FFBA" opacity="0.72"/>
+              <g class="g-float-diag"><circle cx="1290" cy="340" r="46" fill="#2DBE49" stroke="#0B1F12" stroke-width="1.8"/><circle cx="1290" cy="340" r="18" fill="#96FF99" stroke="#0B1F12" stroke-width="1.5"/></g>
+              <g class="g-spin"><path d="M1160 110 V138 M1146 124 H1174" stroke="#0B1F12" stroke-width="2" stroke-linecap="round"/></g>
+            </svg>
+          </div>
+        </div>
+        <div class="ns-container ns-geo-content" style="display:flex;flex-direction:column;gap:20px;max-width:820px;margin:0 auto;text-align:center;align-items:center">
+          <span class="ns-eyebrow">[ PANEL REKRUTERA · NOWOŚĆ ]</span>
+          <h1 class="ns-h1">Znajdź właściwych kandydatów w sekundę.</h1>
+          <p class="ns-lead">Wyszukiwanie AI po opisie, anonimowe karty zgodne z RODO i bezpośredni czat po akceptacji oferty.</p>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">
+            <a href="app.html#/register" class="ns-btn ns-btn--primary ns-btn--lg">Załóż konto rekrutera →</a>
+            <a href="#/plany" class="ns-btn ns-btn--white ns-btn--lg" data-route="plany" data-plan-tab="recruiters">Zobacz plany dla firm</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Interactive Talent Search + Anonymity Shield Demo -->
+      <section class="ns-section ns-geo-stage" id="anonymity-demo">
+        <div class="ns-container ns-geo-content">
+          <div class="ns-bento">
+            <!-- Left: Interactive AI Talent Search Demo -->
+            <div class="ns-panel ns-panel--dark">
+              <div style="display:flex;flex-direction:column;gap:16px">
+                <span class="ns-eyebrow" style="color:#96FF99">[ WYSZUKIWANIE AI PO OPISIE ]</span>
+                <h3 class="ns-h3" style="color:#fff">Wpisz kogo szukasz — AI rozpoznaje kryteria</h3>
+                <div class="ns-prompt-chips" id="recQueryPresets">
+                  <button type="button" class="ns-prompt-chip" data-rec-preset="frontend">Senior React + TS, remote</button>
+                  <button type="button" class="ns-prompt-chip" data-rec-preset="backend">Mid Python Django, Kraków</button>
+                  <button type="button" class="ns-prompt-chip" data-rec-preset="data">Data Analyst SQL + Niemiecki</button>
+                </div>
+                <div style="padding:14px 16px;border-radius:12px;background:rgba(255,255,255,0.06);border:1.5px solid rgba(150,255,153,0.35);font-size:15px" id="recQueryDisplay">
+                  „Szukam Senior Frontend Developera z React, TypeScript i Next.js do pracy zdalnej.”
+                </div>
+                <div>
+                  <span style="font-family:var(--font-mono);font-size:11px;color:rgba(255,255,255,0.65);display:block;margin-bottom:8px">ROZPOZNANE KRYTERIA (EDYTOWALNE):</span>
+                  <div class="ns-skill-grid" id="recParsedChips">
+                    <span class="ns-badge ns-badge--mint">Poziom: Senior</span>
+                    <span class="ns-badge ns-badge--mint">Format: Zdalnie</span>
+                    <span class="ns-badge ns-badge--soft">React</span>
+                    <span class="ns-badge ns-badge--soft">TypeScript</span>
+                    <span class="ns-badge ns-badge--soft">Next.js</span>
+                  </div>
+                </div>
+              </div>
+              <span style="font-family:var(--font-mono);font-size:11.5px;color:rgba(255,255,255,0.6)">AI tylko rekomenduje — decyzję podejmuje człowiek.</span>
+            </div>
+
+            <!-- Right: Interactive Anonymity Shield Toggle -->
+            <div class="ns-panel">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+                <span class="ns-eyebrow">[ TARCZA PRYWATNOŚCI ]</span>
+                <div class="ns-segmented" id="anonSwitch">
+                  <button type="button" class="ns-seg-btn is-active" data-anon-mode="hidden">Przed akceptacją</button>
+                  <button type="button" class="ns-seg-btn" data-anon-mode="revealed">Po zgodzie</button>
+                </div>
+              </div>
+
+              <div id="anonCardPreview" style="padding:22px;border-radius:14px;background:var(--surface-2);border:1.5px solid var(--border);display:flex;flex-direction:column;gap:14px">
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                  <div style="display:flex;align-items:center;gap:12px">
+                    <span id="anonAvatar" style="width:46px;height:46px;border-radius:999px;background:#0B1F12;color:#96FF99;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px">#42</span>
+                    <div>
+                      <strong id="anonName" style="font-size:18px;display:block">Kandydat #42</strong>
+                      <span id="anonMeta" style="font-size:13px;color:var(--muted)">Senior · Zdalnie · Dane chronione</span>
+                    </div>
+                  </div>
+                  <span class="ns-badge ns-badge--mint" style="font-size:14px;padding:6px 12px">94%</span>
+                </div>
+                <p id="anonSummary" style="margin:0;font-size:14.5px;line-height:1.5">✓ React, TypeScript, Next.js · brak: GraphQL. Silne doświadczenie w budowaniu aplikacji SaaS.</p>
+                <div id="anonContact" style="padding:12px;border-radius:10px;border:1px dashed var(--border);font-family:var(--font-mono);font-size:12px;color:var(--muted)">
+                  Imię, e-mail i CV ukryte do czasu akceptacji oferty przez kandydata.
+                </div>
+              </div>
+            <a href="app.html#/register" class="ns-btn ns-btn--primary ns-btn--full">Wypróbuj panel rekrutera →</a>
+            </div>
+          </div>
+
+          <!-- 40/60 Split Changelog / Nowości Frame (Cowork Block 6 pattern) -->
+          <div class="ns-changelog-frame" style="margin-top:56px">
+            <div style="display:flex;flex-direction:column;gap:14px">
+              <div class="ns-pictogram" aria-hidden="true">
+                <svg width="68" height="68" viewBox="0 0 68 68" fill="none">
+                  <rect x="8" y="8" width="52" height="52" rx="14" fill="#D6FFD8" stroke="#0B1F12" stroke-width="1.8"/>
+                  <path d="M22 38L44 24v20L22 38z" fill="#2DBE49" stroke="#0B1F12" stroke-width="1.8" stroke-linejoin="round"/>
+                </svg>
+              </div>
+              <span class="ns-eyebrow">[ NOWOŚCI W PANELU ]</span>
+              <h2 class="ns-h2" style="font-size:clamp(30px,3.6vw,44px)">Najnowsze funkcje dla rekruterów.</h2>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:14px">
+              <div class="ns-changelog-item">
+                <div><strong>Wyszukiwanie AI po opisie:</strong> <span style="color:var(--muted)">wpisz naturalny opis stanowiska, a silnik wyodrębni stack, poziom i dopasuje kandydatów.</span></div>
+                <span style="font-family:var(--font-mono);font-size:11.5px;color:var(--muted);white-space:nowrap">GRU 2026</span>
+              </div>
+              <div class="ns-changelog-item">
+                <div><strong>Oferty AI i bezpośredni czat:</strong> <span style="color:var(--muted)">generuj wiadomości dopasowane do umiejętności kandydata i rozmawiaj zaraz po akceptacji.</span></div>
+                <span style="font-family:var(--font-mono);font-size:11.5px;color:var(--muted);white-space:nowrap">GRU 2026</span>
+              </div>
+              <div class="ns-changelog-item">
+                <div><strong>Przejmowanie ofert firmy:</strong> <span style="color:var(--muted)">po weryfikacji domeny firmowej automatycznie przypisujemy Twoje ogłoszenia z portali.</span></div>
+                <span style="font-family:var(--font-mono);font-size:11.5px;color:var(--muted);white-space:nowrap">LIS 2026</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ========================================================================
+         PAGE 4: PLANY I CENNIK (#/plany)
+         ======================================================================== -->
+    <div class="ns-page" data-page="plany">
+      <section class="ns-subhero ns-geo-stage">
+        <div class="ns-geo-grid" aria-hidden="true"></div>
+        <div class="ns-geo-wrap" aria-hidden="true">
+          <div class="ns-geo-layer ns-geo-back">
+            <svg class="ns-geo-svg" viewBox="0 0 1440 420" preserveAspectRatio="xMidYMid slice" fill="none">
+              <g class="g-pulse"><circle cx="180" cy="210" r="140" fill="#D6FFD8" opacity="0.78"/></g>
+              <g class="g-spin-med"><rect x="1220" y="130" width="40" height="40" rx="7" fill="#2DBE49" stroke="#0B1F12" stroke-width="1.8"/></g>
+            </svg>
+          </div>
+        </div>
+        <div class="ns-container ns-geo-content" style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:18px;max-width:760px;margin:0 auto">
+          <span class="ns-eyebrow">[ PRZEJRZYSTY CENNIK ]</span>
+          <h1 class="ns-h1">Wybierz plan dla siebie.</h1>
+          <p class="ns-lead">Bezpłatny start dla kandydatów. Elastyczne narzędzia AI dla rekruterów niezależnych i zespołów HR.</p>
+          <div class="ns-segmented" role="tablist" data-plan-switcher="page">
+            <button type="button" class="ns-seg-btn is-active" data-plan-target="candidates">Kandydaci</button>
+            <button type="button" class="ns-seg-btn" data-plan-target="recruiters">Rekruterzy i Firmy</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="ns-section">
+        <div class="ns-container">
+          <div class="ns-plans-grid" data-plan-panel="page-candidates">
+            <article class="ns-plan-card">
+              <h3 class="ns-h3">Start</h3>
+              <p class="ns-plan-sub">Pełne wyszukiwanie i dopasowanie AI za darmo.</p>
+              <div class="ns-plan-price">0 zł <small>/ zawsze</small></div>
+              <a href="app.html#/register" class="ns-btn ns-btn--primary ns-btn--full">Załóż darmowe konto</a>
+              <ul class="ns-plan-list">
+                <li><span class="ns-check">✓</span><span>Dopasowanie AI 0–100% + uzasadnienia</span></li>
+                <li><span class="ns-check">✓</span><span>Feed Rekomendacje + zapisane wyszukiwania</span></li>
+                <li><span class="ns-check">✓</span><span>Zarządzanie aplikacjami i zaproszeniami</span></li>
+              </ul>
+            </article>
+            <article class="ns-plan-card ns-plan-card--featured">
+              <h3 class="ns-h3" style="color:#fff">NextStep Pro</h3>
+              <p class="ns-plan-sub">Szybsze alerty i głębsza analityka rynku.</p>
+              <div class="ns-plan-price" style="color:#96FF99">29 zł <small>/ mies.</small></div>
+              <a href="app.html#/register" class="ns-btn ns-btn--mint ns-btn--full">Zapisz się na start</a>
+              <ul class="ns-plan-list">
+                <li><span class="ns-check">✓</span><span>Alerty w czasie rzeczywistym dla ofert 85%+</span></li>
+                <li><span class="ns-check">✓</span><span>Analiza luk kompetencyjnych i podpowiedzi CV</span></li>
+                <li><span class="ns-check">✓</span><span>Priorytetowe dopasowanie u zweryfikowanych firm</span></li>
+              </ul>
+            </article>
+            <article class="ns-plan-card">
+              <h3 class="ns-h3">SkillProof</h3>
+              <p class="ns-plan-sub">Zweryfikowane umiejętności techniczne.</p>
+              <div class="ns-plan-price">Wkrótce</div>
+              <a href="#/prywatnosc" data-route="prywatnosc" class="ns-btn ns-btn--outline ns-btn--full">Jak to działa</a>
+              <ul class="ns-plan-list">
+                <li><span class="ns-check">✓</span><span>Certyfikat widoczny przy aplikacjach</span></li>
+                <li><span class="ns-check">✓</span><span>+10 pkt w algorytmie dopasowania</span></li>
+              </ul>
+            </article>
+          </div>
+
+          <div class="ns-plans-grid ns-plans-grid--2" data-plan-panel="page-recruiters" style="display:none">
+            <article class="ns-plan-card">
+              <h3 class="ns-h3">Rekruter Niezależny</h3>
+              <p class="ns-plan-sub">Dostęp do katalogu kandydatów otwartych na oferty.</p>
+              <div class="ns-plan-price">0 zł <small>/ w fazie beta</small></div>
+              <a href="app.html#/register" class="ns-btn ns-btn--primary ns-btn--full">Rozpocznij rekrutację</a>
+              <ul class="ns-plan-list">
+                <li><span class="ns-check">✓</span><span>Własne oferty z bezpośrednim aplikowaniem</span></li>
+                <li><span class="ns-check">✓</span><span>Wyszukiwanie AI i generator wiadomości</span></li>
+                <li><span class="ns-check">✓</span><span>Czat z kandydatem po akceptacji oferty</span></li>
+              </ul>
+            </article>
+            <article class="ns-plan-card ns-plan-card--featured">
+              <h3 class="ns-h3" style="color:#fff">Zespół &amp; Firma</h3>
+              <p class="ns-plan-sub">Dla działów HR i software house'ów.</p>
+              <div class="ns-plan-price" style="color:#96FF99">Indywidualny</div>
+              <a href="app.html#/register" class="ns-btn ns-btn--mint ns-btn--full">Zarejestruj firmę →</a>
+              <ul class="ns-plan-list">
+                <li><span class="ns-check">✓</span><span>Automatyczne pobieranie ofert firmy z portali</span></li>
+                <li><span class="ns-check">✓</span><span>Weryfikacja domeny i odznaka zweryfikowanej firmy</span></li>
+                <li><span class="ns-check">✓</span><span>Masowe wysyłanie ofert AI do 50 kandydatów</span></li>
+              </ul>
+            </article>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ========================================================================
+         PAGE 5: PRYWATNOŚĆ I ŹRÓDŁA (#/prywatnosc)
+         ======================================================================== -->
+    <div class="ns-page" data-page="prywatnosc">
+      <section class="ns-subhero ns-geo-stage">
+        <div class="ns-geo-grid" aria-hidden="true"></div>
+        <div class="ns-geo-wrap" aria-hidden="true">
+          <div class="ns-geo-layer ns-geo-back">
+            <svg class="ns-geo-svg" viewBox="0 0 1440 420" preserveAspectRatio="xMidYMid slice" fill="none">
+              <g class="g-spin-slow"><circle cx="1280" cy="210" r="200" stroke="#0B1F12" stroke-opacity="0.14" stroke-width="1.5" stroke-dasharray="10 10"/></g>
+              <g class="g-float-y"><circle cx="190" cy="140" r="14" fill="#0B1F12"/><circle cx="190" cy="140" r="28" stroke="#0B1F12" stroke-opacity="0.25" stroke-width="1.5"/></g>
+            </svg>
+          </div>
+        </div>
+        <div class="ns-container ns-geo-content" style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:18px;max-width:780px;margin:0 auto">
+          <span class="ns-eyebrow">[ PRYWATNOŚĆ · ŹRÓDŁA · EU AI ACT ]</span>
+          <h1 class="ns-h1">Twoje dane. Twoje zasady.</h1>
+          <p class="ns-lead">Projektujemy NextStep z myślą o pełnej anonimowości kandydatów i przejrzystości działania AI.</p>
+        </div>
+      </section>
+
+      <section class="ns-section">
+        <div class="ns-container" style="display:flex;flex-direction:column;gap:64px">
+          <!-- Interactive Privacy Toggle Simulator -->
+          <div class="ns-panel ns-panel--dark">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap">
+              <div>
+                <span class="ns-eyebrow" style="color:#96FF99">[ SYMULATOR USTAWIEŃ PRYWATNOŚCI ]</span>
+                <h3 class="ns-h3" style="color:#fff;margin-top:8px">Widoczny dla pracodawców</h3>
+              </div>
+              <div style="display:flex;align-items:center;gap:12px">
+                <span id="privStatusLabel" style="font-family:var(--font-mono);font-size:13px;color:#96FF99">WYŁĄCZONE (DOMYŚLNIE)</span>
+                <button type="button" class="ns-toggle" id="privToggleBtn" role="switch" aria-checked="false" aria-label="Widoczny dla pracodawców"></button>
+              </div>
+            </div>
+            <p id="privStatusDesc" style="margin:0;font-size:15.5px;color:rgba(255,255,255,0.82)">Twój profil jest całkowicie ukryty przed rekruterami i firmami. Możesz swobodnie przeglądać dopasowane oferty i aplikować bezpośrednio.</p>
+          </div>
+
+          <!-- Sources Grid -->
+          <div id="zrodla-page">
+            <div class="ns-section-head">
+              <div>
+                <span class="ns-eyebrow">[ ŹRÓDŁA OFERT ]</span>
+                <h2 class="ns-h2" style="margin-top:10px">Prawdziwe oferty z polskich portali.</h2>
+              </div>
+            </div>
+            <div class="ns-sources-grid">
+              <div class="ns-source-card">
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                  <span style="width:52px;height:52px;border-radius:12px;background:#96FF99;border:1.5px solid #0B1F12;color:#0B1F12;display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:800;font-size:22px">P</span>
+                  <span class="ns-eyebrow"><span class="ns-live-dot"></span>AKTYWNE</span>
+                </div>
+                <div>
+                  <h3 class="ns-h3">praca.pl</h3>
+                  <p style="margin:6px 0 0;color:var(--muted);font-size:14.5px">Oferty IT z całej Polski pobierane na bieżąco z linkiem do oryginału.</p>
+                </div>
+              </div>
+              <div class="ns-source-card">
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                  <span style="width:52px;height:52px;border-radius:12px;background:#0B1F12;border:1.5px solid #0B1F12;color:#96FF99;display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:800;font-size:22px">N</span>
+                  <span class="ns-eyebrow"><span class="ns-live-dot"></span>AKTYWNE</span>
+                </div>
+                <div>
+                  <h3 class="ns-h3">NextStep Direct</h3>
+                  <p style="margin:6px 0 0;color:var(--muted);font-size:14.5px">Bezpośrednie ogłoszenia od zweryfikowanych firm i rekruterów.</p>
+                </div>
+              </div>
+              <div class="ns-source-card ns-source-card--soon">
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                  <span style="width:52px;height:52px;border-radius:12px;border:1.5px dashed var(--border)"></span>
+                  <span class="ns-eyebrow" style="color:var(--muted)">WKRÓTCE</span>
+                </div>
+                <div>
+                  <h3 class="ns-h3" style="color:var(--muted)">Kolejne portale IT</h3>
+                  <p style="margin:6px 0 0;color:var(--muted);font-size:14.5px">Integracje z kolejnymi polskimi job boardami w przygotowaniu.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ========================================================================
+       CLAUDE.COM-STYLE ASYMMETRIC MEGA-FOOTER WITH EMBEDDED AI PROMPT BOX
+       ======================================================================== -->
+  <footer class="ns-footer ns-geo-stage">
+    <div class="ns-geo-wrap" aria-hidden="true">
+      <div class="ns-geo-layer ns-geo-back">
+        <svg class="ns-geo-svg" viewBox="0 0 1440 520" preserveAspectRatio="xMidYMid slice" fill="none">
           <g class="g-spin-slow">
-            <circle cx="1220" cy="210" r="320" stroke="#0B1F12" stroke-opacity="0.14" stroke-width="1.5" stroke-dasharray="10 10"/>
+            <circle cx="1380" cy="460" r="220" stroke="#96FF99" stroke-opacity="0.1" stroke-width="1.5" stroke-dasharray="10 10"/>
           </g>
-          <g class="g-pulse">
-            <circle cx="1220" cy="210" r="236" fill="#D6FFD8" opacity="0.82"/>
-            <circle cx="1220" cy="210" r="236" stroke="#0B1F12" stroke-opacity="0.16" stroke-width="1.5"/>
-          </g>
-
-          <!-- Clean flat 2D semicircle horizon grounding the staircase -->
-          <g class="g-float-x">
-            <path d="M680 760 A260 260 0 0 1 1200 760 Z" fill="#78F37F" opacity="0.65"/>
-            <path d="M680 760 A260 260 0 0 1 1200 760" stroke="#0B1F12" stroke-opacity="0.14" stroke-width="1.5"/>
-          </g>
-
-          <!-- Subtle rising diagonal guide line echoing the 4 steps -->
-          <line x1="710" y1="360" x2="1120" y2="118" stroke="#0B1F12" stroke-opacity="0.12" stroke-width="1.5" stroke-dasharray="6 8"/>
-        </svg>
-      </div>
-      <div class="hero-2d-layer hero-2d-front">
-        <svg class="hero-2d-svg" viewBox="0 0 1440 760" preserveAspectRatio="xMidYMid slice" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <!-- Ordered ascending 2D motif above the staircase (step 1 -> 2 -> 3 -> 4 rhythm) -->
-          <!-- 1: Crisp white 2D square -->
           <g class="g-float-y">
-            <rect x="734" y="316" width="24" height="24" rx="4" fill="#FFFFFF" stroke="#0B1F12" stroke-width="1.8"/>
-          </g>
-
-          <!-- 2: Crisp 2D dark bullseye dot -->
-          <g class="g-float-diag">
-            <circle cx="842" cy="252" r="11" fill="#0B1F12"/>
-            <circle cx="842" cy="252" r="20" stroke="#0B1F12" stroke-opacity="0.28" stroke-width="1.5"/>
-          </g>
-
-          <!-- 3: Crisp 2D green rotated diamond -->
-          <g class="g-float-y">
-            <g class="g-spin-med">
-              <rect x="942" y="170" width="38" height="38" rx="6" fill="#2DBE49" stroke="#0B1F12" stroke-width="1.8"/>
-            </g>
-          </g>
-
-          <!-- 4: Crisp 2D Swiss plus-cross at the top of the arc -->
-          <g class="g-spin" opacity="0.72">
-            <path d="M1072 114 V138 M1060 126 H1084" stroke="#0B1F12" stroke-width="2" stroke-linecap="round"/>
-          </g>
-
-          <!-- Bold 2D green ring peeking cleanly from far right edge behind step 04 -->
-          <g class="g-float-diag">
-            <circle cx="1414" cy="368" r="46" fill="#2DBE49" stroke="#0B1F12" stroke-width="1.8"/>
-            <circle cx="1414" cy="368" r="18" fill="#96FF99" stroke="#0B1F12" stroke-width="1.5"/>
+            <rect x="48" y="420" width="20" height="20" rx="4" fill="#96FF99" fill-opacity="0.18" stroke="#96FF99" stroke-opacity="0.4" stroke-width="1.4"/>
           </g>
         </svg>
       </div>
     </div>
-    <sc-if value="{{ showGrid }}" hint-placeholder-val="{{ true }}">
-      <div style="position:absolute;inset:0;background-image:linear-gradient(rgba(11,31,18,0.07) 1px,transparent 1px),linear-gradient(90deg,rgba(11,31,18,0.07) 1px,transparent 1px);background-size:64px 64px;pointer-events:none"></div>
-    </sc-if>
-    <div style="position:relative;max-width:1280px;margin:0 auto;display:flex;flex-direction:column;align-items:center;text-align:center;gap:28px">
-      <span style="font-family:'Geist Mono',monospace;font-size:13px">[ TWÓJ RUCH ]</span>
-      <h2 style="margin:0;font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:clamp(56px,9vw,140px);line-height:0.88;letter-spacing:-0.055em;max-width:1100px;text-wrap:balance">Następny krok zaczyna się tutaj.</h2>
-      <p style="margin:0;max-width:480px;font-size:18px;line-height:1.5;color:#1F3A27">Załóż konto przez Google lub e-mail i zobacz pierwsze dopasowane oferty jeszcze dziś.</p>
-      <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">
-        <a href="app.html" style="padding:18px 30px;border-radius:12px;background:#0B1F12;color:#96FF99;font-size:17px;font-weight:700;white-space:nowrap" style-hover="background:#000;color:#96FF99">Zacznij za darmo →</a>
-        <a href="app.html" style="padding:18px 30px;border-radius:12px;border:1.5px solid #0B1F12;font-size:17px;font-weight:700;white-space:nowrap" style-hover="background:#0B1F12;color:#96FF99">Mam już konto</a>
-      </div>
-    </div>
-    <div style="position:relative;max-width:1280px;margin:80px auto 0;display:flex;align-items:flex-end;height:180px">
-      <div style="position:relative;flex:1;height:45px;background:#D6FFD8;border:2px solid #0B1F12;border-bottom:none"><span style="position:absolute;left:16px;top:12px;font-family:'Geist Mono',monospace;font-size:12px;color:#0B1F12">01 / PROFIL</span></div>
-      <div style="position:relative;flex:1;height:90px;background:#fff;border:2px solid #0B1F12;border-bottom:none;margin-left:-2px"><span style="position:absolute;left:16px;top:12px;font-family:'Geist Mono',monospace;font-size:12px;color:#0B1F12">02 / UMIEJĘTNOŚCI</span></div>
-      <div style="position:relative;flex:1;height:135px;background:#2DBE49;border:2px solid #0B1F12;border-bottom:none;margin-left:-2px"><span style="position:absolute;left:16px;top:12px;font-family:'Geist Mono',monospace;font-size:12px;color:#0B1F12">03 / PREFERENCJE</span></div>
-      <div style="position:relative;flex:1;height:180px;background:#0B1F12;border:2px solid #0B1F12;border-bottom:none;margin-left:-2px"><span style="position:absolute;left:16px;top:12px;font-family:'Geist Mono',monospace;font-size:12px;color:#96FF99">04 / TWOJE OFERTY →</span></div>
-    </div>
-  </section>
 
-  <!-- FOOTER -->
-  <footer style="background:#0B1F12;color:#fff;padding:48px 40px">
-    <div style="max-width:1280px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:24px;flex-wrap:wrap">
-      <div style="display:flex;align-items:center;gap:10px">
-        <img src="assets/logo-wordmark-white.svg" alt="NextStep" style="height:22px;width:auto;display:block">
+    <div class="ns-container ns-geo-content">
+      <div class="ns-footer-top">
+        <!-- Left: Brand + Embedded Interactive Prompt Launcher (Claude.com pattern) -->
+        <div class="ns-footer-brand-col">
+          <a href="#/" data-route="home" aria-label="NextStep">
+            <img src="assets/logo-wordmark-white.svg" alt="NextStep" style="height:26px;width:auto;display:block">
+          </a>
+
+          <form class="ns-prompt-box" id="footerPromptForm">
+            <label for="footerPromptInput" class="sr-only">Wpisz stanowisko lub technologie, których szukasz</label>
+            <textarea id="footerPromptInput" class="ns-prompt-input" rows="2" placeholder="Jakiej pracy w IT szukasz dzisiaj? np. React Remote 18k+"></textarea>
+            <button type="submit" class="ns-prompt-submit" aria-label="Szukaj z NextStep AI" title="Sprawdź dopasowania">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+            </button>
+          </form>
+
+          <div class="ns-prompt-chips">
+            <button type="button" class="ns-prompt-chip" data-footer-chip="Frontend React Remote 18k+">Frontend React</button>
+            <button type="button" class="ns-prompt-chip" data-footer-chip="Python Backend Kraków">Python Backend</button>
+            <button type="button" class="ns-prompt-chip" data-footer-chip="Junior Data Analyst SQL">Junior Data</button>
+          </div>
+
+          <div class="ns-prompt-result" id="footerPromptResult" aria-live="polite"></div>
+        </div>
+
+        <!-- Right: 4-Column Sitemap Directory -->
+        <div class="ns-footer-cols">
+          <div class="ns-footer-group">
+            <h2 class="ns-footer-heading">Produkt</h2>
+            <a href="#/" class="ns-footer-link" data-route="home">Strona główna</a>
+            <a href="#/dopasowanie-ai" class="ns-footer-link" data-route="dopasowanie-ai">Dopasowanie AI</a>
+            <a href="#/" class="ns-footer-link" data-route="home" data-scroll="simulator">Symulator wyniku</a>
+            <a href="app.html#/search" class="ns-footer-link">Przeglądaj oferty</a>
+            <a href="app.html#/login" class="ns-footer-link">Zaloguj się</a>
+          </div>
+          <div class="ns-footer-group">
+            <h2 class="ns-footer-heading">Dla kandydatów</h2>
+            <a href="app.html#/register" class="ns-footer-link">Załóż profil (3 kroki)</a>
+            <a href="#/plany" class="ns-footer-link" data-route="plany" data-plan-tab="candidates">Plan Start (0 zł)</a>
+            <a href="#/plany" class="ns-footer-link" data-route="plany" data-plan-tab="candidates">NextStep Pro</a>
+            <a href="#/prywatnosc" class="ns-footer-link" data-route="prywatnosc">Anonimowość profilu</a>
+          </div>
+          <div class="ns-footer-group">
+            <h2 class="ns-footer-heading">Dla rekruterów</h2>
+            <a href="#/rekruterzy" class="ns-footer-link" data-route="rekruterzy">Panel Rekrutera</a>
+            <a href="#/rekruterzy" class="ns-footer-link" data-route="rekruterzy" data-scroll="anonymity-demo">Wyszukiwanie AI</a>
+            <a href="#/plany" class="ns-footer-link" data-route="plany" data-plan-tab="recruiters">Plany dla firm</a>
+            <a href="app.html#/register" class="ns-footer-link">Konto rekrutera</a>
+          </div>
+          <div class="ns-footer-group">
+            <h2 class="ns-footer-heading">Zaufanie i prawo</h2>
+            <a href="#/prywatnosc" class="ns-footer-link" data-route="prywatnosc">Polityka prywatności</a>
+            <a href="#/prywatnosc" class="ns-footer-link" data-route="prywatnosc" data-scroll="zrodla-page">Źródła ofert</a>
+            <a href="#/prywatnosc" class="ns-footer-link" data-route="prywatnosc">Zgodność z EU AI Act</a>
+            <a href="#/" class="ns-footer-link" data-route="home" data-scroll="homeFaq">FAQ</a>
+          </div>
+        </div>
       </div>
-      <div style="display:flex;gap:24px;flex-wrap:wrap;font-family:'Geist Mono',monospace;font-size:12px">
-        <a href="#" style="color:rgba(255,255,255,0.75)" style-hover="color:#96FF99">POLITYKA PRYWATNOŚCI</a>
-        <a href="#" style="color:rgba(255,255,255,0.75)" style-hover="color:#96FF99">REGULAMIN</a>
-        <a href="#" style="color:rgba(255,255,255,0.75)" style-hover="color:#96FF99">KONTAKT</a>
+
+      <div class="ns-footer-bottom">
+        <span>© 2026 NEXTSTEP · AI TYLKO REKOMENDUJE — DECYZJĘ PODEJMUJE CZŁOWIEK</span>
+        <div style="display:flex;align-items:center;gap:14px">
+          <span>Język: Polski</span>
+          <button type="button" class="ns-prompt-chip" id="footerThemeBtn">Przełącz motyw</button>
+        </div>
       </div>
-      <span style="font-family:'Geist Mono',monospace;font-size:12px;color:rgba(255,255,255,0.6)">© 2026 NEXTSTEP</span>
     </div>
   </footer>
-</div>
-</x-dc>
-<script type="text/x-dc" data-dc-script data-props="{&quot;animate&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;},&quot;showGrid&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;}}">
-class Component extends DCLogic {
-  state = { shown: false, open: 0 };
-  componentDidMount() { this.t = setTimeout(() => this.setState({ shown: true }), 200); }
-  componentWillUnmount() { clearTimeout(this.t); }
-  renderVals() {
-    const animate = this.props.animate ?? true;
-    const s = this.state.shown || !animate;
-    const C = 201.06;
-    const FAQ = [
-      ['Czy NextStep jest darmowy?', 'Tak. Założenie konta, profil i przeglądanie dopasowanych ofert są bezpłatne.'],
-      ['Skąd pochodzą oferty?', 'Obecnie z praca.pl. Ogłoszenia są pobierane na bieżąco, a każda oferta zawiera link do oryginału, gdzie aplikujesz bezpośrednio.'],
-      ['Jak liczony jest procent dopasowania?', 'AI porównuje stanowisko, umiejętności, poziom doświadczenia i preferencje z Twojego profilu z treścią ogłoszenia i pokazuje uzasadnienie wyniku.'],
-      ['Czy mogę zmienić profil później?', 'Tak, w zakładce Profil w dowolnym momencie. Lista ofert aktualizuje się po zapisaniu zmian.'],
-      ['Jak się zalogować?', 'Przez konto Google albo e-mail i hasło.']
-    ];
-    return {
-      showGrid: this.props.showGrid ?? true,
-      h1: s ? 170 : 0, h2: s ? 300 : 0, h3: s ? 430 : 0, h4: s ? 560 : 0,
-      dash: s ? C * 0.1 : C,
-      faqs: FAQ.map(([q, a], i) => {
-        const open = this.state.open === i;
-        return { q, a, open, sign: open ? '−' : '+', bg: open ? '#96FF99' : '#fff',
-          toggle: () => this.setState(st => ({ open: st.open === i ? -1 : i })) };
-      })
-    };
-  }
-}
-</script>
-<script>
-(function(){
-  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var revealObserver = (!reduced && 'IntersectionObserver' in window) ? new IntersectionObserver(function(entries){
-    entries.forEach(function(en){
-      if (en.isIntersecting) {
-        en.target.classList.add('is-visible');
-        revealObserver.unobserve(en.target);
-      }
-    });
-  }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' }) : null;
 
-  function markReveal(el, delayMs){
-    if (!el || el.dataset.nsRev) return;
-    el.dataset.nsRev = '1';
-    if (reduced || !revealObserver) return;
-    el.classList.add('ns-reveal');
-    if (delayMs) el.style.setProperty('--rd', delayMs + 'ms');
-    revealObserver.observe(el);
-  }
+  <!-- ========================================================================
+       CLAUDE.COM-STYLE FLOATING "NOWOŚĆ" TOAST CARD (BOTTOM-RIGHT)
+       ======================================================================== -->
+  <aside class="ns-floating-news" id="floatingNews" aria-label="Nowość w NextStep">
+    <button type="button" class="ns-news-close" id="closeNewsBtn" aria-label="Zamknij powiadomienie">×</button>
+    <div style="display:flex;flex-direction:column;gap:8px;flex:1;padding-right:18px">
+      <span class="ns-eyebrow" style="color:#96FF99;font-size:10.5px"><span class="ns-live-dot"></span>NOWOŚĆ</span>
+      <strong style="font-family:var(--font-display);font-size:15.5px;line-height:1.2">Panel Rekrutera &amp; Wyszukiwanie AI już dostępne</strong>
+      <p style="margin:0;font-size:12.5px;color:rgba(255,255,255,0.74);line-height:1.4">Anonimowe dopasowania kandydatów i czat po akceptacji oferty.</p>
+      <div>
+        <a href="#/rekruterzy" class="ns-btn ns-btn--mint ns-btn--sm" data-route="rekruterzy" style="padding:7px 12px;font-size:12.5px">Zobacz jak działa →</a>
+      </div>
+    </div>
+    <div class="ns-news-thumb" aria-hidden="true">
+      <svg width="64" height="64" viewBox="0 0 64 64" fill="none">
+        <circle cx="32" cy="32" r="24" stroke="#0B1F12" stroke-opacity="0.2" stroke-width="1.5" stroke-dasharray="4 4" class="g-spin-slow"/>
+        <rect x="20" y="20" width="24" height="24" rx="5" fill="#2DBE49" stroke="#0B1F12" stroke-width="1.8" class="g-spin-med"/>
+        <circle cx="32" cy="32" r="6" fill="#0B1F12"/>
+      </svg>
+    </div>
+  </aside>
 
-  function enhance(){
-    // Hero & CTA background mouse parallax
-    ['top', 'start'].forEach(function(id){
-      var sec = document.getElementById(id);
-      if (!sec || sec.dataset.auraBound) return;
-      var wrap = sec.querySelector('.hero-bg-wrap');
-      if (!wrap) return;
-      sec.dataset.auraBound = '1';
-      if (reduced) return;
-      sec.addEventListener('pointermove', function(e){
-        if (e.pointerType !== 'mouse') return;
-        var r = sec.getBoundingClientRect();
-        var x = ((e.clientX - r.left) / r.width - 0.5) * -18;
-        var y = ((e.clientY - r.top) / r.height - 0.5) * -12;
-        wrap.style.setProperty('--mx', (x * 0.7).toFixed(1) + 'px');
-        wrap.style.setProperty('--my', (y * 0.7).toFixed(1) + 'px');
-        wrap.style.setProperty('--mx2', (x * 1.45).toFixed(1) + 'px');
-        wrap.style.setProperty('--my2', (y * 1.45).toFixed(1) + 'px');
-      }, { passive: true });
-      sec.addEventListener('pointerleave', function(){
-        wrap.style.setProperty('--mx', '0px');
-        wrap.style.setProperty('--my', '0px');
-        wrap.style.setProperty('--mx2', '0px');
-        wrap.style.setProperty('--my2', '0px');
-      }, { passive: true });
-    });
+  <!-- Live Undo Toast (bottom-center, DESIGN.md §5) -->
+  <div class="ns-toast" id="nsToast" role="status" aria-live="polite">
+    <span id="nsToastMsg">Status zaktualizowany</span>
+    <button type="button" id="nsToastUndo">Cofnij</button>
+  </div>
 
-    // Tactile buttons
-    document.querySelectorAll('a[href="app.html"], a[href="#jak"]').forEach(function(btn){
-      if (btn.style.borderRadius && !btn.classList.contains('ns-btn')) {
-        btn.classList.add('ns-btn');
-      }
-    });
-
-    // 3D tilt + sheen on featured 90% AI card
-    var tiltCard = document.querySelector('.ns-tilt-card');
-    if (tiltCard && !tiltCard.dataset.tiltBound) {
-      tiltCard.dataset.tiltBound = '1';
-      markReveal(tiltCard, 120);
-      if (!reduced) {
-        tiltCard.addEventListener('pointermove', function(e){
-          if (e.pointerType !== 'mouse') return;
-          var r = tiltCard.getBoundingClientRect();
-          var px = (e.clientX - r.left) / r.width;
-          var py = (e.clientY - r.top) / r.height;
-          var ry = (px - 0.5) * 11;
-          var rx = (0.5 - py) * 9;
-          tiltCard.style.setProperty('--rx', rx.toFixed(2) + 'deg');
-          tiltCard.style.setProperty('--ry', ry.toFixed(2) + 'deg');
-          tiltCard.style.setProperty('--ty', '-6px');
-          tiltCard.style.setProperty('--sx', (px * 100).toFixed(1) + '%');
-          tiltCard.style.setProperty('--sy', (py * 100).toFixed(1) + '%');
-          tiltCard.style.setProperty('--so', '1');
-        }, { passive: true });
-        tiltCard.addEventListener('pointerleave', function(){
-          tiltCard.style.setProperty('--rx', '0deg');
-          tiltCard.style.setProperty('--ry', '0deg');
-          tiltCard.style.setProperty('--ty', '0px');
-          tiltCard.style.setProperty('--so', '0');
-        }, { passive: true });
-      }
-    }
-
-    // KROK 01/02/03 step cards spotlight + hover
-    var jak = document.getElementById('jak');
-    if (jak && !jak.dataset.cardsBound && jak.firstElementChild && jak.firstElementChild.children[1]) {
-      var grid = jak.firstElementChild.children[1];
-      if (grid.children.length >= 3) {
-        jak.dataset.cardsBound = '1';
-        Array.from(grid.children).forEach(function(card, idx){
-          card.classList.add('ns-card', 'ns-card-step');
-          var inner = card.children[1];
-          if (inner) inner.classList.add('ns-step-inner');
-          var shape = card.children[0] && card.children[0].children[1];
-          if (shape) shape.classList.add('ns-step-shape');
-          markReveal(card, idx * 100);
-          if (!reduced) {
-            card.addEventListener('pointermove', function(e){
-              if (e.pointerType !== 'mouse') return;
-              var r = card.getBoundingClientRect();
-              card.style.setProperty('--cx', (e.clientX - r.left).toFixed(0) + 'px');
-              card.style.setProperty('--cy', (e.clientY - r.top).toFixed(0) + 'px');
-            }, { passive: true });
-          }
-        });
-      }
-    }
-
-    // Fakty stats bar reveal
-    var fakty = document.querySelector('section[data-screen-label="Fakty"]');
-    if (fakty && !fakty.dataset.cardsBound) {
-      var fg = fakty.firstElementChild;
-      if (fg && fg.children.length) {
-        fakty.dataset.cardsBound = '1';
-        Array.from(fg.children).forEach(function(cell, i){ markReveal(cell, i * 70); });
-      }
-    }
-
-    // Zrodla cards
-    var zrodla = document.getElementById('zrodla');
-    if (zrodla && !zrodla.dataset.cardsBound && zrodla.firstElementChild && zrodla.firstElementChild.children[1]) {
-      var zcards = Array.from(zrodla.firstElementChild.children[1].children);
-      if (zcards.length) {
-        zrodla.dataset.cardsBound = '1';
-        zcards.forEach(function(c, i){
-          c.classList.add('ns-card', 'ns-lift-card');
-          markReveal(c, i * 80);
-        });
-      }
-    }
-
-    // Dla kogo staircase cards
-    var dlakogo = document.getElementById('dla-kogo');
-    if (dlakogo && !dlakogo.dataset.cardsBound && dlakogo.firstElementChild && dlakogo.firstElementChild.children[1]) {
-      var steps = Array.from(dlakogo.firstElementChild.children[1].children);
-      if (steps.length) {
-        dlakogo.dataset.cardsBound = '1';
-        steps.forEach(function(c, i){
-          c.classList.add('ns-step-card');
-          markReveal(c, i * 90);
-        });
-      }
-    }
-
-    // Opinie dark cards
-    var opinie = document.querySelector('section[data-screen-label="Opinie"]');
-    if (opinie && !opinie.dataset.cardsBound && opinie.firstElementChild && opinie.firstElementChild.children[1]) {
-      var ocards = Array.from(opinie.firstElementChild.children[1].children);
-      if (ocards.length) {
-        opinie.dataset.cardsBound = '1';
-        ocards.forEach(function(c, i){
-          c.classList.add('ns-card', 'ns-dark-card');
-          markReveal(c, i * 90);
-        });
-      }
-    }
-
-    // FAQ cards
-    var faq = document.getElementById('faq');
-    if (faq && faq.firstElementChild && faq.firstElementChild.children[1]) {
-      Array.from(faq.firstElementChild.children[1].children).forEach(function(c, i){
-        if (!c.classList.contains('ns-faq-card')) {
-          c.classList.add('ns-faq-card');
-          markReveal(c, i * 60);
-        }
-      });
-    }
-  }
-
-  function schedule(){ setTimeout(enhance, 50); setTimeout(enhance, 350); setTimeout(enhance, 1000); }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', schedule);
-  else schedule();
-  window.addEventListener('load', schedule);
-  new MutationObserver(function(){ enhance(); }).observe(document.documentElement, { childList: true, subtree: true });
-})();
-</script>
+  <script src="landing.js"></script>
 </body>
 </html>

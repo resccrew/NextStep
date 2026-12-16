@@ -145,17 +145,25 @@ Saved searches with per-search notification toggle, notification threshold, them
 ### Logowanie / Onboarding
 Split screen: mint brand panel with staircase + form (Google / e-mail). Onboarding: 3 steps (stanowisko+poziom → umiejętności, min. 3 → format+wynagrodzenie), progress bar, Skip.
 
-## 7. Landing (v3) structure
+## 7. Landing (v4 — Claude.com conversion logic × NextStep Swiss-Bauhaus)
 
-1. **Hero** (mint, grid): `[ AI · PRACA W IT · POLSKA ]`, "Zrób swój next step.", CTA "Zacznij za darmo" / "Jak to działa", animated staircase 01 Profil → 04 Oferty 90% bleeding to the right edge.
-2. **Facts strip** (ink): 3 kroki · 0–100% · 4 poziomy · 1 klik.
-3. **Jak to działa:** 3 bordered steps with mini UI.
-4. **Dopasowanie AI:** dark text card + mint card with job example (hard shadow).
-5. **Źródła:** praca.pl active + placeholder slots "Wkrótce".
-6. **Dla kogo:** staircase Junior → Mid → Senior → Lead.
-7. **Opinie:** 3 quotes (placeholders — replace with real ones).
-8. **FAQ:** accordion.
-9. **Final CTA** (mint) with labeled staircase, then footer (ink).
+Standalone multi-page landing in `frontend/index.html` + `frontend/landing.css` + `frontend/landing.js` (native HTML/CSS/JS, no dc runtime). Keeps the brand palette (`#96FF99`, `#D6FFD8`, `#2DBE49`, `#0B1F12`, `#F7FAF5`) with optional dark graphite toggle and recurring animated 2D Swiss-Bauhaus geometric figures with mouse parallax across every page and section.
+
+1. **Sticky Header + Mega-Menus:** `Produkt`, `Dla rekruterów` multi-column dropdowns + direct links (`Dopasowanie AI`, `Plany`, `Prywatność`) + `Zaloguj się`, `Dla rekruterów`, `Zacznij za darmo →`, theme toggle, mobile drawer.
+2. **Strona główna (`#/`):**
+   - **Split 2-Column Hero:** Left = headline + bordered zero-scroll Auth Card (role switch `Szukam pracy / Jestem rekruterem`, Google, e-mail). Right = interactive Editorial Stage (`4 kroki` animated staircase + animated snake with flicking tongue, `Wynik AI`, `Rekruter`).
+   - **Facts strip** (ink): `3 kroki` · `0–100%` · `4 poziomy` · `1 klik`.
+   - **Interactive AI Match Simulator:** clickable skill pills dynamically recalculating the 0–100% SVG ring and Polish explanation on a 3D-tilt hard-shadow card.
+   - **Dla kogo:** Junior → Mid-level → Senior → Lead / Expert staircase.
+   - **Poznaj plany:** segmented switcher (`Kandydaci` / `Rekruterzy i Firmy`) with geometric Bauhaus tier icons.
+   - **FAQ:** centered narrow single-column hairline accordion (mutually exclusive single-open).
+   - **Final CTA** (mint) with Bauhaus figures and 4-step labeled staircase.
+3. **Sub-pages (hash-routed):**
+   - `#/dopasowanie-ai` — Live Formula Playground (level, format, salary slider, skills → live breakdown bars) + Before/After comparison.
+   - `#/rekruterzy` — Interactive AI Talent Search presets + Anonymity Shield Toggle (`Przed akceptacją` vs `Po zgodzie`).
+   - `#/plany` — Full candidate and recruiter plans matrix.
+   - `#/prywatnosc` — Interactive `Widoczny dla pracodawców` simulator + live sources (`praca.pl`, `NextStep Direct`).
+4. **Mega-Footer + Floating "Nowość" card:** asymmetric 4-column directory with embedded interactive "Zapytaj NextStep AI" prompt launcher and dismissible bottom-right news card.
 
 ## 8. Interaction rules
 
@@ -172,7 +180,7 @@ The app lives in `frontend/app.html`; the landing is the site root `frontend/ind
 
 | Screen | Repo source |
 |---|---|
-| Landing | `frontend/index.html` (dc runtime `frontend/support.js`) |
+| Landing | `frontend/index.html`, `frontend/landing.css`, `frontend/landing.js` |
 | Logowanie, Onboarding | `frontend/pages-auth.jsx` |
 | Home, Oferty, Aplikacje (Saved), Profil, Ustawienia | `frontend/pages-app.jsx`, `frontend/app.jsx` |
 | Job page (`JobPage`, a page with prev/next, not a modal), Sidebar, EmployerSidebar, JobRow, Toast | `frontend/components.jsx` |
