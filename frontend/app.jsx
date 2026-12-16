@@ -1,4 +1,4 @@
-/* global React, ReactDOM, Icon, LoginPage, OnboardingPage, HomePage, SearchPage, ProfilePage, SavedPage, SettingsPage, InvitationsPage, CompanyProfilePage, CompanyJobsPage, CandidatesPage, RecommendationsFeed, Sidebar, EmployerSidebar, VerifyEmailStep, Stage2Stub, MyJobsPage, RecruiterCompanyJobsPage, JobPage, Toast, ErrorState, ErrorBoundary, Loader, JOBS, STATUS, useJobStatuses, relTime, profileCompleteness */
+/* global React, ReactDOM, Icon, LoginPage, OnboardingPage, HomePage, SearchPage, ProfilePage, SavedPage, SettingsPage, InvitationsPage, CompanyProfilePage, CompanyJobsPage, CandidatesPage, RecommendationsFeed, Sidebar, EmployerSidebar, VerifyEmailStep, Stage2Stub, MyJobsPage, RecruiterCompanyJobsPage, TalentSearchPage, JobCandidatesPage, JobPage, Toast, ErrorState, ErrorBoundary, Loader, JOBS, STATUS, useJobStatuses, relTime, profileCompleteness */
 const { useState, useEffect, useMemo, useCallback, useRef } = React;
 
 const SESSION_EXPIRED = 'Sesja wygasła. Zaloguj się ponownie.';
@@ -93,6 +93,8 @@ function App() {
   const [employerLoading, setEmployerLoading] = useState(false);
   const [candidateJob, setCandidateJob] = useState(null);
   const [companyMeta, setCompanyMeta] = useState({ hasVacancies: true, pendingClaims: 0 });
+  const [offerDraftCtx, setOfferDraftCtx] = useState(null);
+  const [applyingJobId, setApplyingJobId] = useState(null);
   const [jobCtx, setJobCtx] = useState(null);
   const [pendingInvitations, setPendingInvitations] = useState(0);
 
@@ -349,7 +351,9 @@ function App() {
       match: matchScore,
       why,
       featured: matchScore >= 85,
-      employerOnSkillproof: !!j.employer_on_skillproof
+      employerOnSkillproof: !!j.employer_on_skillproof,
+      can_apply_direct: !!j.can_apply_direct,
+      applied: !!j.applied
     };
   };
 
@@ -572,6 +576,22 @@ function App() {
     setNeedsOnboarding(!isRecruiterType(userData) && !userData.onboarding_done && !userData.isDevMock);
   };
 
+  const handleDirectApply = async (job) => {
+    if (!job || job.applied || applyingJobId) return;
+    setApplyingJobId(job.id);
+    const res = await window.NSApi.post('/api/recruiting/applications/', { job: job.id });
+    setApplyingJobId(null);
+    if (!res.ok) {
+      showToast(res.error.message || 'Nie udało się wysłać aplikacji.');
+      return;
+    }
+    setJobs((prev) => prev.map((j) => (j.id === job.id ? { ...j, applied: true } : j)));
+    setSearchResults((prev) => prev.map((j) => (j.id === job.id ? { ...j, applied: true } : j)));
+    setJobCtx((prev) => (prev && prev.job.id === job.id ? { ...prev, job: { ...prev.job, applied: true } } : prev));
+    changeJobStatus(job.id, 'sent');
+    showToast('Aplikacja wysłana bezpośrednio przez NextStep.');
+  };
+
   const handleSaveOnboarding = (p) => {
     setProfile(prev => ({ ...prev, ...p }));
     setNeedsOnboarding(false);
@@ -770,15 +790,12 @@ function App() {
         onLogout={handleLogout} onToast={showToast} fetchWithAuth={fetchWithAuth} isEmployer />;
     } else if (page === 'my-jobs') {
       employerContent = typeof MyJobsPage !== 'undefined'
-        ? <MyJobsPage user={user} onToast={showToast} />
+        ? <MyJobsPage user={user} onToast={showToast}
+            onOpenCandidates={(j) => { setCandidateJob(j); window.scrollTo(0, 0); }} />
         : <Stage2Stub title="Własne oferty" description="Zarządzanie własnymi ofertami pracy." />;
     } else if (page === 'talent-search') {
-      employerContent = <Stage2Stub title="Wyszukiwanie kandydatów AI"
-        description="Opisz własnymi słowami kogo szukasz — AI rozpozna rolę, umiejętności i poziom, a potem wskaże dopasowanych kandydatów otwartych na oferty."
-        actions={[
-          { label: 'Dodaj własną ofertę', primary: true, onClick: () => goRecruiter('my-jobs') },
-          ...(isCompanyRecruiter && companyMeta.hasVacancies ? [{ label: 'Oferty firmy', onClick: () => goRecruiter('company-jobs') }] : [])
-        ]} />;
+      employerContent = <TalentSearchPage onToast={showToast}
+        onCreateOffer={(ctx) => { setOfferDraftCtx(ctx); goRecruiter('offers'); }} />;
     } else if (page === 'offers') {
       employerContent = <Stage2Stub title="Oferty wysłane"
         description="Tutaj wygenerujesz spersonalizowane oferty przez AI, wyślesz je do wybranych kandydatów i sprawdzisz ich status (wysłana, wyświetlona, przyjęta, odrzucona)."
@@ -788,8 +805,12 @@ function App() {
         description="Rozmowy z kandydatami otwierają się automatycznie po wysłaniu oferty. Tutaj zobaczysz listę wątków i nieprzeczytane wiadomości."
         actions={[{ label: 'Własne oferty', primary: true, onClick: () => goRecruiter('my-jobs') }]} />;
     } else if (candidateJob) {
-      employerContent = <CandidatesPage job={candidateJob} fetchWithAuth={fetchWithAuth}
-        onToast={showToast} onBack={() => { setCandidateJob(null); window.scrollTo(0, 0); }} />;
+      employerContent = isLegacyEmployer
+        ? <CandidatesPage job={candidateJob} fetchWithAuth={fetchWithAuth}
+            onToast={showToast} onBack={() => { setCandidateJob(null); window.scrollTo(0, 0); }} />
+        : <JobCandidatesPage job={candidateJob} onToast={showToast}
+            onBack={() => { setCandidateJob(null); window.scrollTo(0, 0); }}
+            onCreateOffer={(ctx) => { setOfferDraftCtx(ctx); goRecruiter('offers'); }} />;
     } else if (isCompanyRecruiter) {
       employerContent = typeof RecruiterCompanyJobsPage !== 'undefined'
         ? <RecruiterCompanyJobsPage user={user} onToast={showToast} onNav={goRecruiter}
@@ -903,7 +924,9 @@ function App() {
               onSave={() => toggleSave(jobCtx.job.id)}
               status={statuses[jobCtx.job.id]}
               onStatusChange={(st) => changeJobStatus(jobCtx.job.id, st)}
-              onAddSkill={addSkillToProfile} />
+              onAddSkill={addSkillToProfile}
+              onDirectApply={handleDirectApply}
+              applying={applyingJobId === jobCtx.job.id} />
           )}
           <div style={{ display: jobCtx ? 'none' : 'contents' }}>
             {needsJobs && isLoadingJobs ? (

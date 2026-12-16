@@ -923,6 +923,12 @@ function RecruiterCompanyJobsPage({ user, onToast, onNav, onMetaChange, onOpenCa
                     </div>
                   </div>
                   <div className="row gap-8 vac-actions">
+                    {onOpenCandidates && (
+                      <button type="button" className="btn btn-primary btn-sm"
+                        onClick={() => onOpenCandidates(job)}>
+                        <Icon.AI />Dobierz kandydatów
+                      </button>
+                    )}
                     <button type="button" className="btn btn-ghost btn-sm" disabled={busy}
                       onClick={() => decideClaim(claim, 'rejected')}>
                       Odepnij
@@ -939,6 +945,501 @@ function RecruiterCompanyJobsPage({ user, onToast, onNav, onMetaChange, onOpenCa
           })
         )}
       </section>
+    </>
+  );
+}
+
+// ============ F12: Candidate profile drawer (respects anonymity / privacy) ============
+function CandidateProfileDrawer({ candidate, onClose, onCreateOffer }) {
+  if (!candidate) return null;
+  const isApplied = candidate.source === 'applied';
+  return (
+    <div className="modal-overlay drawer-overlay" role="dialog" aria-modal="true"
+      aria-label={`Profil: ${candidate.display_name}`}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="drawer-panel">
+        <div className="drawer-head">
+          <div className="row gap-10" style={{ alignItems: 'center' }}>
+            <MatchCol value={candidate.match_percent || 0} />
+            <div className="col gap-4">
+              <h2 style={{ fontSize: 20, fontWeight: 700, margin: 0 }}>{candidate.display_name}</h2>
+              <span className="muted" style={{ fontSize: 13 }}>{candidate.role}</span>
+            </div>
+          </div>
+          <button type="button" className="icon-btn" aria-label="Zamknij profil" onClick={onClose}>
+            <Icon.X />
+          </button>
+        </div>
+
+        <div className="drawer-body">
+          <div className="row gap-8" style={{ flexWrap: 'wrap' }}>
+            <span className={`cand-source-badge ${isApplied ? 'is-applied' : 'is-open'}`}>
+              {isApplied ? 'Aplikował na ofertę' : 'Otwarty na oferty'}
+            </span>
+            {candidate.experience && <span className="tag">{LEVEL_LABEL[candidate.experience] || candidate.experience}</span>}
+            {candidate.location && <span className="tag">{candidate.location}</span>}
+            {candidate.salary > 0 && <span className="tag">~{Number(candidate.salary).toLocaleString('pl-PL')} zł</span>}
+          </div>
+
+          {candidate.why && (
+            <div className="pending-banner" role="note">
+              <Icon.AI />
+              <span>{candidate.why}</span>
+            </div>
+          )}
+
+          <section className="col gap-8">
+            <h3 className="sec-title" style={{ margin: 0 }}>Umiejętności</h3>
+            {(candidate.matched_skills || []).length > 0 && (
+              <div className="col gap-4">
+                <span className="muted" style={{ fontSize: 12 }}>Pasujące do wymagań</span>
+                <div className="tags">
+                  {candidate.matched_skills.map((s) => <span key={s} className="tag tag-hi">{s}</span>)}
+                </div>
+              </div>
+            )}
+            {(candidate.missing_skills || []).length > 0 && (
+              <div className="col gap-4">
+                <span className="muted" style={{ fontSize: 12 }}>Brakujące z wymagań</span>
+                <div className="tags">
+                  {candidate.missing_skills.map((s) => <span key={s} className="tag tag-miss">{s}</span>)}
+                </div>
+              </div>
+            )}
+            {(candidate.skills || []).length > 0 && (
+              <div className="col gap-4">
+                <span className="muted" style={{ fontSize: 12 }}>Wszystkie umiejętności</span>
+                <div className="tags">
+                  {candidate.skills.map((s) => <span key={s} className="tag">{s}</span>)}
+                </div>
+              </div>
+            )}
+          </section>
+
+          {(candidate.formats || []).length > 0 && (
+            <section className="col gap-6">
+              <h3 className="sec-title" style={{ margin: 0 }}>Preferowany tryb pracy</h3>
+              <div className="tags">
+                {candidate.formats.map((f) => <span key={f} className="tag">{FORMAT_LABEL_E[f] || f}</span>)}
+              </div>
+            </section>
+          )}
+
+          <section className="col gap-6">
+            <h3 className="sec-title" style={{ margin: 0 }}>Kontakt i CV</h3>
+            {candidate.is_anonymous ? (
+              <div className="privacy-box">
+                <Icon.Shield />
+                <span>Profil jest anonimowy. Imię, e-mail i pełne CV otworzą się automatycznie, gdy kandydat zaakceptuje Twoją ofertę.</span>
+              </div>
+            ) : (
+              <div className="card" style={{ gap: 6 }}>
+                <div><strong>{candidate.name}</strong></div>
+                {candidate.email && <div className="muted" style={{ fontSize: 13 }}>{candidate.email}</div>}
+                {candidate.cv_text && <p style={{ margin: '6px 0 0', fontSize: 14, lineHeight: 1.5, color: 'var(--ink2)' }}>{candidate.cv_text}</p>}
+              </div>
+            )}
+          </section>
+        </div>
+
+        <div className="drawer-foot">
+          <button type="button" className="btn btn-ghost" onClick={onClose}>Zamknij</button>
+          {onCreateOffer && (
+            <button type="button" className="btn btn-primary" onClick={() => { onCreateOffer([candidate]); onClose(); }}>
+              <Icon.Send />Utwórz ofertę dla kandydata
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============ F11: Filterable, selectable candidate list (shared by F10 & F13) ============
+const EXP_RANK = { junior: 1, middle: 2, senior: 3, lead: 4 };
+
+function TalentResultsList({ results = [], aiDisclaimer, showSourceFilter = false, sourceFilter = 'all', onSourceFilterChange, onCreateOffer }) {
+  const [minMatch, setMinMatch] = useStateE(0);
+  const [levelFilter, setLevelFilter] = useStateE('all');
+  const [formatFilter, setFormatFilter] = useStateE('all');
+  const [sortBy, setSortBy] = useStateE('match'); // match | experience
+  const [selectedIds, setSelectedIds] = useStateE([]);
+  const [activeCand, setActiveCand] = useStateE(null);
+
+  useEffectE(() => {
+    setSelectedIds((prev) => prev.filter((id) => results.some((c) => c.id === id)));
+  }, [results]);
+
+  const filtered = results
+    .filter((c) => (c.match_percent || 0) >= minMatch)
+    .filter((c) => levelFilter === 'all' || c.experience === levelFilter)
+    .filter((c) => formatFilter === 'all' || (c.formats || []).includes(formatFilter))
+    .slice()
+    .sort((a, b) => {
+      if (sortBy === 'experience') return (EXP_RANK[b.experience] || 0) - (EXP_RANK[a.experience] || 0) || (b.match_percent - a.match_percent);
+      return (b.match_percent || 0) - (a.match_percent || 0);
+    });
+
+  const allSelected = filtered.length > 0 && filtered.every((c) => selectedIds.includes(c.id));
+  const toggleOne = (id) => setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  const toggleAll = () => {
+    if (allSelected) setSelectedIds((prev) => prev.filter((id) => !filtered.some((c) => c.id === id)));
+    else setSelectedIds((prev) => Array.from(new Set([...prev, ...filtered.map((c) => c.id)])));
+  };
+
+  const selectedList = results.filter((c) => selectedIds.includes(c.id));
+
+  return (
+    <div className="col gap-14">
+      <div className="ai-disclaimer-bar" role="note">
+        <Icon.Shield />
+        <span>{aiDisclaimer || AI_DISCLAIMER_FALLBACK}</span>
+      </div>
+
+      <div className="cand-filters">
+        {showSourceFilter && onSourceFilterChange && (
+          <div className="seg" role="tablist" aria-label="Źródło kandydatów">
+            {[
+              { id: 'all', label: 'Wszyscy' },
+              { id: 'applied', label: 'Aplikowali' },
+              { id: 'open', label: 'Otwarci na oferty' }
+            ].map((t) => (
+              <button key={t.id} type="button" role="tab" aria-selected={sourceFilter === t.id}
+                className={sourceFilter === t.id ? 'on' : ''}
+                onClick={() => onSourceFilterChange(t.id)}>
+                {t.label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <label className="filter-pill">
+          <span>Min. %</span>
+          <select value={minMatch} onChange={(e) => setMinMatch(Number(e.target.value))} aria-label="Minimalny procent dopasowania">
+            <option value={0}>Wszystkie</option>
+            <option value={50}>50%+</option>
+            <option value={70}>70%+</option>
+            <option value={80}>80%+</option>
+          </select>
+        </label>
+
+        <label className="filter-pill">
+          <span>Poziom</span>
+          <select value={levelFilter} onChange={(e) => setLevelFilter(e.target.value)} aria-label="Poziom doświadczenia">
+            <option value="all">Wszystkie</option>
+            <option value="junior">Junior</option>
+            <option value="middle">Mid-level</option>
+            <option value="senior">Senior</option>
+            <option value="lead">Lead / Expert</option>
+          </select>
+        </label>
+
+        <label className="filter-pill">
+          <span>Format</span>
+          <select value={formatFilter} onChange={(e) => setFormatFilter(e.target.value)} aria-label="Format pracy">
+            <option value="all">Wszystkie</option>
+            <option value="remote">Zdalnie</option>
+            <option value="hybrid">Hybrydowo</option>
+            <option value="office">Biuro</option>
+          </select>
+        </label>
+
+        <label className="filter-pill">
+          <span>Sortuj</span>
+          <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} aria-label="Sortowanie kandydatów">
+            <option value="match">% dopasowania</option>
+            <option value="experience">Doświadczenie</option>
+          </select>
+        </label>
+
+        {filtered.length > 0 && (
+          <label className="select-all-chk">
+            <input type="checkbox" checked={allSelected} onChange={toggleAll} />
+            <span>Zaznacz wszystkich ({filtered.length})</span>
+          </label>
+        )}
+      </div>
+
+      {filtered.length === 0 ? (
+        <div className="card card-lg" style={{ alignItems: 'center', textAlign: 'center', gap: 10 }}>
+          <p className="muted" style={{ margin: 0 }}>Brak kandydatów spełniających wybrane filtry.</p>
+          <button type="button" className="btn btn-ghost btn-sm"
+            onClick={() => { setMinMatch(0); setLevelFilter('all'); setFormatFilter('all'); onSourceFilterChange && onSourceFilterChange('all'); }}>
+            Wyczyść filtry
+          </button>
+        </div>
+      ) : (
+        <div className="col gap-12" style={{ paddingBottom: selectedList.length > 0 ? 76 : 0 }}>
+          {filtered.map((cand) => {
+            const checked = selectedIds.includes(cand.id);
+            const isApplied = cand.source === 'applied';
+            return (
+              <article key={cand.id} className={`card cand-card ${checked ? 'is-selected' : ''}`} data-candidate-id={cand.id}>
+                <div className="cand-row">
+                  <label className="cand-chk" aria-label={`Wybierz ${cand.display_name}`}>
+                    <input type="checkbox" checked={checked} onChange={() => toggleOne(cand.id)} />
+                  </label>
+                  <MatchCol value={cand.match_percent || 0} />
+                  <div className="col gap-6" style={{ flex: 1, minWidth: 0 }}>
+                    <div className="row gap-8" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
+                      <h3 className="vac-card-title">{cand.display_name}</h3>
+                      <span className={`cand-source-badge ${isApplied ? 'is-applied' : 'is-open'}`}>
+                        {isApplied ? 'Aplikował' : 'Otwarty na oferty'}
+                      </span>
+                    </div>
+                    <div className="vac-meta">
+                      <span>{cand.role}</span>
+                      {cand.experience && <><span>·</span><span>{LEVEL_LABEL[cand.experience] || cand.experience}</span></>}
+                      {cand.location && <><span>·</span><span>{cand.location}</span></>}
+                      {(cand.formats || []).length > 0 && <><span>·</span><span>{cand.formats.map((f) => FORMAT_LABEL_E[f] || f).join(', ')}</span></>}
+                    </div>
+                    {cand.why && <p className="vac-desc">{cand.why}</p>}
+                    <div className="tags">
+                      {(cand.matched_skills || []).map((s) => <span key={`m-${s}`} className="tag tag-hi">{s}</span>)}
+                      {(cand.skills || []).filter((s) => !(cand.matched_skills || []).includes(s)).slice(0, 4).map((s) => (
+                        <span key={`o-${s}`} className="tag">{s}</span>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="row gap-8 vac-actions">
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setActiveCand(cand)}>
+                      Zobacz profil
+                    </button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      {selectedList.length > 0 && (
+        <div className="bulk-bar" role="region" aria-label="Zaznaczeni kandydaci">
+          <div className="row gap-10" style={{ alignItems: 'center' }}>
+            <strong>Wybrano {selectedList.length} {plural(selectedList.length, 'kandydata', 'kandydatów', 'kandydatów')}</strong>
+            <button type="button" className="link-btn" style={{ fontSize: 13 }} onClick={() => setSelectedIds([])}>Wyczyść</button>
+          </div>
+          <button type="button" className="btn btn-primary" onClick={() => onCreateOffer && onCreateOffer(selectedList)}>
+            <Icon.Send />Utwórz ofertę ({selectedList.length})
+          </button>
+        </div>
+      )}
+
+      <CandidateProfileDrawer candidate={activeCand} onClose={() => setActiveCand(null)} onCreateOffer={onCreateOffer} />
+    </div>
+  );
+}
+
+// ============ F10: Free-text AI talent search ============
+const TALENT_EXAMPLES = [
+  'Szukam Senior Frontend Developera (React, TypeScript, Next.js) do pracy zdalnej',
+  'Potrzebuję DevOps Engineera z AWS, Kubernetes i Terraform, poziom Senior',
+  'QA Automation z Playwright i TypeScript, hybrydowo we Wrocławiu'
+];
+
+function TalentSearchPage({ onToast, onCreateOffer }) {
+  const [query, setQuery] = useStateE('');
+  const [busy, setBusy] = useStateE(false);
+  const [error, setError] = useStateE('');
+  const [searchId, setSearchId] = useStateE(null);
+  const [parsed, setParsed] = useStateE(null);
+  const [skillDraft, setSkillDraft] = useStateE('');
+  const [results, setResults] = useStateE([]);
+  const [aiDisclaimer, setAiDisclaimer] = useStateE(AI_DISCLAIMER_FALLBACK);
+  const [hasSearched, setHasSearched] = useStateE(false);
+
+  const runSearch = async (overrideParsed) => {
+    const q = query.trim();
+    if (!q && !overrideParsed) { setError('Opisz, kogo szukasz.'); return; }
+    setBusy(true); setError('');
+    const payload = overrideParsed ? { query: q || parsed.role, parsed: overrideParsed } : { query: q };
+    const res = await window.NSApi.post('/api/recruiting/talent-search/', payload);
+    setBusy(false);
+    if (!res.ok) {
+      setError(res.error.message || 'Nie udało się wyszukać kandydatów.');
+      return;
+    }
+    setSearchId(res.data.id || null);
+    setParsed(res.data.parsed || null);
+    setResults(res.data.results || []);
+    setAiDisclaimer(res.data.ai_disclaimer || AI_DISCLAIMER_FALLBACK);
+    setHasSearched(true);
+  };
+
+  const addParsedSkill = () => {
+    const v = skillDraft.trim();
+    if (!v || !parsed) return;
+    if (!(parsed.skills || []).some((s) => s.toLowerCase() === v.toLowerCase())) {
+      setParsed((p) => ({ ...p, skills: [...(p.skills || []), v] }));
+    }
+    setSkillDraft('');
+  };
+
+  const removeParsedSkill = (skill) => {
+    if (!parsed) return;
+    setParsed((p) => ({ ...p, skills: (p.skills || []).filter((s) => s !== skill) }));
+  };
+
+  return (
+    <>
+      <PageHead title="Wyszukiwanie kandydatów AI">
+        <span className="muted">Opisz własnymi słowami kogo szukasz — AI rozpozna wymagania i wskaże dopasowanych kandydatów otwartych na oferty.</span>
+      </PageHead>
+
+      <form className="card card-lg" style={{ gap: 14, marginBottom: 18 }} onSubmit={(e) => { e.preventDefault(); runSearch(); }}>
+        <div className="field">
+          <label htmlFor="talent-query" className="field-label">Kogo szukasz i co będzie robić?</label>
+          <textarea id="talent-query" className="textarea" rows="3"
+            placeholder="np. Szukam Senior Frontend Developera z Reactem i TypeScriptem do rozwijania aplikacji SaaS, praca zdalna…"
+            value={query} onChange={(e) => setQuery(e.target.value)} />
+        </div>
+        <div className="tags">
+          {TALENT_EXAMPLES.map((ex, i) => (
+            <button key={i} type="button" className="tag tag-pick" onClick={() => setQuery(ex)}>
+              {ex}
+            </button>
+          ))}
+        </div>
+        {error && <div className="auth2-error" role="alert">{error}</div>}
+        <div className="row" style={{ justifyContent: 'flex-end' }}>
+          <button type="submit" className={`btn btn-primary ${busy ? 'is-busy' : ''}`} disabled={busy}>
+            <Icon.AI />{busy ? 'Analizuję zapytanie…' : 'Szukaj kandydatów AI'}
+          </button>
+        </div>
+      </form>
+
+      {parsed && (
+        <section className="card parsed-box" style={{ marginBottom: 18 }} aria-label="Rozpoznane wymagania AI">
+          <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+            <div className="row gap-8" style={{ alignItems: 'center' }}>
+              <span className="stage-badge">Rozpoznane przez AI</span>
+              <span className="muted" style={{ fontSize: 13 }}>Możesz poprawić kryteria i ponownie wyszukać.</span>
+            </div>
+            <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => runSearch(parsed)}>
+              <Icon.Refresh />Zastosuj i szukaj ponownie
+            </button>
+          </div>
+
+          <div className="vac-grid-3">
+            <div className="field">
+              <label htmlFor="parsed-role" className="field-label">Rola</label>
+              <input id="parsed-role" className="input" value={parsed.role || ''}
+                onChange={(e) => setParsed((p) => ({ ...p, role: e.target.value }))} />
+            </div>
+            <div className="field">
+              <label htmlFor="parsed-exp" className="field-label">Poziom</label>
+              <select id="parsed-exp" className="input" value={parsed.experience || ''}
+                onChange={(e) => setParsed((p) => ({ ...p, experience: e.target.value }))}>
+                <option value="">Dowolny</option>
+                <option value="junior">Junior</option>
+                <option value="middle">Mid-level</option>
+                <option value="senior">Senior</option>
+                <option value="lead">Lead / Expert</option>
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="parsed-loc" className="field-label">Lokalizacja</label>
+              <input id="parsed-loc" className="input" placeholder="Dowolna" value={parsed.location || ''}
+                onChange={(e) => setParsed((p) => ({ ...p, location: e.target.value }))} />
+            </div>
+          </div>
+
+          <div className="field">
+            <span className="field-label">Umiejętności</span>
+            <div className="tags">
+              {(parsed.skills || []).map((s) => (
+                <span key={s} className="tag tag-hi">
+                  {s}
+                  <button type="button" className="tagx" aria-label={`Usuń ${s}`} onClick={() => removeParsedSkill(s)}>×</button>
+                </span>
+              ))}
+              <div className="row gap-6" style={{ alignItems: 'center' }}>
+                <input className="input" style={{ height: 30, width: 150, fontSize: 13 }} placeholder="Dodaj skill…"
+                  value={skillDraft} onChange={(e) => setSkillDraft(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addParsedSkill(); } }} />
+                <button type="button" className="btn btn-ghost btn-sm" style={{ height: 30 }} onClick={addParsedSkill}>+</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {busy && <Loader text="Dopasowujemy kandydatów otwartych na oferty…" />}
+
+      {!busy && hasSearched && (
+        <TalentResultsList
+          results={results}
+          aiDisclaimer={aiDisclaimer}
+          onCreateOffer={(selected) => onCreateOffer && onCreateOffer({
+            candidates: selected,
+            talentSearch: { id: searchId, query, parsed },
+            job: null
+          })}
+        />
+      )}
+    </>
+  );
+}
+
+// ============ F13: Job-based candidates matching (Classic / AI + source filter) ============
+function JobCandidatesPage({ job, onBack, onToast, onCreateOffer }) {
+  const [mode, setMode] = useStateE('ai'); // classic | ai
+  const [source, setSource] = useStateE('all'); // all | applied | open
+  const [loading, setLoading] = useStateE(true);
+  const [error, setError] = useStateE('');
+  const [results, setResults] = useStateE([]);
+  const [aiDisclaimer, setAiDisclaimer] = useStateE(AI_DISCLAIMER_FALLBACK);
+
+  const load = useCallbackE(async () => {
+    setLoading(true); setError('');
+    const res = await window.NSApi.get(`/api/recruiting/jobs/${job.id}/candidates/?mode=${mode}&source=${source}`);
+    setLoading(false);
+    if (!res.ok) {
+      setError(res.error.message || 'Nie udało się wczytać kandydatów dla tej oferty.');
+      return;
+    }
+    setResults(res.data.results || []);
+    setAiDisclaimer(res.data.ai_disclaimer || AI_DISCLAIMER_FALLBACK);
+  }, [job.id, mode, source]);
+
+  useEffectE(() => { load(); }, [load]);
+
+  return (
+    <>
+      <button type="button" className="back-link" onClick={onBack}>
+        <Icon.ArrowLeft />Wróć do ofert
+      </button>
+      <PageHead title={`Kandydaci: ${job.title}`} right={
+        <div className="seg" role="tablist" aria-label="Tryb dopasowania">
+          <button type="button" role="tab" aria-selected={mode === 'classic'} className={mode === 'classic' ? 'on' : ''}
+            onClick={() => setMode('classic')}>Classic</button>
+          <button type="button" role="tab" aria-selected={mode === 'ai'} className={mode === 'ai' ? 'on' : ''}
+            onClick={() => setMode('ai')}>AI</button>
+        </div>
+      }>
+        <span className="muted">
+          {[job.location, job.salary].filter(Boolean).join(' · ')}
+        </span>
+      </PageHead>
+
+      {loading ? (
+        <Loader text={mode === 'ai' ? 'AI analizuje kandydatów pod kątem oferty…' : 'Wyszukiwanie kandydatów po tagach…'} />
+      ) : error ? (
+        <ErrorState title="Nie udało się pobrać kandydatów" text={error} onRetry={load} />
+      ) : (
+        <TalentResultsList
+          results={results}
+          aiDisclaimer={aiDisclaimer}
+          showSourceFilter
+          sourceFilter={source}
+          onSourceFilterChange={setSource}
+          onCreateOffer={(selected) => onCreateOffer && onCreateOffer({
+            candidates: selected,
+            job,
+            talentSearch: null
+          })}
+        />
+      )}
     </>
   );
 }

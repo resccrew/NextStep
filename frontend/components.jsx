@@ -217,7 +217,7 @@ function EmployerSidebar({ page, onNav, user, company, hasCompanyVacancies = tru
   }
   items.push({ id: 'my-jobs', label: 'Własne oferty', icon: <Icon.ListPlus /> });
   if (!isLegacy) {
-    items.push({ id: 'talent-search', label: 'Wyszukiwanie AI', icon: <Icon.AI />, tag: 'Etap 2' });
+    items.push({ id: 'talent-search', label: 'Wyszukiwanie AI', icon: <Icon.AI /> });
     items.push({ id: 'offers', label: 'Oferty wysłane', icon: <Icon.Send />, tag: 'Etap 2' });
     items.push({ id: 'chat', label: 'Czat', icon: <Icon.Chat />, tag: 'Etap 2' });
   }
@@ -363,7 +363,7 @@ function JobRow({ job, mySkills, saved, status, onSave, onOpen, onHide, detailed
 }
 
 // ============ Job page (DESIGN.md §6 Oferta, §11) ============
-function JobPage({ job, list = [], jobs = [], backLabel, onBack, onOpen, mySkills, saved, onSave, status, onStatusChange, onAddSkill }) {
+function JobPage({ job, list = [], jobs = [], backLabel, onBack, onOpen, mySkills, saved, onSave, status, onStatusChange, onAddSkill, onDirectApply, applying }) {
   const getDomainName = (url) => {
     try { return new URL(url).hostname.replace('www.', ''); }
     catch (e) { return 'praca.pl'; }
@@ -485,9 +485,17 @@ function JobPage({ job, list = [], jobs = [], backLabel, onBack, onOpen, mySkill
             <span className="muted" style={{ fontSize: 14 }}>dopasowania</span>
           </div>
           <p className="hint" style={{ fontSize: 13 }}>{missLine}</p>
-          <a href={job.url || '#'} target="_blank" rel="noopener noreferrer" className="btn btn-primary" style={{ width: '100%' }}>
-            Aplikuj na {domain}<Icon.External />
-          </a>
+          {job.can_apply_direct ? (
+            <button type="button" className="btn btn-primary" style={{ width: '100%' }}
+              disabled={job.applied || applying}
+              onClick={() => onDirectApply && onDirectApply(job)}>
+              {job.applied ? <><Icon.Check />Aplikowano przez NextStep</> : applying ? 'Wysyłanie aplikacji…' : <><Icon.Send />Aplikuj bezpośrednio przez NextStep</>}
+            </button>
+          ) : (
+            <a href={job.url || '#'} target="_blank" rel="noopener noreferrer" className="btn btn-primary" style={{ width: '100%' }}>
+              Aplikuj na {domain}<Icon.External />
+            </a>
+          )}
           <button type="button" className="btn btn-ghost" style={{ width: '100%' }} onClick={onSave}>
             <Icon.Bookmark />{saved ? 'Zapisano' : 'Zapisz'}
           </button>

@@ -60,7 +60,7 @@
         { id: 2, email: 'piotr.zielinski@gmail.com', password: PASSWORD, name: 'Piotr Zieliński', account_type: 'recruiter',
           recruiter: { kind: 'independent', company_name: '', email_domain: 'gmail.com', email_verified: true, company_scrape_status: 'idle' } },
         { id: 3, email: 'kasia.wojcik@gmail.com', password: PASSWORD, name: 'Katarzyna Wójcik', account_type: 'candidate',
-          profile: { role: 'Frontend Developer', experience: 'middle', skills: ['React', 'TypeScript', 'CSS', 'Next.js'], formats: ['remote', 'hybrid'], salary: 14000, onboarding_done: true } },
+          profile: { role: 'Frontend Developer', experience: 'middle', skills: ['React', 'TypeScript', 'CSS', 'Next.js'], formats: ['remote', 'hybrid'], salary: 14000, onboarding_done: true, open_to_offers: true, visible_to_employers: true, location: 'Warszawa', cv_text: 'Frontend Developer z 4-letnim doświadczeniem w React, TypeScript i Next.js. Budowała design systemy i aplikacje SaaS.' } },
         { id: 4, email: 'marek.lis@pustkowo.pl', password: PASSWORD, name: 'Marek Lis', account_type: 'recruiter',
           recruiter: { kind: 'company', company_name: 'Pustkowo Tech', email_domain: 'pustkowo.pl', email_verified: true, company_scrape_status: 'completed' } }
       ],
@@ -70,7 +70,19 @@
       resets: {},
       scrape: {},
       saved: [],
-      theme: {}
+      theme: {},
+      applications: [],
+      talentSearches: [],
+      offers: [],
+      conversations: [],
+      messages: [],
+      extraCandidates: [
+        { id: 301, name: 'Tomasz Kamiński', anon_label: 'Kandydat #301', email: 'tomasz.k@demo.pl', role: 'Senior Frontend Developer', experience: 'senior', skills: ['React', 'TypeScript', 'Next.js', 'GraphQL', 'Playwright'], formats: ['remote', 'hybrid'], location: 'Warszawa', salary: 21000, open_to_offers: true, cv_text: '6 lat w ekosystemie React/TypeScript. Prowadził migrację frontendu na Next.js i wdrażał testy E2E.' },
+        { id: 302, name: 'Michał Lewandowski', anon_label: 'Kandydat #302', email: 'michal.l@demo.pl', role: 'DevOps Engineer', experience: 'senior', skills: ['Kubernetes', 'AWS', 'Terraform', 'CI/CD', 'Docker'], formats: ['remote'], location: 'Kraków', salary: 23000, open_to_offers: true, cv_text: '5 lat w infrastrukturze chmurowej AWS i Kubernetes. Automatyzacja Terraform i GitHub Actions.' },
+        { id: 303, name: 'Aleksandra Dąbrowska', anon_label: 'Kandydat #303', email: 'ola.d@demo.pl', role: 'Java Backend Developer', experience: 'middle', skills: ['Java', 'Spring Boot', 'PostgreSQL', 'Kafka', 'Docker'], formats: ['hybrid', 'office'], location: 'Kraków', salary: 16500, open_to_offers: true, cv_text: '3,5 roku w mikroserwisach Java / Spring Boot z kolejkami Kafka i bazą PostgreSQL.' },
+        { id: 304, name: 'Jakub Szymański', anon_label: 'Kandydat #304', email: 'jakub.s@demo.pl', role: 'QA Automation Engineer', experience: 'middle', skills: ['Playwright', 'TypeScript', 'REST API', 'CI/CD'], formats: ['remote', 'hybrid'], location: 'Wrocław', salary: 13500, open_to_offers: true, cv_text: 'Specjalista automatyzacji testów E2E i API w Playwright oraz TypeScript.' },
+        { id: 305, name: 'Natalia Mazur', anon_label: 'Kandydat #305', email: 'natalia.m@demo.pl', role: 'Lead Full-Stack Engineer', experience: 'lead', skills: ['React', 'TypeScript', 'Python', 'PostgreSQL', 'AWS', 'Docker'], formats: ['remote'], location: 'Gdańsk', salary: 26000, open_to_offers: true, cv_text: '8 lat doświadczenia w budowaniu produktów SaaS end-to-end (React + Python/Django + AWS).' }
+      ]
     };
     COMPANY_TEMPLATES.slice(0, 5).forEach((t, i) => {
       const job = makeJob(db, t, 'Nordwave Software', 20 + i * 9);
@@ -243,6 +255,101 @@
     }
     if (b.salary_min && b.salary_max && Number(b.salary_min) > Number(b.salary_max)) e.salary_max = ['Kwota „do” nie może być mniejsza niż „od”.'];
     return e;
+  }
+
+  const KNOWN_SKILLS = ['React', 'TypeScript', 'Next.js', 'GraphQL', 'Java', 'Spring Boot', 'PostgreSQL', 'Kafka', 'Kubernetes', 'AWS', 'Terraform', 'CI/CD', 'Docker', 'Playwright', 'REST API', 'Python', 'Spark', 'SQL', 'PHP', 'Figma', 'Go', 'CSS', 'Node.js'];
+  const AI_DISCLAIMER = 'AI tylko rekomenduje — decyzję podejmuje człowiek.';
+
+  function allCandidates() {
+    const fromUsers = db.users
+      .filter((u) => u.account_type === 'candidate')
+      .map((u) => {
+        const p = u.profile || {};
+        return {
+          id: u.id,
+          name: u.name,
+          anon_label: `Kandydat #${u.id}`,
+          email: u.email,
+          role: p.role || 'Developer',
+          experience: p.experience || 'middle',
+          skills: p.skills || [],
+          formats: p.formats || ['remote'],
+          location: p.location || 'Polska',
+          salary: p.salary || 14000,
+          open_to_offers: p.open_to_offers !== false,
+          cv_text: p.cv_text || ''
+        };
+      });
+    return [...fromUsers, ...(db.extraCandidates || [])];
+  }
+
+  function parseTalentQuery(text, override) {
+    if (override && typeof override === 'object') {
+      return {
+        role: String(override.role || 'Specjalista IT').trim(),
+        skills: Array.isArray(override.skills) ? override.skills.filter(Boolean) : [],
+        experience: override.experience || '',
+        formats: Array.isArray(override.formats) ? override.formats : [],
+        location: String(override.location || '').trim()
+      };
+    }
+    const low = String(text || '').toLowerCase();
+    const skills = KNOWN_SKILLS.filter((s) => low.includes(s.toLowerCase()));
+    let experience = '';
+    if (/lead|ekspert|architect|principal/.test(low)) experience = 'lead';
+    else if (/senior|starsz/.test(low)) experience = 'senior';
+    else if (/junior|młodsz/.test(low)) experience = 'junior';
+    else if (/mid|regular/.test(low)) experience = 'middle';
+    const formats = [];
+    if (/zdaln|remote/.test(low)) formats.push('remote');
+    if (/hybryd|hybrid/.test(low)) formats.push('hybrid');
+    if (/biur|stacjonar|office/.test(low)) formats.push('office');
+    let role = 'Software Engineer';
+    if (/frontend|react|next/.test(low)) role = 'Frontend Developer';
+    else if (/devops|aws|kubernetes|terraform/.test(low)) role = 'DevOps Engineer';
+    else if (/java|spring|backend/.test(low)) role = 'Backend Developer';
+    else if (/qa|test|playwright/.test(low)) role = 'QA Automation Engineer';
+    else if (/full.?stack/.test(low)) role = 'Full-Stack Developer';
+    const cities = ['Warszawa', 'Kraków', 'Wrocław', 'Gdańsk', 'Poznań', 'Łódź'];
+    const location = cities.find((c) => low.includes(c.toLowerCase().slice(0, 5))) || '';
+    return { role, skills: skills.length ? skills : ['React', 'TypeScript'], experience, formats, location };
+  }
+
+  function scoreCandidate(cand, req, mode, applied, hasAcceptedOffer) {
+    const reqSkills = (req.skills || []).map((s) => s.toLowerCase());
+    const candSkillsLow = (cand.skills || []).map((s) => s.toLowerCase());
+    const matched = (req.skills || []).filter((s) => candSkillsLow.includes(s.toLowerCase()));
+    const missing = (req.skills || []).filter((s) => !candSkillsLow.includes(s.toLowerCase()));
+    let score = reqSkills.length ? Math.round((matched.length / reqSkills.length) * 68) : 52;
+    if (req.role && cand.role.toLowerCase().includes(req.role.toLowerCase().split(' ')[0])) score += 14;
+    if (req.experience && cand.experience === req.experience) score += 10;
+    else if (!req.experience) score += 6;
+    if (req.formats && req.formats.length && req.formats.some((f) => (cand.formats || []).includes(f))) score += 6;
+    if (mode === 'ai') score = Math.min(98, score + 4);
+    score = Math.max(38, Math.min(98, score));
+    const revealed = !!(applied || hasAcceptedOffer);
+    const why = matched.length
+      ? `Dopasowanie ${score}%: posiada kluczowe umiejętności (${matched.join(', ')}) oraz doświadczenie na poziomie ${cand.experience}.`
+      : `Dopasowanie ${score}% na podstawie roli (${cand.role}) i preferowanego trybu pracy.`;
+    return {
+      id: cand.id,
+      display_name: revealed ? cand.name : cand.anon_label,
+      is_anonymous: !revealed,
+      name: revealed ? cand.name : null,
+      email: revealed ? cand.email : null,
+      cv_text: revealed ? cand.cv_text : null,
+      role: cand.role,
+      experience: cand.experience,
+      skills: cand.skills,
+      matched_skills: matched,
+      missing_skills: missing,
+      formats: cand.formats,
+      location: cand.location,
+      salary: cand.salary,
+      match_percent: score,
+      source: applied ? 'applied' : 'open_to_offers',
+      why
+    };
   }
 
   function route(method, path, query, body, headers) {
@@ -437,6 +544,70 @@
         return ok(null, 204);
       }
     }
+    // ----- recruiting: free-text AI talent search (F10, F11, F12) -----
+    if (path === '/api/recruiting/talent-search/' && method === 'POST') {
+      const a = needAuth(); if (a.fail) return a.fail;
+      const deny = recruiterOnly(a.user); if (deny) return deny;
+      const q = String(body.query || '').trim();
+      if (!q && !body.parsed) return err(400, { query: ['Opisz, kogo szukasz.'] });
+      const parsed = parseTalentQuery(q, body.parsed);
+      const searchObj = { id: ++db.seq, recruiter_id: a.user.id, query_text: q, parsed, created_at: new Date().toISOString() };
+      db.talentSearches = db.talentSearches || [];
+      db.talentSearches.push(searchObj);
+      save();
+      const acceptedSet = new Set((db.offers || []).filter((o) => o.recruiter_id === a.user.id && o.status === 'accepted').map((o) => o.candidate_id));
+      const results = allCandidates()
+        .filter((c) => c.open_to_offers)
+        .map((c) => scoreCandidate(c, parsed, 'ai', false, acceptedSet.has(c.id)))
+        .sort((x, y) => y.match_percent - x.match_percent);
+      return ok({ id: searchObj.id, query: q, parsed, ai_disclaimer: AI_DISCLAIMER, count: results.length, results });
+    }
+
+    // ----- recruiting: candidates for a job (F13) -----
+    m = /^\/api\/recruiting\/jobs\/(\d+)\/candidates\/$/.exec(path);
+    if (m && method === 'GET') {
+      const a = needAuth(); if (a.fail) return a.fail;
+      const deny = recruiterOnly(a.user); if (deny) return deny;
+      const jobId = Number(m[1]);
+      const job = db.jobs.find((j) => j.id === jobId);
+      if (!job) return err(404, { detail: 'Nie znaleziono oferty.' });
+      const mode = query.get('mode') === 'ai' ? 'ai' : 'classic';
+      const sourceFilter = query.get('source') || 'all';
+      const appliedIds = new Set((db.applications || []).filter((ap) => ap.job_id === jobId).map((ap) => ap.candidate_id));
+      // Seed one realistic applicant for confirmed company jobs so "Aplikował" filter works out of the box
+      if (appliedIds.size === 0 && !job.posted_by) appliedIds.add(301);
+      const acceptedSet = new Set((db.offers || []).filter((o) => o.recruiter_id === a.user.id && o.status === 'accepted').map((o) => o.candidate_id));
+      const req = { role: job.title, skills: job.tags || [], experience: job.experience_level, formats: job.work_mode ? [job.work_mode] : [] };
+      let results = allCandidates()
+        .filter((c) => appliedIds.has(c.id) || c.open_to_offers)
+        .map((c) => scoreCandidate(c, req, mode, appliedIds.has(c.id), acceptedSet.has(c.id)));
+      if (sourceFilter === 'applied') results = results.filter((c) => c.source === 'applied');
+      if (sourceFilter === 'open') results = results.filter((c) => c.source === 'open_to_offers');
+      results.sort((x, y) => y.match_percent - x.match_percent);
+      return ok({ job: jobPayload(job), mode, source: sourceFilter, ai_disclaimer: AI_DISCLAIMER, count: results.length, results });
+    }
+
+    // ----- recruiting: direct applications (candidate) -----
+    if (path === '/api/recruiting/applications/') {
+      const a = needAuth(); if (a.fail) return a.fail;
+      db.applications = db.applications || [];
+      if (method === 'GET') {
+        const list = db.applications.filter((ap) => ap.candidate_id === a.user.id);
+        return ok({ count: list.length, results: list });
+      }
+      if (method === 'POST') {
+        const jobId = Number(body.job);
+        const job = db.jobs.find((j) => j.id === jobId);
+        if (!job || !job.posted_by) return err(400, { detail: 'Na tę ofertę nie można aplikować bezpośrednio przez NextStep.' });
+        if (db.applications.some((ap) => ap.job_id === jobId && ap.candidate_id === a.user.id)) {
+          return err(409, { detail: 'Już aplikowałeś na tę ofertę.' });
+        }
+        const ap = { id: ++db.seq, job_id: jobId, candidate_id: a.user.id, status: 'new', created_at: new Date().toISOString() };
+        db.applications.push(ap); save();
+        return ok(ap, 201);
+      }
+    }
+
     if (/^\/api\/(recruiting|chat)\//.test(path)) return err(501, { detail: 'Etap 2 — endpoint nie jest jeszcze zamockowany.' });
 
     // ----- candidate side (existing screens) -----
@@ -446,12 +617,12 @@
     }
     if (path === '/api/jobs/' && method === 'GET') {
       const a = needAuth(); if (a.fail) return a.fail;
-      return ok({ count: candidateJobs().length, next: null, previous: null, results: candidateJobs() });
+      const list = candidateJobs(a.user.id); return ok({ count: list.length, next: null, previous: null, results: list });
     }
     if (path === '/api/jobs/search/' && method === 'GET') {
       const a = needAuth(); if (a.fail) return a.fail;
       const q = (query.get('q') || '').toLowerCase();
-      const res = candidateJobs().filter((j) => !q || j.title.toLowerCase().includes(q) || j.tags.some((t) => t.toLowerCase().includes(q)));
+      const res = candidateJobs(a.user.id).filter((j) => !q || j.title.toLowerCase().includes(q) || j.tags.some((t) => t.toLowerCase().includes(q)));
       return ok({ status: 'completed', count: res.length, next: null, previous: null, source: 'mock', results: res });
     }
     if (path === '/api/jobs/search/status/') return ok({ status: 'completed' });
@@ -492,8 +663,9 @@
     return err(404, { detail: `Mock: brak handlera dla ${method} ${path}` });
   }
 
-  function candidateJobs() {
-    const own = db.jobs.filter((j) => j.posted_by && j.status === 'active').map((j) => ({ ...jobPayload(j), match_percent: 72 }));
+  function candidateJobs(uid) {
+    const myApps = new Set((db.applications || []).filter((ap) => ap.candidate_id === uid).map((ap) => ap.job_id));
+    const own = db.jobs.filter((j) => j.posted_by && j.status === 'active').map((j) => ({ ...jobPayload(j), match_percent: 78, applied: myApps.has(j.id) }));
     const scraped = (window.JOBS || []).slice(0, 40).map((j) => ({
       id: j.id, title: j.title, company: { name: j.company === 'Unknown' ? 'Firma z praca.pl' : j.company, logo_letter: j.logo },
       location: j.location, salary: j.salary, tags: j.tags || [], match_percent: j.match, description: j.description,

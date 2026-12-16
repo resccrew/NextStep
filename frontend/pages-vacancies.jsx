@@ -62,7 +62,7 @@ function validateVacancyForm(f) {
 }
 
 // ============ F18: Own vacancies CRUD (available for all roles) ============
-function MyJobsPage({ user, onToast }) {
+function MyJobsPage({ user, onToast, onOpenCandidates }) {
   const [items, setItems] = useStateV([]);
   const [loading, setLoading] = useStateV(true);
   const [loadError, setLoadError] = useStateV('');
@@ -444,6 +444,11 @@ function MyJobsPage({ user, onToast }) {
                     </div>
                   </div>
                   <div className="row gap-8 vac-actions">
+                    {onOpenCandidates && !isClosed && (
+                      <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => onOpenCandidates(job)}>
+                        <Icon.AI />Dobierz kandydatów
+                      </button>
+                    )}
                     <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => openEdit(job)}>
                       <Icon.Edit />Edytuj
                     </button>
