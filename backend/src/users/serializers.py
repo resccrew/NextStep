@@ -114,7 +114,7 @@ def build_user_payload(user):
         'skills': profile.skills if profile else [],
         'formats': profile.formats if profile else [],
         'salary': profile.salary if profile else None,
-        'theme': profile.theme if profile else 'dark',
+        'theme': profile.theme if profile else 'light',
         'saved_vacancies': saved_vacancies,
         'search_preference': SearchPreferenceSerializer(search_pref).data if search_pref else None,
         'recruiter': recruiter_payload(user) if user.account_type == 'recruiter' else None,

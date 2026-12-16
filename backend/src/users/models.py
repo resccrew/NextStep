@@ -48,7 +48,7 @@ class UserProfile(models.Model):
     skills = models.JSONField(default=list, blank=True)
     formats = models.JSONField(default=list, blank=True)
 
-    theme = models.CharField(max_length=20, choices=THEME_CHOICES, default='dark')
+    theme = models.CharField(max_length=20, choices=THEME_CHOICES, default='light')
     visible_to_employers = models.BooleanField(default=False)
     # Recruiter cabinet: a recruiter sees a candidate only if they applied or this is on.
     open_to_offers = models.BooleanField(default=False, db_index=True)

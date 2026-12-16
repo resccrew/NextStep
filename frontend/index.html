@@ -32,7 +32,72 @@ a:hover{color:#1F3A27}
 @keyframes ns-snake-counter{from{transform:translateY(-100%)}to{transform:translateY(0)}}
 @keyframes ns-snake-hiss{0%{transform:scale(0)}3%{transform:scale(1) rotate(-10deg)}5%{transform:scale(1) rotate(12deg)}7%{transform:scale(1) rotate(-6deg)}10%,13%{transform:scale(0)}16%{transform:scale(1) rotate(10deg)}18%{transform:scale(1) rotate(-12deg)}20%{transform:scale(1) rotate(6deg)}23%,100%{transform:scale(0)}}
 @media (max-width:600px){.hero-snake{transform:scale(.72);transform-origin:50% 100%}}
-@media (prefers-reduced-motion:reduce){.hero-snake-reveal,.hero-snake-reveal>div,.hero-snake-tongue{animation:none}}
+/* Crisp 2D Swiss-Bauhaus animated geometric background */
+.hero-bg-wrap{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;--mx:0px;--my:0px;--mx2:0px;--my2:0px}
+.hero-2d-layer{position:absolute;inset:0;will-change:transform;transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+.hero-2d-back{transform:translate3d(var(--mx),var(--my),0)}
+.hero-2d-front{transform:translate3d(var(--mx2),var(--my2),0)}
+.hero-2d-svg{width:100%;height:100%;display:block}
+@keyframes ns-2d-spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes ns-2d-spin-rev{from{transform:rotate(360deg)}to{transform:rotate(0deg)}}
+@keyframes ns-2d-float-y{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(0,-16px,0)}}
+@keyframes ns-2d-float-diag{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(14px,-14px,0)}}
+@keyframes ns-2d-float-x{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(-18px,8px,0)}}
+@keyframes ns-2d-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+.g-spin{transform-box:fill-box;transform-origin:center;animation:ns-2d-spin 42s linear infinite}
+.g-spin-slow{transform-box:fill-box;transform-origin:center;animation:ns-2d-spin-rev 64s linear infinite}
+.g-spin-med{transform-box:fill-box;transform-origin:center;animation:ns-2d-spin 18s linear infinite}
+.g-float-y{animation:ns-2d-float-y 7.5s ease-in-out infinite}
+.g-float-diag{animation:ns-2d-float-diag 9.5s ease-in-out infinite}
+.g-float-x{animation:ns-2d-float-x 11s ease-in-out infinite}
+.g-pulse{transform-box:fill-box;transform-origin:center;animation:ns-2d-pulse 6.5s ease-in-out infinite}
+
+/* Hero entrance & tactile buttons */
+@keyframes ns-fade-up{from{opacity:0;transform:translate3d(0,22px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+.ns-hero-enter>*{animation:ns-fade-up .75s cubic-bezier(.22,1,.36,1) backwards}
+.ns-hero-enter>*:nth-child(1){animation-delay:.05s}
+.ns-hero-enter>*:nth-child(2){animation-delay:.14s}
+.ns-hero-enter>*:nth-child(3){animation-delay:.24s}
+.ns-hero-enter>*:nth-child(4){animation-delay:.34s}
+.ns-btn{transition:transform .26s cubic-bezier(.22,1,.36,1),box-shadow .26s cubic-bezier(.22,1,.36,1),background-color .2s ease,color .2s ease !important}
+.ns-btn:hover{transform:translate(-2px,-2px);box-shadow:4px 4px 0 #0B1F12}
+.ns-btn:active{transform:translate(1px,1px);box-shadow:1px 1px 0 #0B1F12}
+
+/* Interactive staircase & landing cards */
+.ns-step-card{transition:height .9s cubic-bezier(.2,.8,.2,1),transform .34s cubic-bezier(.22,1,.36,1),box-shadow .34s cubic-bezier(.22,1,.36,1) !important;will-change:transform}
+.ns-step-card:hover{transform:translateY(-10px);box-shadow:0 -10px 28px -10px rgba(11,31,18,.22);z-index:3}
+
+.ns-card{position:relative;transition:transform .34s cubic-bezier(.22,1,.36,1),box-shadow .34s cubic-bezier(.22,1,.36,1),border-color .25s ease,background-color .25s ease;will-change:transform}
+.ns-card-step{overflow:hidden}
+.ns-card-step::after{content:'';position:absolute;inset:0;background:radial-gradient(320px circle at var(--cx,50%) var(--cy,50%),rgba(150,255,153,.22),transparent 65%);opacity:0;transition:opacity .35s ease;pointer-events:none}
+.ns-card-step:hover::after{opacity:1}
+.ns-card-step:hover{background:#FBFFFC !important}
+.ns-card-step .ns-step-inner{transition:transform .34s cubic-bezier(.22,1,.36,1),box-shadow .34s cubic-bezier(.22,1,.36,1),border-color .25s ease}
+.ns-card-step:hover .ns-step-inner{transform:translateY(-4px);box-shadow:0 12px 24px -12px rgba(11,31,18,.18);border-color:rgba(11,31,18,.35) !important}
+.ns-card-step .ns-step-shape{transition:transform .45s cubic-bezier(.22,1,.36,1)}
+.ns-card-step:hover .ns-step-shape{transform:scale(1.12) rotate(12deg)}
+
+/* 3D tilt + light sheen featured AI match card */
+.ns-tilt-stage{perspective:1000px}
+.ns-tilt-card{position:relative;transform-style:preserve-3d;transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(var(--ty,0px));transition:transform .22s cubic-bezier(.22,1,.36,1),box-shadow .32s cubic-bezier(.22,1,.36,1);will-change:transform;overflow:hidden}
+.ns-tilt-card::before{content:'';position:absolute;inset:-2px;background:radial-gradient(420px circle at var(--sx,50%) var(--sy,50%),rgba(150,255,153,.36),rgba(255,255,255,.28) 35%,transparent 65%);opacity:var(--so,0);transition:opacity .3s ease;pointer-events:none;z-index:2}
+.ns-tilt-card:hover{box-shadow:16px 16px 0 #0B1F12 !important}
+@keyframes ns-float-slow{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(-10px,12px,0)}}
+@keyframes ns-float-rot{0%,100%{transform:rotate(45deg) translate3d(0,0,0)}50%{transform:rotate(51deg) translate3d(8px,-10px,0)}}
+.ns-ai-orb{animation:ns-float-slow 10s ease-in-out infinite}
+.ns-ai-sq{animation:ns-float-rot 12s ease-in-out infinite}
+
+/* Light & dark grid cards hover */
+.ns-lift-card:hover{transform:translateY(-6px);box-shadow:6px 6px 0 #0B1F12 !important}
+.ns-dark-card:hover{transform:translateY(-6px);border-color:rgba(150,255,153,.65) !important;box-shadow:0 16px 36px -16px rgba(150,255,153,.28)}
+.ns-faq-card{transition:transform .26s cubic-bezier(.22,1,.36,1),box-shadow .26s cubic-bezier(.22,1,.36,1),background-color .22s ease}
+.ns-faq-card:hover{transform:translateX(4px);box-shadow:4px 4px 0 #0B1F12}
+
+/* Scroll reveal */
+.ns-reveal{opacity:0;transform:translate3d(0,26px,0) scale(.985);transition:opacity .7s cubic-bezier(.22,1,.36,1),transform .7s cubic-bezier(.22,1,.36,1);transition-delay:var(--rd,0ms);will-change:opacity,transform}
+.ns-reveal.is-visible{opacity:1;transform:translate3d(0,0,0) scale(1)}
+
+@media (prefers-reduced-motion:reduce){.hero-snake-reveal,.hero-snake-reveal>div,.hero-snake-tongue,.g-spin,.g-spin-slow,.g-spin-med,.g-float-y,.g-float-diag,.g-float-x,.g-pulse,.ns-hero-enter>*,.ns-ai-orb,.ns-ai-sq{animation:none !important}.hero-2d-layer,.ns-tilt-card,.ns-card,.ns-step-card,.ns-btn{transform:none !important;transition:none !important}.ns-reveal{opacity:1 !important;transform:none !important}}
 </style>
 </helmet>
 
@@ -40,10 +105,76 @@ a:hover{color:#1F3A27}
 
   <!-- HERO -->
   <section id="top" data-screen-label="Hero" style="position:relative;background:#96FF99;overflow:hidden">
+    <div class="hero-bg-wrap" aria-hidden="true">
+      <div class="hero-2d-layer hero-2d-back">
+        <svg class="hero-2d-svg" viewBox="0 0 1440 760" preserveAspectRatio="xMidYMid slice" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Quiet architectural quarter-circle anchored top-left (clears headline) -->
+          <circle cx="0" cy="0" r="248" fill="#B8FFBA" opacity="0.72"/>
+          <circle cx="0" cy="0" r="248" stroke="#0B1F12" stroke-opacity="0.1" stroke-width="1.5"/>
+
+          <!-- Architectural stepped grid line anchored bottom-left -->
+          <g class="g-float-y">
+            <path d="M-10 704 H96 V640 H160 V576 H224" stroke="#0B1F12" stroke-opacity="0.14" stroke-width="1.5"/>
+            <circle cx="224" cy="576" r="4.5" fill="#0B1F12" opacity="0.22"/>
+          </g>
+
+          <!-- Large Bauhaus concentric ring + slow dashed orbit framing steps 03 & 04 -->
+          <g class="g-spin-slow">
+            <circle cx="1220" cy="210" r="320" stroke="#0B1F12" stroke-opacity="0.14" stroke-width="1.5" stroke-dasharray="10 10"/>
+          </g>
+          <g class="g-pulse">
+            <circle cx="1220" cy="210" r="236" fill="#D6FFD8" opacity="0.82"/>
+            <circle cx="1220" cy="210" r="236" stroke="#0B1F12" stroke-opacity="0.16" stroke-width="1.5"/>
+          </g>
+
+          <!-- Clean flat 2D semicircle horizon grounding the staircase -->
+          <g class="g-float-x">
+            <path d="M680 760 A260 260 0 0 1 1200 760 Z" fill="#78F37F" opacity="0.65"/>
+            <path d="M680 760 A260 260 0 0 1 1200 760" stroke="#0B1F12" stroke-opacity="0.14" stroke-width="1.5"/>
+          </g>
+
+          <!-- Subtle rising diagonal guide line echoing the 4 steps -->
+          <line x1="710" y1="360" x2="1120" y2="118" stroke="#0B1F12" stroke-opacity="0.12" stroke-width="1.5" stroke-dasharray="6 8"/>
+        </svg>
+      </div>
+      <div class="hero-2d-layer hero-2d-front">
+        <svg class="hero-2d-svg" viewBox="0 0 1440 760" preserveAspectRatio="xMidYMid slice" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Ordered ascending 2D motif above the staircase (step 1 -> 2 -> 3 -> 4 rhythm) -->
+          <!-- 1: Crisp white 2D square -->
+          <g class="g-float-y">
+            <rect x="734" y="316" width="24" height="24" rx="4" fill="#FFFFFF" stroke="#0B1F12" stroke-width="1.8"/>
+          </g>
+
+          <!-- 2: Crisp 2D dark bullseye dot -->
+          <g class="g-float-diag">
+            <circle cx="842" cy="252" r="11" fill="#0B1F12"/>
+            <circle cx="842" cy="252" r="20" stroke="#0B1F12" stroke-opacity="0.28" stroke-width="1.5"/>
+          </g>
+
+          <!-- 3: Crisp 2D green rotated diamond -->
+          <g class="g-float-y">
+            <g class="g-spin-med">
+              <rect x="942" y="170" width="38" height="38" rx="6" fill="#2DBE49" stroke="#0B1F12" stroke-width="1.8"/>
+            </g>
+          </g>
+
+          <!-- 4: Crisp 2D Swiss plus-cross at the top of the arc -->
+          <g class="g-spin" opacity="0.72">
+            <path d="M1072 114 V138 M1060 126 H1084" stroke="#0B1F12" stroke-width="2" stroke-linecap="round"/>
+          </g>
+
+          <!-- Bold 2D green ring peeking cleanly from far right edge behind step 04 -->
+          <g class="g-float-diag">
+            <circle cx="1414" cy="368" r="46" fill="#2DBE49" stroke="#0B1F12" stroke-width="1.8"/>
+            <circle cx="1414" cy="368" r="18" fill="#96FF99" stroke="#0B1F12" stroke-width="1.5"/>
+          </g>
+        </svg>
+      </div>
+    </div>
     <sc-if value="{{ showGrid }}" hint-placeholder-val="{{ true }}">
-      <div style="position:absolute;inset:0;background-image:linear-gradient(rgba(11,31,18,0.07) 1px,transparent 1px),linear-gradient(90deg,rgba(11,31,18,0.07) 1px,transparent 1px);background-size:64px 64px;pointer-events:none"></div>
+      <div style="position:absolute;inset:0;z-index:1;background-image:linear-gradient(rgba(11,31,18,0.055) 1px,transparent 1px),linear-gradient(90deg,rgba(11,31,18,0.055) 1px,transparent 1px);background-size:64px 64px;pointer-events:none"></div>
     </sc-if>
-    <header style="position:relative;max-width:1360px;margin:0 auto;padding:24px 40px;display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap">
+    <header style="position:relative;z-index:2;max-width:1360px;margin:0 auto;padding:24px 40px;display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap">
       <a href="#top" style="display:flex;align-items:center;gap:10px">
         <img src="assets/logo-wordmark.svg" alt="NextStep" style="height:26px;width:auto;display:block">
       </a>
@@ -60,8 +191,8 @@ a:hover{color:#1F3A27}
       </div>
     </header>
 
-    <div style="position:relative;max-width:1360px;margin:0 auto;padding:48px 40px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:40px;align-items:end">
-      <div style="display:flex;flex-direction:column;gap:24px;padding-bottom:72px">
+    <div style="position:relative;z-index:2;max-width:1360px;margin:0 auto;padding:48px 40px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:40px;align-items:end">
+      <div class="ns-hero-enter" style="display:flex;flex-direction:column;gap:24px;padding-bottom:72px">
         <span style="font-family:'Geist Mono',monospace;font-size:13px;font-weight:500;display:flex;align-items:center;gap:10px"><span style="width:8px;height:8px;background:#0B1F12;animation:ns-blink 1.6s infinite"></span>[ AI · PRACA W IT · POLSKA ]</span>
         <h1 style="margin:0;font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:clamp(64px,9.4vw,136px);line-height:0.88;letter-spacing:-0.055em;text-wrap:balance">Zrób swój next&nbsp;step.</h1>
         <p style="margin:0;font-size:19px;line-height:1.5;max-width:480px;color:#1F3A27;text-wrap:pretty">Trzy kroki profilu — i dostajesz oferty z polskich portali posortowane według tego, jak bardzo do Ciebie pasują. Z wynikiem i uzasadnieniem przy każdej.</p>
@@ -76,11 +207,11 @@ a:hover{color:#1F3A27}
           <span class="hero-snake-tongue"><svg viewBox="-1 -4 17 11"><path d="M0 0Q4.5 1.8 9 1L14 -2.2M9 1L13.5 5.5" fill="none" stroke="#F2545B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
           <div class="hero-snake-reveal"><div><img src="assets/logo-mark.svg" alt=""></div></div>
         </div>
-        <div style="flex:1;min-width:0;height:{{ h1 }}px;transition:height .9s cubic-bezier(.2,.8,.2,1);overflow:hidden;background:#D6FFD8;border-top:2px solid #0B1F12;border-left:2px solid #0B1F12;padding:18px;display:flex;flex-direction:column;justify-content:space-between;gap:12px">
+        <div class="ns-step-card" style="flex:1;min-width:0;height:{{ h1 }}px;transition:height .9s cubic-bezier(.2,.8,.2,1);overflow:hidden;background:#D6FFD8;border-top:2px solid #0B1F12;border-left:2px solid #0B1F12;padding:18px;display:flex;flex-direction:column;justify-content:space-between;gap:12px">
           <span style="font-family:'Geist Mono',monospace;font-size:12px">01 / PROFIL</span>
           <span style="font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:22px;line-height:1.05;letter-spacing:-0.02em">Frontend Developer · Mid</span>
         </div>
-        <div style="flex:1;min-width:0;height:{{ h2 }}px;transition:height .9s .1s cubic-bezier(.2,.8,.2,1);overflow:hidden;background:#fff;border-top:2px solid #0B1F12;border-left:2px solid #0B1F12;padding:18px;display:flex;flex-direction:column;justify-content:space-between;gap:12px">
+        <div class="ns-step-card" style="flex:1;min-width:0;height:{{ h2 }}px;transition:height .9s .1s cubic-bezier(.2,.8,.2,1);overflow:hidden;background:#fff;border-top:2px solid #0B1F12;border-left:2px solid #0B1F12;padding:18px;display:flex;flex-direction:column;justify-content:space-between;gap:12px">
           <span style="font-family:'Geist Mono',monospace;font-size:12px">02 / UMIEJĘTNOŚCI</span>
           <div style="display:flex;flex-wrap:wrap;gap:6px">
             <span style="padding:4px 9px;border-radius:6px;background:#0B1F12;color:#96FF99;font-size:12px;font-weight:600">React</span>
@@ -89,7 +220,7 @@ a:hover{color:#1F3A27}
             <span style="padding:4px 9px;border-radius:6px;border:1px solid #0B1F12;font-size:12px;font-weight:600">GraphQL</span>
           </div>
         </div>
-        <div style="flex:1;min-width:0;height:{{ h3 }}px;transition:height .9s .2s cubic-bezier(.2,.8,.2,1);overflow:hidden;background:#2DBE49;border-top:2px solid #0B1F12;border-left:2px solid #0B1F12;padding:18px;display:flex;flex-direction:column;justify-content:space-between;gap:12px">
+        <div class="ns-step-card" style="flex:1;min-width:0;height:{{ h3 }}px;transition:height .9s .2s cubic-bezier(.2,.8,.2,1);overflow:hidden;background:#2DBE49;border-top:2px solid #0B1F12;border-left:2px solid #0B1F12;padding:18px;display:flex;flex-direction:column;justify-content:space-between;gap:12px">
           <span style="font-family:'Geist Mono',monospace;font-size:12px">03 / PREFERENCJE</span>
           <div style="display:flex;flex-direction:column;gap:8px">
             <span style="font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:22px;letter-spacing:-0.02em">Remote · Hybrid</span>
@@ -97,7 +228,7 @@ a:hover{color:#1F3A27}
             <span style="font-family:'Geist Mono',monospace;font-size:12px">od $4 500</span>
           </div>
         </div>
-        <div style="flex:1.1;min-width:0;height:{{ h4 }}px;transition:height .9s .3s cubic-bezier(.2,.8,.2,1);overflow:hidden;background:#0B1F12;color:#fff;border-top:2px solid #0B1F12;border-left:2px solid #0B1F12;padding:20px;container-type:inline-size;display:flex;flex-direction:column;justify-content:space-between;gap:12px">
+        <div class="ns-step-card" style="flex:1.1;min-width:0;height:{{ h4 }}px;transition:height .9s .3s cubic-bezier(.2,.8,.2,1);overflow:hidden;background:#0B1F12;color:#fff;border-top:2px solid #0B1F12;border-left:2px solid #0B1F12;padding:20px;container-type:inline-size;display:flex;flex-direction:column;justify-content:space-between;gap:12px">
           <span style="font-family:'Geist Mono',monospace;font-size:12px;color:#96FF99">04 / OFERTY</span>
           <div style="display:flex;flex-direction:column;gap:10px">
             <span style="font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:clamp(36px,44cqw,88px);line-height:0.9;letter-spacing:-0.05em;color:#96FF99;white-space:nowrap">90%</span>
@@ -190,10 +321,10 @@ a:hover{color:#1F3A27}
           <div style="display:flex;gap:16px;padding:16px 0;border-bottom:1px solid rgba(150,255,153,0.25)"><span style="font-family:'Geist Mono',monospace;font-size:13px;color:#96FF99;width:28px">C</span><span style="font-size:15px">Zapisane oferty zawsze pod ręką</span></div>
         </div>
       </div>
-      <div style="position:relative;padding:48px;border-radius:16px;background:#96FF99;overflow:hidden;display:flex;align-items:center;justify-content:center;min-height:560px">
-        <div style="position:absolute;width:360px;height:360px;border-radius:999px;border:1.5px solid #0B1F12;right:-120px;top:-120px"></div>
-        <div style="position:absolute;width:200px;height:200px;background:#2DBE49;border:1.5px solid #0B1F12;left:-60px;bottom:-60px;transform:rotate(45deg)"></div>
-        <div style="position:relative;width:100%;max-width:440px;padding:26px;border-radius:14px;background:#fff;border:1.5px solid #0B1F12;box-shadow:10px 10px 0 #0B1F12;display:flex;flex-direction:column;gap:18px">
+      <div class="ns-tilt-stage" style="position:relative;padding:48px;border-radius:16px;background:#96FF99;overflow:hidden;display:flex;align-items:center;justify-content:center;min-height:560px">
+        <div class="ns-ai-orb" style="position:absolute;width:360px;height:360px;border-radius:999px;border:1.5px solid #0B1F12;right:-120px;top:-120px"></div>
+        <div class="ns-ai-sq" style="position:absolute;width:200px;height:200px;background:#2DBE49;border:1.5px solid #0B1F12;left:-60px;bottom:-60px;transform:rotate(45deg)"></div>
+        <div class="ns-tilt-card" style="position:relative;width:100%;max-width:440px;padding:26px;border-radius:14px;background:#fff;border:1.5px solid #0B1F12;box-shadow:10px 10px 0 #0B1F12;display:flex;flex-direction:column;gap:18px">
           <div style="display:flex;justify-content:space-between;gap:16px;align-items:flex-start">
             <div style="display:flex;flex-direction:column;gap:6px">
               <span style="font-family:'Geist Mono',monospace;font-size:11px">NAJLEPSZE DOPASOWANIE</span>
@@ -337,6 +468,72 @@ a:hover{color:#1F3A27}
 
   <!-- FINAL CTA -->
   <section id="start" data-screen-label="CTA" style="position:relative;overflow:hidden;background:#96FF99;border-top:1.5px solid #0B1F12;padding:128px 40px 0">
+    <div class="hero-bg-wrap" aria-hidden="true">
+      <div class="hero-2d-layer hero-2d-back">
+        <svg class="hero-2d-svg" viewBox="0 0 1440 760" preserveAspectRatio="xMidYMid slice" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Quiet architectural quarter-circle anchored top-left (clears headline) -->
+          <circle cx="0" cy="0" r="248" fill="#B8FFBA" opacity="0.72"/>
+          <circle cx="0" cy="0" r="248" stroke="#0B1F12" stroke-opacity="0.1" stroke-width="1.5"/>
+
+          <!-- Architectural stepped grid line anchored bottom-left -->
+          <g class="g-float-y">
+            <path d="M-10 704 H96 V640 H160 V576 H224" stroke="#0B1F12" stroke-opacity="0.14" stroke-width="1.5"/>
+            <circle cx="224" cy="576" r="4.5" fill="#0B1F12" opacity="0.22"/>
+          </g>
+
+          <!-- Large Bauhaus concentric ring + slow dashed orbit framing steps 03 & 04 -->
+          <g class="g-spin-slow">
+            <circle cx="1220" cy="210" r="320" stroke="#0B1F12" stroke-opacity="0.14" stroke-width="1.5" stroke-dasharray="10 10"/>
+          </g>
+          <g class="g-pulse">
+            <circle cx="1220" cy="210" r="236" fill="#D6FFD8" opacity="0.82"/>
+            <circle cx="1220" cy="210" r="236" stroke="#0B1F12" stroke-opacity="0.16" stroke-width="1.5"/>
+          </g>
+
+          <!-- Clean flat 2D semicircle horizon grounding the staircase -->
+          <g class="g-float-x">
+            <path d="M680 760 A260 260 0 0 1 1200 760 Z" fill="#78F37F" opacity="0.65"/>
+            <path d="M680 760 A260 260 0 0 1 1200 760" stroke="#0B1F12" stroke-opacity="0.14" stroke-width="1.5"/>
+          </g>
+
+          <!-- Subtle rising diagonal guide line echoing the 4 steps -->
+          <line x1="710" y1="360" x2="1120" y2="118" stroke="#0B1F12" stroke-opacity="0.12" stroke-width="1.5" stroke-dasharray="6 8"/>
+        </svg>
+      </div>
+      <div class="hero-2d-layer hero-2d-front">
+        <svg class="hero-2d-svg" viewBox="0 0 1440 760" preserveAspectRatio="xMidYMid slice" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Ordered ascending 2D motif above the staircase (step 1 -> 2 -> 3 -> 4 rhythm) -->
+          <!-- 1: Crisp white 2D square -->
+          <g class="g-float-y">
+            <rect x="734" y="316" width="24" height="24" rx="4" fill="#FFFFFF" stroke="#0B1F12" stroke-width="1.8"/>
+          </g>
+
+          <!-- 2: Crisp 2D dark bullseye dot -->
+          <g class="g-float-diag">
+            <circle cx="842" cy="252" r="11" fill="#0B1F12"/>
+            <circle cx="842" cy="252" r="20" stroke="#0B1F12" stroke-opacity="0.28" stroke-width="1.5"/>
+          </g>
+
+          <!-- 3: Crisp 2D green rotated diamond -->
+          <g class="g-float-y">
+            <g class="g-spin-med">
+              <rect x="942" y="170" width="38" height="38" rx="6" fill="#2DBE49" stroke="#0B1F12" stroke-width="1.8"/>
+            </g>
+          </g>
+
+          <!-- 4: Crisp 2D Swiss plus-cross at the top of the arc -->
+          <g class="g-spin" opacity="0.72">
+            <path d="M1072 114 V138 M1060 126 H1084" stroke="#0B1F12" stroke-width="2" stroke-linecap="round"/>
+          </g>
+
+          <!-- Bold 2D green ring peeking cleanly from far right edge behind step 04 -->
+          <g class="g-float-diag">
+            <circle cx="1414" cy="368" r="46" fill="#2DBE49" stroke="#0B1F12" stroke-width="1.8"/>
+            <circle cx="1414" cy="368" r="18" fill="#96FF99" stroke="#0B1F12" stroke-width="1.5"/>
+          </g>
+        </svg>
+      </div>
+    </div>
     <sc-if value="{{ showGrid }}" hint-placeholder-val="{{ true }}">
       <div style="position:absolute;inset:0;background-image:linear-gradient(rgba(11,31,18,0.07) 1px,transparent 1px),linear-gradient(90deg,rgba(11,31,18,0.07) 1px,transparent 1px);background-size:64px 64px;pointer-events:none"></div>
     </sc-if>
@@ -401,6 +598,183 @@ class Component extends DCLogic {
     };
   }
 }
+</script>
+<script>
+(function(){
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var revealObserver = (!reduced && 'IntersectionObserver' in window) ? new IntersectionObserver(function(entries){
+    entries.forEach(function(en){
+      if (en.isIntersecting) {
+        en.target.classList.add('is-visible');
+        revealObserver.unobserve(en.target);
+      }
+    });
+  }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' }) : null;
+
+  function markReveal(el, delayMs){
+    if (!el || el.dataset.nsRev) return;
+    el.dataset.nsRev = '1';
+    if (reduced || !revealObserver) return;
+    el.classList.add('ns-reveal');
+    if (delayMs) el.style.setProperty('--rd', delayMs + 'ms');
+    revealObserver.observe(el);
+  }
+
+  function enhance(){
+    // Hero & CTA background mouse parallax
+    ['top', 'start'].forEach(function(id){
+      var sec = document.getElementById(id);
+      if (!sec || sec.dataset.auraBound) return;
+      var wrap = sec.querySelector('.hero-bg-wrap');
+      if (!wrap) return;
+      sec.dataset.auraBound = '1';
+      if (reduced) return;
+      sec.addEventListener('pointermove', function(e){
+        if (e.pointerType !== 'mouse') return;
+        var r = sec.getBoundingClientRect();
+        var x = ((e.clientX - r.left) / r.width - 0.5) * -18;
+        var y = ((e.clientY - r.top) / r.height - 0.5) * -12;
+        wrap.style.setProperty('--mx', (x * 0.7).toFixed(1) + 'px');
+        wrap.style.setProperty('--my', (y * 0.7).toFixed(1) + 'px');
+        wrap.style.setProperty('--mx2', (x * 1.45).toFixed(1) + 'px');
+        wrap.style.setProperty('--my2', (y * 1.45).toFixed(1) + 'px');
+      }, { passive: true });
+      sec.addEventListener('pointerleave', function(){
+        wrap.style.setProperty('--mx', '0px');
+        wrap.style.setProperty('--my', '0px');
+        wrap.style.setProperty('--mx2', '0px');
+        wrap.style.setProperty('--my2', '0px');
+      }, { passive: true });
+    });
+
+    // Tactile buttons
+    document.querySelectorAll('a[href="app.html"], a[href="#jak"]').forEach(function(btn){
+      if (btn.style.borderRadius && !btn.classList.contains('ns-btn')) {
+        btn.classList.add('ns-btn');
+      }
+    });
+
+    // 3D tilt + sheen on featured 90% AI card
+    var tiltCard = document.querySelector('.ns-tilt-card');
+    if (tiltCard && !tiltCard.dataset.tiltBound) {
+      tiltCard.dataset.tiltBound = '1';
+      markReveal(tiltCard, 120);
+      if (!reduced) {
+        tiltCard.addEventListener('pointermove', function(e){
+          if (e.pointerType !== 'mouse') return;
+          var r = tiltCard.getBoundingClientRect();
+          var px = (e.clientX - r.left) / r.width;
+          var py = (e.clientY - r.top) / r.height;
+          var ry = (px - 0.5) * 11;
+          var rx = (0.5 - py) * 9;
+          tiltCard.style.setProperty('--rx', rx.toFixed(2) + 'deg');
+          tiltCard.style.setProperty('--ry', ry.toFixed(2) + 'deg');
+          tiltCard.style.setProperty('--ty', '-6px');
+          tiltCard.style.setProperty('--sx', (px * 100).toFixed(1) + '%');
+          tiltCard.style.setProperty('--sy', (py * 100).toFixed(1) + '%');
+          tiltCard.style.setProperty('--so', '1');
+        }, { passive: true });
+        tiltCard.addEventListener('pointerleave', function(){
+          tiltCard.style.setProperty('--rx', '0deg');
+          tiltCard.style.setProperty('--ry', '0deg');
+          tiltCard.style.setProperty('--ty', '0px');
+          tiltCard.style.setProperty('--so', '0');
+        }, { passive: true });
+      }
+    }
+
+    // KROK 01/02/03 step cards spotlight + hover
+    var jak = document.getElementById('jak');
+    if (jak && !jak.dataset.cardsBound && jak.firstElementChild && jak.firstElementChild.children[1]) {
+      var grid = jak.firstElementChild.children[1];
+      if (grid.children.length >= 3) {
+        jak.dataset.cardsBound = '1';
+        Array.from(grid.children).forEach(function(card, idx){
+          card.classList.add('ns-card', 'ns-card-step');
+          var inner = card.children[1];
+          if (inner) inner.classList.add('ns-step-inner');
+          var shape = card.children[0] && card.children[0].children[1];
+          if (shape) shape.classList.add('ns-step-shape');
+          markReveal(card, idx * 100);
+          if (!reduced) {
+            card.addEventListener('pointermove', function(e){
+              if (e.pointerType !== 'mouse') return;
+              var r = card.getBoundingClientRect();
+              card.style.setProperty('--cx', (e.clientX - r.left).toFixed(0) + 'px');
+              card.style.setProperty('--cy', (e.clientY - r.top).toFixed(0) + 'px');
+            }, { passive: true });
+          }
+        });
+      }
+    }
+
+    // Fakty stats bar reveal
+    var fakty = document.querySelector('section[data-screen-label="Fakty"]');
+    if (fakty && !fakty.dataset.cardsBound) {
+      var fg = fakty.firstElementChild;
+      if (fg && fg.children.length) {
+        fakty.dataset.cardsBound = '1';
+        Array.from(fg.children).forEach(function(cell, i){ markReveal(cell, i * 70); });
+      }
+    }
+
+    // Zrodla cards
+    var zrodla = document.getElementById('zrodla');
+    if (zrodla && !zrodla.dataset.cardsBound && zrodla.firstElementChild && zrodla.firstElementChild.children[1]) {
+      var zcards = Array.from(zrodla.firstElementChild.children[1].children);
+      if (zcards.length) {
+        zrodla.dataset.cardsBound = '1';
+        zcards.forEach(function(c, i){
+          c.classList.add('ns-card', 'ns-lift-card');
+          markReveal(c, i * 80);
+        });
+      }
+    }
+
+    // Dla kogo staircase cards
+    var dlakogo = document.getElementById('dla-kogo');
+    if (dlakogo && !dlakogo.dataset.cardsBound && dlakogo.firstElementChild && dlakogo.firstElementChild.children[1]) {
+      var steps = Array.from(dlakogo.firstElementChild.children[1].children);
+      if (steps.length) {
+        dlakogo.dataset.cardsBound = '1';
+        steps.forEach(function(c, i){
+          c.classList.add('ns-step-card');
+          markReveal(c, i * 90);
+        });
+      }
+    }
+
+    // Opinie dark cards
+    var opinie = document.querySelector('section[data-screen-label="Opinie"]');
+    if (opinie && !opinie.dataset.cardsBound && opinie.firstElementChild && opinie.firstElementChild.children[1]) {
+      var ocards = Array.from(opinie.firstElementChild.children[1].children);
+      if (ocards.length) {
+        opinie.dataset.cardsBound = '1';
+        ocards.forEach(function(c, i){
+          c.classList.add('ns-card', 'ns-dark-card');
+          markReveal(c, i * 90);
+        });
+      }
+    }
+
+    // FAQ cards
+    var faq = document.getElementById('faq');
+    if (faq && faq.firstElementChild && faq.firstElementChild.children[1]) {
+      Array.from(faq.firstElementChild.children[1].children).forEach(function(c, i){
+        if (!c.classList.contains('ns-faq-card')) {
+          c.classList.add('ns-faq-card');
+          markReveal(c, i * 60);
+        }
+      });
+    }
+  }
+
+  function schedule(){ setTimeout(enhance, 50); setTimeout(enhance, 350); setTimeout(enhance, 1000); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', schedule);
+  else schedule();
+  window.addEventListener('load', schedule);
+  new MutationObserver(function(){ enhance(); }).observe(document.documentElement, { childList: true, subtree: true });
+})();
 </script>
 </body>
 </html>
