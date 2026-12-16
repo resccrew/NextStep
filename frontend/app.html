@@ -20,7 +20,7 @@
   })();
 
   // Bump on every frontend change: the browser then refetches styles and scripts instead of serving stale ones.
-  window.APP_VERSION = '20261216-1';
+  window.APP_VERSION = '20261216-2';
   document.write('<link rel="stylesheet" href="styles.css?v=' + window.APP_VERSION + '" />');
 </script>
 </head>
@@ -46,7 +46,7 @@
   ['config.js', 'api.js', 'mocks.js', 'data.js'].forEach(function (f) {
     document.write('<script src="' + f + '?v=' + window.APP_VERSION + '"><\/script>');
   });
-  ['components.jsx', 'pages-auth.jsx', 'pages-app.jsx', 'pages-employer.jsx', 'app.jsx'].forEach(function (f) {
+  ['components.jsx', 'pages-auth.jsx', 'pages-app.jsx', 'pages-vacancies.jsx', 'pages-employer.jsx', 'app.jsx'].forEach(function (f) {
     document.write('<script type="text/babel" src="' + f + '?v=' + window.APP_VERSION + '"><\/script>');
   });
 </script>
