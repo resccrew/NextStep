@@ -143,3 +143,20 @@ def test_public_register_stores_name():
         format='json')
     assert resp.status_code == 201
     assert resp.json()['user']['name'] == 'Kasia Wójcik'
+
+
+def test_login_email_is_case_insensitive():
+    UserFactory(email='anna@nordwave.pl')
+    resp = APIClient().post('/api/users/login/', {'email': ' Anna@Nordwave.PL', 'password': 'testpass123'},
+                            format='json')
+    assert resp.status_code == 200
+
+
+def test_login_ambiguous_case_needs_exact_email():
+    UserFactory(email='Anna@nordwave.pl')
+    UserFactory(email='anna@nordwave.pl')
+    client = APIClient()
+    assert client.post('/api/users/login/', {'email': 'ANNA@nordwave.pl', 'password': 'testpass123'},
+                       format='json').status_code == 401
+    assert client.post('/api/users/login/', {'email': 'Anna@nordwave.pl', 'password': 'testpass123'},
+                       format='json').status_code == 200
