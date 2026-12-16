@@ -78,6 +78,7 @@ def display_name(user):
 
 
 def recruiter_payload(user):
+    from recruiting.services.company_search import effective_status
     profile = getattr(user, 'recruiter_profile', None)
     if profile is None:
         return None
@@ -86,7 +87,8 @@ def recruiter_payload(user):
         'company_name': profile.company_name,
         'email_domain': profile.email_domain,
         'email_verified': profile.email_verified,
-        'company_scrape_status': profile.company_scrape_status,
+        'company_approved': profile.company_approved,
+        'company_scrape_status': effective_status(profile),
         'has_vacancies': profile.has_vacancies(),
     }
 
