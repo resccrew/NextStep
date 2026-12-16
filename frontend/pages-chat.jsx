@@ -32,11 +32,11 @@ function ChatPage({ user, initialConvId = null, onUnreadChange, onNav, onToast }
     };
   }, []);
 
-  const reportUnread = useCallbackC((list) => {
-    if (!onUnreadChange) return;
-    const total = (list || []).reduce((sum, c) => sum + (Number(c.unread_count) || 0), 0);
+  useEffectC(() => {
+    if (loading || !onUnreadChange) return;
+    const total = conversations.reduce((sum, c) => sum + (Number(c.unread_count) || 0), 0);
     onUnreadChange(total);
-  }, [onUnreadChange]);
+  }, [conversations, loading]);
 
   const loadConversations = useCallbackC(async (silent = false) => {
     if (!silent) { setLoading(true); setLoadError(''); }
@@ -50,11 +50,10 @@ function ChatPage({ user, initialConvId = null, onUnreadChange, onNav, onToast }
     }
     const list = window.NSApi.listOf(res.data);
     setConversations(list);
-    reportUnread(list);
     if (!silent && !activeId && list.length > 0) {
       setActiveId(initialConvId && list.some((c) => c.id === initialConvId) ? initialConvId : list[0].id);
     }
-  }, [activeId, initialConvId, reportUnread]);
+  }, [activeId, initialConvId]);
 
   useEffectC(() => { loadConversations(false); }, [user && user.id]);
 
@@ -69,12 +68,8 @@ function ChatPage({ user, initialConvId = null, onUnreadChange, onNav, onToast }
     if (!convId) return;
     const res = await window.NSApi.post(`/api/chat/conversations/${convId}/read/`, {});
     if (!mountedRef.current || !res.ok) return;
-    setConversations((prev) => {
-      const next = prev.map((c) => (c.id === convId ? { ...c, unread_count: 0 } : c));
-      reportUnread(next);
-      return next;
-    });
-  }, [reportUnread]);
+    setConversations((prev) => prev.map((c) => (c.id === convId ? { ...c, unread_count: 0 } : c)));
+  }, []);
 
   const fetchMessages = useCallbackC(async (convId, afterId = 0) => {
     if (!convId) return;

@@ -424,8 +424,11 @@ function CandidateOffersPage({ user, onOpenChat, onToast, onChanged }) {
     }
     const list = window.NSApi.listOf(res.data);
     setOffers(list);
-    onChanged && onChanged(list);
-  }, [onChanged]);
+  }, []);
+
+  useEffectO(() => {
+    if (!loading) onChanged && onChanged(offers);
+  }, [offers, loading]);
 
   useEffectO(() => { load(); }, [load]);
 
@@ -436,11 +439,7 @@ function CandidateOffersPage({ user, onOpenChat, onToast, onChanged }) {
       const res = await window.NSApi.patch(`/api/recruiting/offers/${offer.id}/`, { status: 'viewed' });
       if (res.ok && res.data) {
         setSelected(res.data);
-        setOffers((prev) => {
-          const next = prev.map((x) => (x.id === offer.id ? res.data : x));
-          onChanged && onChanged(next);
-          return next;
-        });
+        setOffers((prev) => prev.map((x) => (x.id === offer.id ? res.data : x)));
       }
     }
   };
@@ -457,11 +456,7 @@ function CandidateOffersPage({ user, onOpenChat, onToast, onChanged }) {
     }
     const updated = res.data;
     setSelected(updated);
-    setOffers((prev) => {
-      const next = prev.map((x) => (x.id === updated.id ? updated : x));
-      onChanged && onChanged(next);
-      return next;
-    });
+    setOffers((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
     onToast && onToast(status === 'accepted'
       ? `Zaakceptowano ofertę od ${updated.company_name}. Możesz teraz pisać w czacie.`
       : `Odrzucono ofertę od ${updated.company_name}.`);
