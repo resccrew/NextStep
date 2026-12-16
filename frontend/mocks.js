@@ -398,10 +398,10 @@
       return ok({ id: c.id, status: c.status, is_new: !!c.is_new, created_at: c.created_at, job: jobPayload(db.jobs.find((j) => j.id === c.job_id)) });
     }
 
-    // ----- recruiting: own jobs (F18) -----
+    // ----- recruiting: own jobs (F18 — all roles) -----
     if (path === '/api/recruiting/my-jobs/') {
       const a = needAuth(); if (a.fail) return a.fail;
-      const u = a.user; const deny = recruiterOnly(u); if (deny) return deny;
+      const u = a.user;
       if (method === 'GET') {
         const list = db.jobs.filter((j) => j.posted_by === u.id).sort((x, y) => Date.parse(y.published_at) - Date.parse(x.published_at)).map(jobPayload);
         return ok({ count: list.length, next: null, previous: null, results: list });
@@ -409,7 +409,7 @@
       if (method === 'POST') {
         const e = validateJob(body, false);
         if (Object.keys(e).length) return err(400, e);
-        const company = u.recruiter.company_name || u.name;
+        const company = (u.recruiter && u.recruiter.company_name) || u.name;
         const job = makeJob(db, { ...body, tags: body.tags, source_name: 'NextStep', salary_min: Number(body.salary_min) || null, salary_max: Number(body.salary_max) || null }, company, 0, u.id);
         job.description = String(body.description).trim();
         job.location = String(body.location || '').trim() || (body.work_mode === 'remote' ? 'Zdalnie' : '');

@@ -890,3 +890,61 @@ button.card:active { transform: scale(.99); }
   display: inline-flex; align-items: center; justify-content: center;
   background: var(--mintSoft); color: var(--accent);
 }
+
+/* ============ Milestone 1: Own vacancies (F18) ============ */
+.vac-toolbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  flex-wrap: wrap; margin-bottom: 16px;
+}
+.vac-search {
+  position: relative; flex: 1; min-width: 220px; max-width: 420px;
+}
+.vac-search svg {
+  position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+  color: var(--muted); pointer-events: none;
+}
+.vac-search .input { padding-left: 36px; width: 100%; box-sizing: border-box; }
+.vac-form { gap: 16px; max-width: 780px; }
+.vac-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.vac-grid-3 { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 14px; }
+.textarea {
+  width: 100%; box-sizing: border-box; padding: 12px 14px;
+  border-radius: 12px; border: 1px solid var(--ghostLine);
+  background: var(--surface); color: var(--ink); font: inherit; line-height: 1.5;
+  resize: vertical; outline: none;
+}
+.textarea:focus { border-color: var(--accent); background: var(--panel); }
+.tag-pick { cursor: pointer; background: var(--surface); border: 1px dashed var(--dashLine); color: var(--ink2); }
+.tag-pick:hover { background: var(--mintSoft); color: var(--accent); border-color: var(--mintLine); }
+.vac-card { gap: 12px; }
+.vac-card.is-closed { opacity: .78; }
+.vac-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.vac-card-title { font-size: 17px; font-weight: 700; margin: 0; color: var(--ink); }
+.vac-status {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+  background: var(--surface2); color: var(--ink2);
+}
+.vac-status.is-active { background: var(--mintSoft); color: var(--accent); }
+.vac-meta {
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+  font-size: 13px; color: var(--muted);
+}
+.vac-meta strong { color: var(--ink); font-weight: 600; }
+.vac-desc {
+  margin: 0; font-size: 14px; color: var(--ink2); line-height: 1.5;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.vac-actions { flex-shrink: 0; flex-wrap: wrap; }
+.btn-sm { height: 34px; padding: 0 12px; font-size: 13px; }
+.btn-danger { background: var(--danger); color: #FFFFFF; border: 0; }
+.btn-danger:hover { opacity: .9; }
+.vac-del-btn:hover { color: var(--danger); border-color: var(--danger); }
+.vac-confirm {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 12px 14px; border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--danger); font-size: 13px;
+}
+@media (max-width: 720px) {
+  .vac-grid-2, .vac-grid-3 { grid-template-columns: 1fr; }
+}
