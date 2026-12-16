@@ -107,7 +107,7 @@ function App() {
   const [statuses, setJobStatus] = useJobStatuses();
 
   const [theme, setTheme] = useState(() => {
-    return user?.theme || localStorage.getItem('theme') || 'dark';
+    return user?.theme || localStorage.getItem('theme') || 'light';
   });
 
   // Keeps the local snapshot from drifting after the initial login/reload hydration;

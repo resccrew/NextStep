@@ -66,6 +66,7 @@ INSTALLED_APPS = [
     'jobs',
     'employers',
     'recruiting',
+    'chat',
 ]
 
 AUTH_USER_MODEL = 'users.User'
@@ -174,6 +175,9 @@ REST_FRAMEWORK = {
         'email_codes': os.getenv('EMAIL_CODES_THROTTLE', '30/hour'),
         # LLM-backed recruiter searches (talent search, AI catalog / job ranking)
         'talent_search': os.getenv('TALENT_SEARCH_THROTTLE', '60/hour'),
+        # sending offers (each request may target up to 50 candidates) and chat messages
+        'offers': os.getenv('OFFERS_THROTTLE', '30/hour'),
+        'chat_messages': os.getenv('CHAT_MESSAGES_THROTTLE', '120/minute'),
     },
 }
 

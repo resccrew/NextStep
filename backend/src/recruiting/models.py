@@ -94,3 +94,30 @@ class TalentSearch(models.Model):
 
     def __str__(self):
         return f'talent search {self.pk} by {self.recruiter_id}'
+
+
+class Offer(models.Model):
+    """A recruiter's proposal to one candidate. Sending it opens (or reuses) the chat
+    conversation of the pair and posts the offer as the first message there."""
+    STATUS_CHOICES = [('sent', 'Sent'), ('viewed', 'Viewed'), ('accepted', 'Accepted'), ('declined', 'Declined')]
+    ACTIVE_STATUSES = ('sent', 'viewed')
+
+    recruiter = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='sent_offers')
+    candidate = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='received_offers')
+    job = models.ForeignKey('jobs.Job', on_delete=models.SET_NULL, null=True, blank=True, related_name='offers')
+    talent_search = models.ForeignKey(TalentSearch, on_delete=models.SET_NULL, null=True, blank=True,
+                                      related_name='offers')
+    conversation = models.ForeignKey('chat.Conversation', on_delete=models.SET_NULL, null=True, blank=True,
+                                     related_name='offers')
+    title = models.CharField(max_length=200)
+    terms = models.CharField(max_length=300, blank=True)
+    text = models.TextField(max_length=5000)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='sent', db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+
+    def __str__(self):
+        return f'offer {self.pk}: {self.recruiter_id} -> {self.candidate_id} ({self.status})'

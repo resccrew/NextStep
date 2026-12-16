@@ -85,3 +85,22 @@ def test_seed_creates_recruiters_and_open_to_offers(settings, client):
     own = Job.objects.get(posted_by__email=seed_demo.RECRUITER_EMAIL)
     assert own.is_active and own.source.name == 'NextStep'
     assert Application.objects.filter(job=own, candidate__email=seed_demo.CANDIDATE_LOGIN_EMAIL).count() == 1
+    from chat.models import Message
+    from recruiting.models import Offer
+    offer = Offer.objects.get(recruiter__email=seed_demo.INDIE_RECRUITER_EMAIL)
+    assert offer.candidate.email == seed_demo.CANDIDATE_LOGIN_EMAIL and offer.status == 'sent'
+    assert Message.objects.filter(conversation=offer.conversation).count() == 1  # not re-sent on the 2nd run
+
+
+def test_seed_keeps_existing_account_with_taken_username(settings, client):
+    """A real superuser called "admin" with another e-mail must survive seeding untouched."""
+    from django.urls import reverse
+    User = get_user_model()
+    own = User.objects.create_user(username='admin', email='owner@example.com', password='own-pass-123')
+    run(settings)
+    own.refresh_from_db()
+    assert own.email == 'owner@example.com' and own.check_password('own-pass-123')
+    demo_admin = User.objects.get(email=seed_demo.ADMIN_EMAIL)
+    assert demo_admin.username != 'admin' and demo_admin.is_superuser
+    resp = client.post(reverse('login'), {'email': seed_demo.ADMIN_EMAIL, 'password': seed_demo.DEMO_PASSWORD})
+    assert resp.status_code == 200

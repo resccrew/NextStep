@@ -10,13 +10,14 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from jobs.models import Job
-from recruiting.models import Application, JobClaim, RecruiterProfile, TalentSearch
+from recruiting.models import Application, JobClaim, Offer, RecruiterProfile, TalentSearch
 from recruiting.serializers import (
-    ApplicationCreateSerializer, OwnJobSerializer, RecruiterRegisterSerializer, TalentSearchSerializer,
-    VerifyEmailSerializer,
+    ApplicationCreateSerializer, OfferCreateSerializer, OfferGenerateSerializer, OfferStatusSerializer,
+    OwnJobSerializer, RecruiterRegisterSerializer, TalentSearchSerializer, VerifyEmailSerializer,
 )
 from recruiting.services import candidates as candidate_service
-from recruiting.services import company_search, query_parser
+from recruiting.services import company_search, offer_writer, query_parser
+from recruiting.services import offers as offer_service
 from recruiting.services.jobs import can_apply_direct, job_payload, new_platform_job, owned_jobs
 from users.code_responses import check_failed_response, cooldown_response
 from users.models import EmailCode, User
@@ -340,3 +341,101 @@ class TalentSearchView(APIView):
         cards = candidate_service.rank_for_query(request.user, parsed, query, mode='ai', llm_available=llm_ok)
         return Response({'id': search.id, 'query': query, 'parsed': parsed,
                          'ai_disclaimer': candidate_service.AI_DISCLAIMER, 'count': len(cards), 'results': cards})
+
+
+def _own_context(request, job_id, talent_search_id):
+    """(job, talent_search) owned by the recruiter, or a 400 Response."""
+    job = talent_search = None
+    if job_id:
+        job = owned_jobs(request.user).filter(pk=job_id).first()
+        if job is None:
+            return None, None, Response({'job_id': ['Nie znaleziono Twojej oferty pracy.']},
+                                        status=status.HTTP_400_BAD_REQUEST)
+    if talent_search_id:
+        talent_search = TalentSearch.objects.filter(pk=talent_search_id, recruiter=request.user).first()
+        if talent_search is None:
+            return None, None, Response({'talent_search_id': ['Nie znaleziono wyszukiwania.']},
+                                        status=status.HTTP_400_BAD_REQUEST)
+    return job, talent_search, None
+
+
+class OfferGenerateView(APIView):
+    """AI draft of an offer; the template answers when the LLM cannot."""
+    permission_classes = [IsAuthenticated, IsRecruiter]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'talent_search'
+
+    def post(self, request):
+        serializer = OfferGenerateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        job, talent_search, error = _own_context(request, data.get('job_id'), data.get('talent_search_id'))
+        if error:
+            return error
+        candidate_profile = None
+        if data.get('candidate_id'):
+            # only a candidate the recruiter may contact; otherwise write a generic draft
+            candidate_profile = offer_service.reachable_candidates(request.user, [data['candidate_id']]).get(
+                data['candidate_id'])
+        ctx = offer_writer.context_for(request.user, job, talent_search, candidate_profile, data['variant'])
+        return Response({**offer_writer.generate_offer(ctx), 'ai_disclaimer': candidate_service.AI_DISCLAIMER})
+
+
+class OfferListView(APIView):
+    """Recruiter: sent offers (POST sends). Candidate: received offers."""
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'offers'
+
+    def get_throttles(self):
+        return super().get_throttles() if self.request.method == 'POST' else []
+
+    def get(self, request):
+        user = request.user
+        if user.account_type == 'recruiter':
+            offers = Offer.objects.filter(recruiter=user)
+        else:
+            offers = Offer.objects.filter(candidate=user)
+        offers = list(offers.select_related('candidate', 'recruiter__recruiter_profile', 'job')[:500])
+        revealed = {}
+        if user.account_type == 'recruiter':
+            revealed = candidate_service.revealed_candidate_ids(user, {o.candidate_id for o in offers})
+        results = [offer_service.offer_payload(o, user, revealed) for o in offers]
+        return Response({'count': len(results), 'results': results})
+
+    def post(self, request):
+        if request.user.account_type != 'recruiter':
+            return Response({'detail': 'Ta funkcja jest dostępna tylko dla rekruterów.'},
+                            status=status.HTTP_403_FORBIDDEN)
+        serializer = OfferCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        job, talent_search, error = _own_context(request, data.get('job_id'), data.get('talent_search_id'))
+        if error:
+            return error
+        sent, failed = offer_service.send_offers(
+            request.user, data['candidate_ids'], title=data['title'].strip() or 'Propozycja współpracy',
+            terms=data['terms'].strip(), text=data['text'], job=job, talent_search=talent_search)
+        revealed = candidate_service.revealed_candidate_ids(request.user, [o.candidate_id for o in sent])
+        return Response({'sent': [offer_service.offer_payload(o, request.user, revealed) for o in sent],
+                         'failed': failed}, status=status.HTTP_201_CREATED)
+
+
+class OfferDetailView(APIView):
+    """Candidate marks an offer viewed / accepted / declined. Accepting reveals the
+    candidate's identity to that recruiter; declining later hides it again."""
+    permission_classes = [IsAuthenticated]
+
+    def patch(self, request, pk):
+        offer = get_object_or_404(Offer.objects.select_related('candidate', 'recruiter__recruiter_profile', 'job'),
+                                  pk=pk, candidate=request.user)
+        serializer = OfferStatusSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        new_status = serializer.validated_data['status']
+        if new_status == 'viewed':
+            if offer.status == 'sent':
+                offer.status = 'viewed'
+        else:
+            offer.status = new_status
+        offer.save(update_fields=['status', 'updated_at'])
+        return Response(offer_service.offer_payload(offer, request.user))

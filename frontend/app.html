@@ -16,11 +16,11 @@
   (function () {
     var theme = null;
     try { theme = localStorage.getItem('theme'); } catch (e) { theme = null; }
-    document.documentElement.setAttribute('data-theme', theme || 'dark');
+    document.documentElement.setAttribute('data-theme', theme || 'light');
   })();
 
   // Bump on every frontend change: the browser then refetches styles and scripts instead of serving stale ones.
-  window.APP_VERSION = '20261216-6';
+  window.APP_VERSION = '20261216-15';
   document.write('<link rel="stylesheet" href="styles.css?v=' + window.APP_VERSION + '" />');
 </script>
 </head>

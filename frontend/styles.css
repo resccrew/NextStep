@@ -52,40 +52,42 @@
 }
 
 [data-theme="dark"] {
-  --bg: #000000;
-  --panel: #121413;
-  --surface: #1A1D1B;
-  --surface2: #262A28;
-  --raised: #2E3330;
-  --ink: #FFFFFF;
-  --ink2: #D5DBD7;
-  --muted: #A7AFA9;
-  --line: rgba(255,255,255,0.07);
-  --hair: rgba(255,255,255,0.06);
-  --ghostLine: rgba(255,255,255,0.22);
-  --dashLine: rgba(255,255,255,0.28);
-  --mintSoft: rgba(150,255,153,0.12);
-  --mintTint: rgba(150,255,153,0.07);
-  --mintLine: rgba(150,255,153,0.35);
-  --accent: #96FF99;
-  --accentFill: #96FF99;
+  --bg: #0B0D0C;
+  --panel: #141716;
+  --surface: #1B1F1E;
+  --surface2: #242927;
+  --raised: #2D3331;
+  --ink: #F2F4F3;
+  --ink2: #C8CECB;
+  --muted: #8E9692;
+  --line: rgba(255, 255, 255, 0.08);
+  --hair: rgba(255, 255, 255, 0.06);
+  --ghostLine: rgba(255, 255, 255, 0.18);
+  --dashLine: rgba(255, 255, 255, 0.24);
+  --mintSoft: rgba(124, 227, 139, 0.12);
+  --mintTint: rgba(124, 227, 139, 0.06);
+  --mintLine: rgba(124, 227, 139, 0.30);
+  --accent: #7CE38B;
+  --accentFill: #7CE38B;
   --onAccent: #0B1F12;
-  --invert: #96FF99;
+  --invert: #7CE38B;
   --onInvert: #0B1F12;
-  --segOn: #FFFFFF;
+  --segOn: #F2F4F3;
   --onSegOn: #0B0D0C;
-  --side: #121413;
-  --toggleOff: #3E4441;
-  --danger: #FF8A85;
-  --dash: #6E7872;
-  --indic: #5BD66A;
-  --overlay: rgba(0,0,0,0.65);
-  --toastUndo: #157A2E;
-  --shadow-pop: 0 12px 32px rgba(0,0,0,0.5);
+  --side: #0F1110;
+  --toggleOff: #383D3B;
+  --danger: #EB8681;
+  --dash: #6A716E;
+  --indic: #52C966;
+  --overlay: rgba(0, 0, 0, 0.68);
+  --toastUndo: #1D6E32;
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.55);
 
-  --st-sent: #7AA2F7;
-  --st-interview: #F0B954;
-  --st-rejected: #F07A75;
+  --st-saved: #8E9692;
+  --st-sent: #79A0EC;
+  --st-interview: #E6B555;
+  --st-offer: #52C966;
+  --st-rejected: #E67A75;
 
   color-scheme: dark;
 }
@@ -1443,4 +1445,449 @@ body.ns-drawer-open .mock-panel { left: 16px; right: auto; }
   .drawer-head { padding: 12px 14px; }
   .drawer-body { padding: 14px; }
   .drawer-foot { padding: 12px 14px; }
+}
+
+/* === NextStep 2D Hard-Shadow Hover System === */
+:root {
+  --hard-shadow: #0B1F12;
+  --hard-shadow-mint: #0B1F12;
+  --hard-border: #0B1F12;
+  --btn-border: #0B1F12;
+  --btn-border-soft: rgba(11, 31, 18, 0.32);
+  --row-border: rgba(11, 31, 18, 0.22);
+}
+[data-theme="dark"] {
+  --hard-shadow: #2A4F34;
+  --hard-shadow-mint: #2D7A41;
+  --hard-border: #72D982;
+  --btn-border: rgba(255, 255, 255, 0.18);
+  --btn-border-soft: rgba(255, 255, 255, 0.12);
+  --row-border: rgba(255, 255, 255, 0.10);
+}
+
+/* 1. Unified 12px/10px rounded-rect geometry + crisp 1.5px border across ALL buttons */
+.btn,
+.recs-btn,
+.feed-action-btn,
+.chat-back-btn,
+.undo-btn {
+  border-radius: 12px !important;
+  border: 1.5px solid var(--btn-border) !important;
+}
+.btn-sm,
+.stbtn,
+.vac-del-btn {
+  border-radius: 10px !important;
+  border: 1.5px solid var(--btn-border) !important;
+}
+.btn-lg {
+  border-radius: 12px !important;
+}
+.btn-danger,
+.vac-del-btn {
+  border-color: #C63632 !important;
+}
+[data-theme="dark"] .btn-primary,
+[data-theme="dark"] .btn-mint,
+[data-theme="dark"] .recs-btn {
+  border-color: #96FF99 !important;
+}
+
+.dd,
+.filter-btn,
+.sort-btn,
+.chip-on,
+.chip-off,
+.quick-chip,
+.context-select-pill {
+  border-radius: 10px !important;
+  border: 1.5px solid var(--btn-border-soft) !important;
+}
+.dd.on,
+.chip-on {
+  border-color: var(--btn-border) !important;
+}
+
+.ico,
+.icon-btn {
+  border-radius: 10px !important;
+  border: 1.5px solid var(--btn-border-soft) !important;
+}
+
+.seg {
+  border-radius: 12px !important;
+  border: 1.5px solid var(--btn-border-soft) !important;
+}
+.seg button {
+  border-radius: 9px !important;
+}
+
+.nav-item {
+  border-radius: 12px !important;
+  border: 1.5px solid transparent;
+}
+.nav-item.is-active {
+  border-color: var(--btn-border-soft);
+}
+
+/* 2. Smooth spring-like tactile transitions */
+.btn,
+.recs-btn,
+.feed-action-btn,
+.chat-back-btn,
+.undo-btn,
+.stbtn,
+.vac-del-btn,
+.dd,
+.ico,
+.icon-btn,
+.chip-on,
+.chip-off,
+.quick-chip,
+.context-select-pill,
+.sort-btn,
+.nav-item,
+.seg button {
+  transition: transform .18s cubic-bezier(.22, 1, .36, 1),
+              box-shadow .18s cubic-bezier(.22, 1, .36, 1),
+              background-color .16s ease,
+              border-color .16s ease,
+              color .16s ease;
+}
+
+/* 3. Crisp 2D hard-offset hover & press physics on ALL buttons */
+.btn:not(:disabled):hover,
+.recs-btn:not(:disabled):hover,
+.feed-action-btn:not(:disabled):hover,
+.chat-back-btn:not(:disabled):hover,
+.undo-btn:not(:disabled):hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 4px 4px 0 var(--hard-shadow) !important;
+  border-color: var(--hard-border) !important;
+}
+.btn:not(:disabled):active,
+.recs-btn:not(:disabled):active,
+.feed-action-btn:not(:disabled):active,
+.chat-back-btn:not(:disabled):active,
+.undo-btn:not(:disabled):active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--hard-shadow) !important;
+}
+
+.btn-sm:not(:disabled):hover,
+.stbtn:not(:disabled):hover,
+.vac-del-btn:not(:disabled):hover {
+  transform: translate(-1.5px, -1.5px);
+  box-shadow: 3px 3px 0 var(--hard-shadow) !important;
+}
+.btn-sm:not(:disabled):active,
+.stbtn:not(:disabled):active,
+.vac-del-btn:not(:disabled):active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--hard-shadow) !important;
+}
+
+.btn-danger:not(:disabled):hover,
+.vac-del-btn:not(:disabled):hover {
+  border-color: #C63632 !important;
+  box-shadow: 4px 4px 0 #7A1C19 !important;
+}
+
+[data-theme="dark"] .btn-primary:not(:disabled):hover,
+[data-theme="dark"] .btn-mint:not(:disabled):hover,
+[data-theme="dark"] .recs-btn:not(:disabled):hover {
+  box-shadow: 4px 4px 0 var(--hard-shadow-mint) !important;
+  border-color: var(--hard-shadow-mint) !important;
+}
+[data-theme="dark"] .btn-primary:not(:disabled):active,
+[data-theme="dark"] .btn-mint:not(:disabled):active,
+[data-theme="dark"] .recs-btn:not(:disabled):active {
+  box-shadow: 1px 1px 0 var(--hard-shadow-mint) !important;
+}
+
+.dd:not(:disabled):hover,
+.sort-btn:not(:disabled):hover,
+.chip-on:hover,
+.chip-off:hover,
+.quick-chip:hover,
+.context-select-pill:hover {
+  transform: translate(-1.5px, -1.5px);
+  box-shadow: 3px 3px 0 var(--hard-shadow) !important;
+  border-color: var(--hard-border) !important;
+}
+.dd:not(:disabled):active,
+.sort-btn:not(:disabled):active,
+.chip-on:active,
+.chip-off:active,
+.quick-chip:active,
+.context-select-pill:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--hard-shadow) !important;
+}
+
+.ico:not(:disabled):hover,
+.icon-btn:not(:disabled):hover {
+  transform: translate(-1.5px, -1.5px);
+  box-shadow: 2.5px 2.5px 0 var(--hard-shadow) !important;
+  border-color: var(--hard-border) !important;
+}
+.ico:not(:disabled):active,
+.icon-btn:not(:disabled):active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--hard-shadow) !important;
+}
+
+.nav-item:hover {
+  transform: translate(-1.5px, -1.5px);
+  box-shadow: 3px 3px 0 var(--hard-shadow) !important;
+  border-color: var(--hard-border) !important;
+}
+.nav-item:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--hard-shadow) !important;
+}
+
+.seg button:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 2px 2px 0 var(--hard-shadow) !important;
+}
+.seg button:active {
+  transform: translate(0.5px, 0.5px);
+  box-shadow: 1px 1px 0 var(--hard-shadow) !important;
+}
+
+/* 4. Unclip card list containers so 4px shadows NEVER get cut off */
+.panel:has(> .cand-row-v5),
+.panel:has(> .job),
+.panel:has(> .cand-list-item),
+.panel:has(> .claim-card),
+.panel:has(> .offer-card),
+.panel:has(> .vac-card),
+.panel:has(> .tcard) {
+  background: transparent !important;
+  overflow: visible !important;
+  gap: 10px;
+  border-radius: 0 !important;
+}
+
+/* 5. Complete 4-sided 1.5px contour + 14px radius on ALL cards across the entire app */
+.card,
+.form-card,
+.completeness-card,
+.scrape-card,
+.stub-card,
+.company-card,
+.panel > .cand-row-v5,
+.panel > .job,
+.panel > .cand-list-item > .cand-row-v5,
+.claim-card,
+.offer-card,
+.vac-card,
+.tcard,
+button.card,
+.stat-card,
+.conv-item,
+.chat-list > button,
+.chat-list > div[role="button"] {
+  border-radius: 14px !important;
+  border: 1.5px solid var(--row-border) !important;
+}
+
+/* Interactive cards: crisp full 4-sided border + 2D hard-offset hover shadow */
+.panel > .cand-row-v5,
+.panel > .job,
+.panel > .cand-list-item > .cand-row-v5,
+.claim-card,
+.offer-card,
+.vac-card,
+.tcard,
+.company-card,
+button.card,
+.stat-card,
+.conv-item,
+.chat-list > button,
+.chat-list > div[role="button"] {
+  background: var(--surface);
+  transition: transform .18s cubic-bezier(.22, 1, .36, 1),
+              box-shadow .18s cubic-bezier(.22, 1, .36, 1),
+              border-color .16s ease,
+              background-color .16s ease;
+}
+
+.cand-row-v5.is-selected {
+  background: var(--mintTint) !important;
+  border-color: var(--indic) !important;
+  box-shadow: none;
+}
+
+.cand-row-v5:hover,
+.job:hover,
+.claim-card:hover,
+.offer-card:hover,
+.vac-card:hover,
+.tcard:hover,
+.company-card:hover,
+button.card:hover,
+.stat-card:hover,
+.conv-item:hover,
+.chat-list > button:hover,
+.chat-list > div[role="button"]:hover {
+  background: var(--panel) !important;
+  transform: translate(-2px, -2px);
+  box-shadow: 4px 4px 0 var(--hard-shadow) !important;
+  border: 1.5px solid var(--hard-border) !important;
+  position: relative;
+  z-index: 2;
+}
+
+button.card:active,
+.stat-card:active,
+.conv-item:active,
+.chat-list > button:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--hard-shadow) !important;
+}
+
+[data-theme="dark"] .cand-row-v5:hover,
+[data-theme="dark"] .job:hover,
+[data-theme="dark"] .claim-card:hover,
+[data-theme="dark"] .offer-card:hover,
+[data-theme="dark"] .vac-card:hover,
+[data-theme="dark"] .tcard:hover,
+[data-theme="dark"] .company-card:hover,
+[data-theme="dark"] button.card:hover,
+[data-theme="dark"] .stat-card:hover,
+[data-theme="dark"] .conv-item:hover,
+[data-theme="dark"] .chat-list > button:hover,
+[data-theme="dark"] .chat-list > div[role="button"]:hover {
+  background: #191D1B !important;
+}
+
+.cand-row-v5.is-selected:hover {
+  background: var(--mintSoft) !important;
+  border: 1.5px solid var(--hard-border) !important;
+  box-shadow: 4px 4px 0 var(--hard-shadow) !important;
+}
+
+.modal-card {
+  border: 1.5px solid var(--btn-border) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn:not(:disabled):hover,
+  .btn:not(:disabled):active,
+  .recs-btn:not(:disabled):hover,
+  .feed-action-btn:not(:disabled):hover,
+  .dd:not(:disabled):hover,
+  .ico:not(:disabled):hover,
+  .icon-btn:not(:disabled):hover,
+  .chip-on:hover,
+  .chip-off:hover,
+  .quick-chip:hover,
+  .sort-btn:hover,
+  .nav-item:hover,
+  .seg button:hover,
+  .cand-row-v5:hover,
+  .job:hover,
+  .claim-card:hover,
+  .offer-card:hover,
+  .vac-card:hover,
+  .tcard:hover,
+  .company-card:hover,
+  button.card:hover,
+  .stat-card:hover,
+  .conv-item:hover {
+    transform: none;
+  }
+}
+
+/* 6. Drawer sidebars, job detail sidebars, popovers, onboarding cards & clickable cards */
+.drawer-side,
+.job-page-side,
+.srows,
+.cv-box,
+.ob-match-box,
+.parsed-box,
+.ai-disclaimer-bar {
+  border-radius: 14px !important;
+  border: 1.5px solid var(--row-border) !important;
+}
+
+.drawer-panel {
+  border-left: 1.5px solid var(--btn-border) !important;
+}
+
+.status-menu {
+  border: 1.5px solid var(--btn-border) !important;
+  box-shadow: 4px 4px 0 var(--hard-shadow) !important;
+}
+
+a.card,
+.card.is-clickable,
+.level-opt {
+  border-radius: 14px !important;
+  border: 1.5px solid var(--row-border) !important;
+  transition: transform .18s cubic-bezier(.22, 1, .36, 1),
+              box-shadow .18s cubic-bezier(.22, 1, .36, 1),
+              border-color .16s ease,
+              background-color .16s ease;
+}
+
+a.card:hover,
+.card.is-clickable:hover,
+.level-opt:hover {
+  background: var(--panel) !important;
+  transform: translate(-2px, -2px);
+  box-shadow: 4px 4px 0 var(--hard-shadow) !important;
+  border: 1.5px solid var(--hard-border) !important;
+}
+
+a.card:active,
+.card.is-clickable:active,
+.level-opt:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--hard-shadow) !important;
+}
+
+[data-theme="dark"] a.card:hover,
+[data-theme="dark"] .card.is-clickable:hover,
+[data-theme="dark"] .level-opt:hover {
+  background: #191D1B !important;
+}
+
+/* 7. Candidate / vacancy drawer clean spacing & refined inner edges */
+.gap-18 { gap: 18px; }
+
+.drawer-body {
+  background: var(--bg);
+}
+.drawer-head,
+.drawer-foot {
+  background: var(--panel);
+}
+.drawer-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.drawer-panel .card,
+.drawer-side,
+.job-page-side {
+  background: var(--panel) !important;
+  border-radius: 16px !important;
+  border: 1.5px solid var(--btn-border-soft) !important;
+  padding: 20px;
+}
+.drawer-panel .srows,
+.job-page-main .srows {
+  border-radius: 12px !important;
+  border: 1px solid var(--line) !important;
+  box-shadow: none !important;
+  background: var(--surface) !important;
+}
+.drawer-panel .info-rows {
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  overflow: hidden;
 }

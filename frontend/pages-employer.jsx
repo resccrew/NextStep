@@ -1638,9 +1638,6 @@ function CandidatesCatalogPage({
         title={activeJob ? `Kandydaci: ${activeJob.title}` : 'Kandydaci'}
         right={
           <div className="row gap-10" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
-            <span className="status-inline">
-              <span className="live-dot"></span>Baza NextStep · na żywo
-            </span>
             {contextJobs.length > 0 && (
               <label className="context-select-pill" title="Wybierz kontekst dopasowania kandydatów">
                 <Icon.Briefcase width={14} height={14} />
