@@ -12,3 +12,4 @@ build/
 *.sqlite3
 *.env
 celerybeat-schedule*
+backend/src/media/

@@ -1001,9 +1001,26 @@ const OFFER_STATUS_CAND = {
 
 // ============ F12: Candidate profile drawer (mirror of JobPage: prev/next, keys, skill coverage, sticky side) ============
 function CandidateProfileDrawer({
-  candidate, list = [], onSelect, onClose, onCreateOffer, onOpenChat,
+  candidate, list = [], onSelect, onClose, onCreateOffer, onOpenChat, onOpenFullProfile,
   shortlisted = false, onToggleShortlist, aiDisclaimer
 }) {
+  const [recentPosts, setRecentPosts] = useStateE([]);
+  const candId = candidate ? candidate.id : null;
+  const candAnon = candidate ? !!candidate.is_anonymous : true;
+  useEffectE(() => {
+    setRecentPosts([]);
+    if (!candId || candAnon || !window.NSApi || !window.NSApi.fetchWithAuth) return undefined;
+    let alive = true;
+    window.NSApi.fetchWithAuth(`${window.API_BASE}/api/users/posts/?user_id=${candId}`)
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data) => {
+        if (!alive) return;
+        const items = Array.isArray(data) ? data : (data.results || []);
+        setRecentPosts(items.slice(0, 3));
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [candId, candAnon]);
   const idx = candidate ? list.findIndex((c) => c.id === candidate.id) : -1;
   const prev = idx > 0 ? list[idx - 1] : null;
   const next = idx >= 0 && idx < list.length - 1 ? list[idx + 1] : null;
@@ -1109,6 +1126,9 @@ function CandidateProfileDrawer({
                   <span className="tagx" style={{ fontWeight: 600 }}>~{Number(candidate.salary).toLocaleString('pl-PL')} zł</span>
                 )}
               </div>
+              {!candidate.is_anonymous && candidate.bio && (
+                <p className="profile-bio-text" style={{ marginTop: 4 }}>{candidate.bio}</p>
+              )}
             </section>
 
             <section className="card" aria-labelledby="cand-why-h" style={{ gap: 14 }}>
@@ -1182,6 +1202,28 @@ function CandidateProfileDrawer({
                 </div>
               )}
             </section>
+
+            {!candidate.is_anonymous && recentPosts.length > 0 && (
+              <section className="card" style={{ gap: 10 }}>
+                <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                  <h3 className="h2-md">Ostatnie wpisy</h3>
+                  {onOpenFullProfile && (
+                    <button type="button" className="dd" style={{ height: 30 }}
+                      onClick={() => { onClose(); onOpenFullProfile(candidate.id); }}>
+                      Zobacz wszystkie
+                    </button>
+                  )}
+                </div>
+                <div className="col gap-8">
+                  {recentPosts.map((post) => (
+                    <div key={post.id} className="post-card">
+                      <span className="post-card-time">{relTime(post.created_at)}</span>
+                      <p className="post-card-body">{post.content}</p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
           </div>
 
           <aside className="drawer-side" aria-label="Akcje dla kandydata">
@@ -1201,6 +1243,13 @@ function CandidateProfileDrawer({
               <button type="button" className="btn btn-sec" style={{ width: '100%' }}
                 onClick={() => { onOpenChat(candidate.conversation_id); onClose(); }}>
                 <Icon.Chat />Otwórz czat
+              </button>
+            )}
+
+            {onOpenFullProfile && !candidate.is_anonymous && (
+              <button type="button" className="btn btn-sec" style={{ width: '100%' }}
+                onClick={() => { onClose(); onOpenFullProfile(candidate.id); }}>
+                <Icon.External />Otwórz pełny profil
               </button>
             )}
 
@@ -1243,11 +1292,19 @@ function CandidateProfileDrawer({
 
         <div className="drawer-foot">
           <button type="button" className="btn btn-ghost" onClick={onClose}>Zamknij</button>
-          {onCreateOffer && (
-            <button type="button" className="btn btn-primary" onClick={() => { onCreateOffer([candidate]); onClose(); }}>
-              <Icon.Send />Utwórz ofertę dla kandydata
-            </button>
-          )}
+          <div className="row gap-8">
+            {onOpenFullProfile && !candidate.is_anonymous && (
+              <button type="button" className="btn btn-sec"
+                onClick={() => { onClose(); onOpenFullProfile(candidate.id); }}>
+                <Icon.External />Otwórz pełny profil
+              </button>
+            )}
+            {onCreateOffer && (
+              <button type="button" className="btn btn-primary" onClick={() => { onCreateOffer([candidate]); onClose(); }}>
+                <Icon.Send />Utwórz ofertę dla kandydata
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>
@@ -1294,7 +1351,7 @@ function readLocalIds(key) {
 }
 
 function CandidatesCatalogPage({
-  user, initialJob = null, initialMode = 'ai', onBack, onToast, onCreateOffer, onOpenChat
+  user, initialJob = null, initialMode = 'ai', onBack, onToast, onCreateOffer, onOpenChat, onOpenFullProfile
 }) {
   const shortlistKey = `ns_cand_shortlist_${(user && user.id) || 'anon'}`;
   const hiddenKey = `ns_cand_hidden_${(user && user.id) || 'anon'}`;
@@ -2110,6 +2167,7 @@ function CandidatesCatalogPage({
         onClose={() => setActiveCand(null)}
         onCreateOffer={sendOfferFor}
         onOpenChat={onOpenChat}
+        onOpenFullProfile={onOpenFullProfile}
         shortlisted={!!(activeCand && shortlistIds.includes(activeCand.id))}
         onToggleShortlist={toggleShortlist}
         aiDisclaimer={aiDisclaimer}
@@ -2123,7 +2181,7 @@ function TalentSearchPage(props) {
   return <CandidatesCatalogPage {...props} initialMode="ai" />;
 }
 
-function JobCandidatesPage({ job, onBack, onToast, onCreateOffer, onOpenChat, user }) {
+function JobCandidatesPage({ job, onBack, onToast, onCreateOffer, onOpenChat, onOpenFullProfile, user }) {
   return (
     <CandidatesCatalogPage
       user={user}
@@ -2133,6 +2191,7 @@ function JobCandidatesPage({ job, onBack, onToast, onCreateOffer, onOpenChat, us
       onToast={onToast}
       onCreateOffer={onCreateOffer}
       onOpenChat={onOpenChat}
+      onOpenFullProfile={onOpenFullProfile}
     />
   );
 }

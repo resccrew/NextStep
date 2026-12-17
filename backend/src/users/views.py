@@ -14,13 +14,14 @@ from rest_framework.throttling import ScopedRateThrottle
 
 from users.code_responses import check_failed_response, invalid_code
 from users.pagination import SavedVacancyPagination
-from users.models import EmailCode, SearchPreference, UserProfile
+from users.models import EmailCode, ProfilePost, SearchPreference, UserProfile
 from users.services import email_codes
 from users.services.accounts import unique_username
 from .serializers import (
-    OnboardingSerializer, RegisterSerializer, CustomTokenObtainPairSerializer,
-    CVSerializer, SavedVacancySerializer, SearchPreferenceSerializer, SettingsSerializer, ChangePasswordSerializer,
-    PasswordResetConfirmSerializer, PasswordResetRequestSerializer, build_user_payload
+    AvatarUploadSerializer, CoverUploadSerializer, OnboardingSerializer, ProfilePostSerializer, RegisterSerializer,
+    CustomTokenObtainPairSerializer, CVSerializer, SavedVacancySerializer, SearchPreferenceSerializer,
+    SettingsSerializer, ChangePasswordSerializer, PasswordResetConfirmSerializer,
+    PasswordResetRequestSerializer, build_user_payload, display_name, resolve_avatar_url, resolve_cover_url,
 )
 
 load_dotenv()
@@ -33,7 +34,7 @@ class MeView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        return Response(build_user_payload(request.user))
+        return Response(build_user_payload(request.user, request))
 
 class GoogleLoginView(APIView):
     permission_classes = [AllowAny]
@@ -64,7 +65,7 @@ class GoogleLoginView(APIView):
             return Response({
                 'refresh': str(refresh),
                 'access': str(refresh.access_token),
-                'user': build_user_payload(user),
+                'user': build_user_payload(user, request),
             }, status=status.HTTP_200_OK)
 
         except ValueError:
@@ -114,7 +115,7 @@ class RegisterView(generics.CreateAPIView):
         return Response({
             'refresh': str(refresh),
             'access': str(refresh.access_token),
-            'user': build_user_payload(user),
+            'user': build_user_payload(user, request),
         }, status=status.HTTP_201_CREATED)
 
 class ChangePasswordView(APIView):
@@ -213,3 +214,119 @@ class PasswordResetConfirmView(APIView):
         user.set_password(data['new_password'])
         user.save(update_fields=['password'])
         return Response({'detail': 'Hasło zostało zmienione.'})
+
+
+class AvatarView(APIView):
+    """Upload or remove the authenticated user's avatar image."""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        serializer = AvatarUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        profile, _ = UserProfile.objects.get_or_create(user=request.user)
+        if profile.avatar:
+            profile.avatar.delete(save=False)
+        profile.avatar = serializer.validated_data['avatar']
+        profile.save(update_fields=['avatar', 'updated_at'])
+        return Response({'avatar_url': resolve_avatar_url(request.user, request)}, status=status.HTTP_200_OK)
+
+    def delete(self, request):
+        profile, _ = UserProfile.objects.get_or_create(user=request.user)
+        if profile.avatar:
+            profile.avatar.delete(save=False)
+            profile.avatar = None
+            profile.save(update_fields=['avatar', 'updated_at'])
+        return Response({'avatar_url': None}, status=status.HTTP_200_OK)
+
+
+class CoverView(APIView):
+    """Upload or remove the authenticated user's profile cover background image."""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        serializer = CoverUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        profile, _ = UserProfile.objects.get_or_create(user=request.user)
+        if profile.cover:
+            profile.cover.delete(save=False)
+        profile.cover = serializer.validated_data['cover']
+        profile.save(update_fields=['cover', 'updated_at'])
+        return Response({'cover_url': resolve_cover_url(request.user, request)}, status=status.HTTP_200_OK)
+
+    def delete(self, request):
+        profile, _ = UserProfile.objects.get_or_create(user=request.user)
+        if profile.cover:
+            profile.cover.delete(save=False)
+            profile.cover = None
+            profile.save(update_fields=['cover', 'updated_at'])
+        return Response({'cover_url': None}, status=status.HTTP_200_OK)
+
+
+class ProfilePostListCreateView(generics.ListCreateAPIView):
+    """List posts for a user (?user_id=<id>, defaults to self) or publish a new post."""
+    serializer_class = ProfilePostSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        user_id = self.request.query_params.get('user_id')
+        qs = ProfilePost.objects.select_related('author', 'author__profile')
+        if user_id:
+            try:
+                return qs.filter(author_id=int(user_id))
+            except (TypeError, ValueError):
+                return qs.none()
+        return qs.filter(author=self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(author=self.request.user)
+
+
+class ProfilePostDetailView(generics.RetrieveUpdateDestroyAPIView):
+    """Retrieve any post, or edit/delete only your own post."""
+    serializer_class = ProfilePostSerializer
+    permission_classes = [IsAuthenticated]
+    queryset = ProfilePost.objects.select_related('author', 'author__profile')
+
+    def update(self, request, *args, **kwargs):
+        instance = self.get_object()
+        if instance.author_id != request.user.id:
+            return Response({'detail': 'Możesz edytować tylko własne posty.'}, status=status.HTTP_403_FORBIDDEN)
+        return super().update(request, *args, **kwargs)
+
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        if instance.author_id != request.user.id:
+            return Response({'detail': 'Możesz usuwać tylko własne posty.'}, status=status.HTTP_403_FORBIDDEN)
+        return super().destroy(request, *args, **kwargs)
+
+
+class PublicProfileView(APIView):
+    """Open user profile visible to any authenticated platform participant:
+    skills, role, experience, bio, CV summary/text, and recent posts."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, user_id):
+        target = User.objects.filter(pk=user_id, is_active=True).select_related('profile').first()
+        if target is None:
+            return Response({'detail': 'Nie znaleziono profilu użytkownika.'}, status=status.HTTP_404_NOT_FOUND)
+        profile = getattr(target, 'profile', None)
+        posts_qs = ProfilePost.objects.filter(author=target).select_related('author', 'author__profile')
+        posts_count = posts_qs.count()
+        posts = ProfilePostSerializer(posts_qs[:20], many=True, context={'request': request}).data
+        return Response({
+            'id': target.id,
+            'username': target.username,
+            'name': display_name(target),
+            'account_type': target.account_type,
+            'avatar_url': resolve_avatar_url(target, request),
+            'cover_url': resolve_cover_url(target, request),
+            'bio': profile.bio if profile else '',
+            'role': profile.role if profile else '',
+            'experience': profile.experience if profile else '',
+            'skills': profile.skills if profile else [],
+            'formats': profile.formats if profile else [],
+            'cv_text': (profile.cv_text or '') if profile else '',
+            'posts_count': posts_count,
+            'posts': posts,
+            'is_me': target.id == request.user.id,
+        })

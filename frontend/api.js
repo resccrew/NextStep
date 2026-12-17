@@ -73,7 +73,8 @@
   async function fetchWithAuth(input, options = {}) {
     const build = () => {
       const token = getAccess();
-      const headers = { ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(options.headers || {}) };
+      const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
+      const headers = { ...(options.body !== undefined && !isFormData ? { 'Content-Type': 'application/json' } : {}), ...(options.headers || {}) };
       if (token) headers.Authorization = `Bearer ${token}`;
       return { ...options, headers };
     };

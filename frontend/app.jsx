@@ -10,7 +10,7 @@ const routeBase = (route) => String(route || '').split('/')[0];
 // 'recruiter' is the new contract; 'employer' is the legacy employer account (back-compat).
 const isRecruiterType = (u) => !!u && ['recruiter', 'employer'].includes(u.account_type);
 const CANDIDATE_ROUTES = ['home', 'search', 'saved', 'invitations', 'my-jobs', 'chat', 'profile', 'settings'];
-const RECRUITER_ROUTES = ['candidates', 'company-jobs', 'jobs', 'company', 'my-jobs', 'talent-search', 'offers', 'chat', 'settings'];
+const RECRUITER_ROUTES = ['candidates', 'company-jobs', 'jobs', 'company', 'my-jobs', 'talent-search', 'offers', 'chat', 'profile', 'settings'];
 const defaultRouteFor = (u) => {
   if (!u) return 'search';
   if (u.account_type === 'employer') return 'jobs';
@@ -814,7 +814,8 @@ function App() {
         : <JobCandidatesPage user={user} job={candidateJob} onToast={showToast}
             onBack={() => { setCandidateJob(null); window.scrollTo(0, 0); }}
             onCreateOffer={(ctx) => { setOfferDraftCtx(ctx); goRecruiter('offers'); }}
-            onOpenChat={(convId) => { setActiveConvId(convId); goRecruiter('chat'); }} />;
+            onOpenChat={(convId) => { setActiveConvId(convId); goRecruiter('chat'); }}
+            onOpenFullProfile={(id) => { setCandidateJob(null); goRecruiter(`profile/${id}`); }} />;
     } else if (page === 'company' && isLegacyEmployer) {
       employerContent = <CompanyProfilePage company={employerProfile} loading={employerLoading}
         fetchWithAuth={fetchWithAuth} onCreated={setEmployerProfile} onToast={showToast} />;
@@ -829,7 +830,8 @@ function App() {
     } else if (page === 'candidates' || page === 'talent-search') {
       employerContent = <CandidatesCatalogPage user={user} initialMode="ai" onToast={showToast}
         onCreateOffer={(ctx) => { setOfferDraftCtx(ctx); goRecruiter('offers'); }}
-        onOpenChat={(convId) => { setActiveConvId(convId); goRecruiter('chat'); }} />;
+        onOpenChat={(convId) => { setActiveConvId(convId); goRecruiter('chat'); }}
+        onOpenFullProfile={(id) => goRecruiter(`profile/${id}`)} />;
     } else if (page === 'offers') {
       employerContent = <RecruiterOffersPage user={user} draftCtx={offerDraftCtx}
         onClearDraft={() => setOfferDraftCtx(null)}
@@ -838,6 +840,11 @@ function App() {
     } else if (page === 'chat') {
       employerContent = <ChatPage user={user} initialConvId={activeConvId}
         onUnreadChange={setUnreadMessages} onNav={goRecruiter} onToast={showToast} />;
+    } else if (/^profile\/\d+$/.test(page)) {
+      const targetId = Number(page.split('/')[1]);
+      employerContent = <PublicProfilePage userId={targetId}
+        onBack={() => goRecruiter(defaultRouteFor(user))}
+        fetchWithAuth={fetchWithAuth} onToast={showToast} />;
     } else if (isCompanyRecruiter) {
       employerContent = typeof RecruiterCompanyJobsPage !== 'undefined'
         ? <RecruiterCompanyJobsPage user={user} onToast={showToast} onNav={goRecruiter}
@@ -899,8 +906,18 @@ function App() {
       profile={profile}
       jobs={jobs}
       onSave={(p) => { setProfile(prev => ({ ...prev, ...p })); refreshJobs(); }}
+      onUserPatch={handleUserPatch}
       onToast={showToast}
       fetchWithAuth={fetchWithAuth}
+    />;
+  } else if (/^profile\/\d+$/.test(page)) {
+    const targetId = Number(page.split('/')[1]);
+    content = <PublicProfilePage
+      userId={targetId}
+      onBack={() => goPage('profile')}
+      onEditOwn={() => goPage('profile')}
+      fetchWithAuth={fetchWithAuth}
+      onToast={showToast}
     />;
   } else if (page === 'saved') {
     content = <SavedPage

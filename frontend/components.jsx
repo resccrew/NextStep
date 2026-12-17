@@ -38,7 +38,9 @@ const Icon = {
   Users: (p) => <svg width="16" height="16" {...svgBase} {...p}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>,
   Star: ({ filled, ...p }) => <svg width="14" height="14" {...svgBase} fill={filled ? 'currentColor' : 'none'} {...p}><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" /></svg>,
   ChevronLeft: (p) => <svg width="14" height="14" {...svgBase} {...p}><path d="m15 18-6-6 6-6" /></svg>,
-  ChevronRight: (p) => <svg width="14" height="14" {...svgBase} {...p}><path d="m9 18 6-6-6-6" /></svg>
+  ChevronRight: (p) => <svg width="14" height="14" {...svgBase} {...p}><path d="m9 18 6-6-6-6" /></svg>,
+  Camera: (p) => <svg width="15" height="15" {...svgBase} {...p}><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z" /><circle cx="12" cy="13" r="3" /></svg>,
+  FileText: (p) => <svg width="15" height="15" {...svgBase} {...p}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /><path d="M16 13H8M16 17H8M10 9H8" /></svg>
 };
 
 // ============ Status helpers (DESIGN.md §2 — application status colors, lighter tints on dark) ============
@@ -131,8 +133,24 @@ function Logo({ size = 28, dark = false }) {
 }
 
 // ============ Avatar ============
-function Avatar({ name = 'AB', size = 36 }) {
+function resolveMediaUrl(url) {
+  if (!url) return '';
+  if (/^https?:|^data:|^blob:/.test(url)) return url;
+  return `${window.API_BASE || ''}${url.startsWith('/') ? '' : '/'}${url}`;
+}
+
+function Avatar({ name = 'AB', size = 36, avatarUrl = null }) {
+  const [broken, setBroken] = useState(false);
+  useEffect(() => { setBroken(false); }, [avatarUrl]);
   const initials = (name || '?').split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase();
+  const src = resolveMediaUrl(avatarUrl);
+  if (src && !broken) {
+    return (
+      <span className="avatar avatar-img" style={{ width: size, height: size }}>
+        <img src={src} alt={name} onError={() => setBroken(true)} />
+      </span>
+    );
+  }
   return <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.36 }}>{initials}</span>;
 }
 
@@ -158,7 +176,7 @@ function CandidateAvatar({ candidate, name, id, avatarUrl, isAnonymous, size = 4
   const c = candidate || {};
   const anon = isAnonymous !== undefined ? !!isAnonymous : !!c.is_anonymous;
   const displayName = name || c.display_name || c.name || 'Kandydat';
-  const url = avatarUrl !== undefined ? avatarUrl : (c.avatar_url || '');
+  const url = resolveMediaUrl(avatarUrl !== undefined ? avatarUrl : (c.avatar_url || ''));
   const variant = c.avatar_variant || null;
   const seed = hashSeed(id || c.id || c.candidate_id || displayName);
 
@@ -342,7 +360,7 @@ function SidebarShell({ children }) {
 function UserRow({ user }) {
   return (
     <div className="sidebar-user">
-      <Avatar name={initialsOf(user)} size={32} />
+      <Avatar name={initialsOf(user)} size={32} avatarUrl={user.avatar_url} />
       <div className="who">
         <span className="name">{user.name || user.username || 'Użytkownik'}</span>
         <span className="email">{user.email}</span>
