@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
-from users.models import SavedVacancy, SearchPreference, User, UserProfile
+from users.models import ProfilePost, SavedVacancy, SearchPreference, User, UserProfile
 
 # Recruiters register only through /api/recruiting/register/ (domain check + e-mail code).
 PUBLIC_ACCOUNT_TYPES = [(k, v) for k, v in User.ACCOUNT_TYPES if k != 'recruiter']
@@ -55,10 +55,11 @@ def _validate_string_list(value, field_name):
 
 class OnboardingSerializer(serializers.ModelSerializer):
     role = serializers.CharField(max_length=MAX_ROLE_LENGTH, required=False, allow_blank=True, allow_null=True)
+    bio = serializers.CharField(max_length=600, required=False, allow_blank=True, default='')
 
     class Meta:
         model = UserProfile
-        fields = ['role', 'experience', 'skills', 'formats', 'salary']
+        fields = ['role', 'experience', 'skills', 'formats', 'salary', 'bio']
 
     def validate_skills(self, value):
         return _validate_string_list(value, 'skills')
@@ -77,6 +78,28 @@ def display_name(user):
     return f"{user.first_name} {user.last_name}".strip() or user.username
 
 
+def resolve_avatar_url(user, request=None):
+    profile = getattr(user, 'profile', None)
+    if not profile or not profile.avatar:
+        return None
+    try:
+        url = profile.avatar.url
+    except ValueError:
+        return None
+    return request.build_absolute_uri(url) if request is not None else url
+
+
+def resolve_cover_url(user, request=None):
+    profile = getattr(user, 'profile', None)
+    if not profile or not profile.cover:
+        return None
+    try:
+        url = profile.cover.url
+    except ValueError:
+        return None
+    return request.build_absolute_uri(url) if request is not None else url
+
+
 def recruiter_payload(user):
     from recruiting.services.company_search import effective_status
     profile = getattr(user, 'recruiter_profile', None)
@@ -93,7 +116,7 @@ def recruiter_payload(user):
     }
 
 
-def build_user_payload(user):
+def build_user_payload(user, request=None):
     """Full, always-fresh user snapshot: login and /me/ return this same shape so the
     frontend never has to fall back to a stale localStorage copy for theme/search/saves."""
     profile = getattr(user, 'profile', None)
@@ -105,6 +128,9 @@ def build_user_payload(user):
         'username': user.username,
         'email': user.email,
         'name': display_name(user),
+        'avatar_url': resolve_avatar_url(user, request),
+        'cover_url': resolve_cover_url(user, request),
+        'bio': profile.bio if profile else '',
         'onboarding_done': user.onboarding_done,
         'account_type': user.account_type,
         'visible_to_employers': profile.visible_to_employers if profile else False,
@@ -128,7 +154,7 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
 
     def validate(self, attrs):
         data = super().validate(attrs)
-        data['user'] = build_user_payload(self.user)
+        data['user'] = build_user_payload(self.user, self.context.get('request'))
         return data
 
 class CVSerializer(serializers.ModelSerializer):
@@ -151,3 +177,88 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
     code = serializers.CharField(max_length=6)
     new_password = serializers.CharField(
         min_length=8, error_messages={'min_length': 'Hasło musi mieć co najmniej 8 znaków.'})
+
+
+MAX_AVATAR_BYTES = 3 * 1024 * 1024  # 3 MB
+ALLOWED_AVATAR_EXTENSIONS = {'.png', '.jpg', '.jpeg', '.webp'}
+
+
+def _is_valid_image_header(head):
+    if head.startswith(b'\x89PNG\r\n\x1a\n'):
+        return True
+    if head.startswith(b'\xff\xd8\xff'):
+        return True
+    if len(head) >= 12 and head[:4] == b'RIFF' and head[8:12] == b'WEBP':
+        return True
+    return False
+
+
+class AvatarUploadSerializer(serializers.Serializer):
+    avatar = serializers.FileField()
+
+    def validate_avatar(self, file):
+        return _validate_image_file(file, MAX_AVATAR_BYTES, '3 MB')
+
+
+MAX_COVER_BYTES = 5 * 1024 * 1024  # 5 MB
+
+
+def _validate_image_file(file, max_bytes, max_label):
+    if file.size > max_bytes:
+        raise serializers.ValidationError(f'Plik jest za duży (maksymalnie {max_label}).')
+    import os
+    ext = os.path.splitext(file.name or '')[1].lower()
+    if ext not in ALLOWED_AVATAR_EXTENSIONS:
+        raise serializers.ValidationError('Obsługiwane formaty: PNG, JPG, WEBP.')
+    pos = file.tell() if hasattr(file, 'tell') else 0
+    head = file.read(16)
+    if hasattr(file, 'seek'):
+        file.seek(pos)
+    if not _is_valid_image_header(head):
+        raise serializers.ValidationError('Nieprawidłowy plik graficzny.')
+    return file
+
+
+class CoverUploadSerializer(serializers.Serializer):
+    cover = serializers.FileField()
+
+    def validate_cover(self, file):
+        return _validate_image_file(file, MAX_COVER_BYTES, '5 MB')
+
+
+class ProfilePostSerializer(serializers.ModelSerializer):
+    author_id = serializers.IntegerField(source='author.id', read_only=True)
+    author_name = serializers.SerializerMethodField()
+    author_avatar_url = serializers.SerializerMethodField()
+    author_role = serializers.SerializerMethodField()
+    is_owner = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ProfilePost
+        fields = [
+            'id', 'author_id', 'author_name', 'author_avatar_url',
+            'author_role', 'content', 'created_at', 'updated_at', 'is_owner',
+        ]
+        read_only_fields = ['id', 'created_at', 'updated_at']
+
+    def validate_content(self, value):
+        cleaned = (value or '').strip()
+        if not cleaned:
+            raise serializers.ValidationError('Treść posta nie może być pusta.')
+        if len(cleaned) > 1000:
+            raise serializers.ValidationError('Post może mieć maksymalnie 1000 znaków.')
+        return cleaned
+
+    def get_author_name(self, obj):
+        return display_name(obj.author)
+
+    def get_author_avatar_url(self, obj):
+        return resolve_avatar_url(obj.author, self.context.get('request'))
+
+    def get_author_role(self, obj):
+        profile = getattr(obj.author, 'profile', None)
+        return (profile.role or '') if profile else ''
+
+    def get_is_owner(self, obj):
+        req = self.context.get('request')
+        return bool(req and req.user.is_authenticated and req.user.id == obj.author_id)

@@ -9,6 +9,7 @@ from rest_framework.views import APIView
 from chat.models import Conversation, Message
 from chat.services import mark_read, message_payload, post_message
 from recruiting.models import Offer
+from users.serializers import resolve_avatar_url
 from recruiting.services.candidates import candidate_label, revealed_candidate_ids
 from recruiting.services.offers import recruiter_display
 
@@ -55,6 +56,8 @@ class ConversationListView(APIView):
             is_recruiter_view = c.recruiter_id == user.id
             peer_revealed = c.candidate_id in revealed
             display = recruiter_display(c.recruiter)
+            peer = c.candidate if is_recruiter_view else c.recruiter
+            peer_avatar = resolve_avatar_url(peer, request) if (not is_recruiter_view or peer_revealed) else None
             results.append({
                 'id': c.id,
                 'recruiter_id': c.recruiter_id,
@@ -62,7 +65,7 @@ class ConversationListView(APIView):
                 'peer_name': candidate_label(c.candidate, peer_revealed) if is_recruiter_view
                 else display['recruiter_name'],
                 'peer_is_anonymous': is_recruiter_view and not peer_revealed,
-                'peer_avatar_url': None,
+                'peer_avatar_url': peer_avatar,
                 'peer_avatar_variant': None,
                 'company_name': display['company_name'],
                 'offer_title': offer_titles.get(c.id, ''),

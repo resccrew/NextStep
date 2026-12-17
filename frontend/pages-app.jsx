@@ -635,19 +635,260 @@ function SearchPage({ user, userId, profile, jobs = [], onOpenJob, savedIds, onS
 const LEVEL_SHORT = { junior: 'Junior', middle: 'Mid', senior: 'Senior', lead: 'Lead' };
 const FORMAT_SHORT = { remote: 'Zdalnie', hybrid: 'Hybrydowo', office: 'Biuro', relocation: 'Relokacja' };
 
-function ProfilePage({ user, profile, jobs = [], onSave, fetchWithAuth, onToast }) {
+function ProfilePostsPanel({ posts = [], loading = false, canPost = false, onPublish, onDelete, publishing = false, onClose }) {
+  const [draft, setDraft] = useStateH('');
+  const maxLen = 1000;
+  const trimmed = draft.trim();
+  const isOver = draft.length > maxLen;
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!trimmed || isOver || publishing) return;
+    const ok = await onPublish(trimmed);
+    if (ok) setDraft('');
+  };
+
+  return (
+    <aside className="profile-posts-aside" aria-label="Ostatnie wpisy">
+      <div className="profile-posts-head">
+        <h2>
+          <Icon.Chat width={15} height={15} />
+          Ostatnie wpisy
+          <span className="profile-posts-count">{posts.length}</span>
+        </h2>
+        {onClose && (
+          <button type="button" className="post-del-btn" aria-label="Ukryj panel wpisów" title="Ukryj panel wpisów" onClick={onClose}>
+            <Icon.X width={14} height={14} />
+          </button>
+        )}
+      </div>
+
+      {canPost && (
+        <form className="post-composer" onSubmit={submit}>
+          <label htmlFor="post-draft" className="sr">Nowy wpis</label>
+          <textarea
+            id="post-draft"
+            placeholder="Co nowego? Podziel się myślą, projektem lub krótką notatką…"
+            value={draft}
+            onChange={e => setDraft(e.target.value)}
+            onKeyDown={e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') submit(e); }}
+            maxLength={maxLen + 50}
+          />
+          <div className="post-composer-foot">
+            <span className={`post-char-count ${isOver ? 'is-over' : ''}`}>{draft.length} / {maxLen}</span>
+            <button type="submit" className="btn btn-primary" style={{ height: 32, padding: '0 12px', fontSize: 13 }}
+              disabled={!trimmed || isOver || publishing}>
+              <Icon.Send width={13} height={13} />
+              {publishing ? 'Publikuję…' : 'Opublikuj'}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {loading ? (
+        <p className="hint" style={{ margin: '8px 0' }}>Wczytywanie wpisów…</p>
+      ) : posts.length === 0 ? (
+        <p className="hint" style={{ margin: '4px 0', lineHeight: 1.5 }}>
+          {canPost
+            ? 'Brak wpisów. Napisz pierwszy post — będzie widoczny na Twoim publicznym profilu.'
+            : 'Ten użytkownik nie opublikował jeszcze żadnych wpisów.'}
+        </p>
+      ) : (
+        <div className="post-list">
+          {posts.map(post => (
+            <article key={post.id} className="post-card">
+              <div className="post-card-head">
+                <Avatar name={post.author_name || '?'} size={28} avatarUrl={post.author_avatar_url} />
+                <div className="post-card-meta">
+                  <span className="post-card-author">{post.author_name}</span>
+                  <span className="post-card-time">{relTime(post.created_at)}</span>
+                </div>
+                {post.is_owner && onDelete && (
+                  <button type="button" className="post-del-btn" aria-label="Usuń wpis" title="Usuń wpis"
+                    onClick={() => onDelete(post.id)}>
+                    <Icon.Trash width={13} height={13} />
+                  </button>
+                )}
+              </div>
+              <p className="post-card-body">{post.content}</p>
+            </article>
+          ))}
+        </div>
+      )}
+    </aside>
+  );
+}
+
+function PublicProfileContent({
+  name, username, role, experience, bio, avatarUrl, coverUrl, skills = [], formats = [], salary = 0,
+  cvText = '', postsCount = 0, isMe = false, onToggleFeed
+}) {
+  const formatText = formats.length > 0 ? formats.map(f => FORMAT_SHORT[f] || f).join(', ') : 'Nie określono';
+  const wordCount = cvText ? cvText.trim().split(/\s+/).filter(Boolean).length : 0;
+  const resolvedCover = coverUrl ? resolveMediaUrl(coverUrl) : '';
+
+  return (
+    <div className="profile-main">
+      <section className="profile-banner-card" aria-label="Wizytówka profilu">
+        <div className="profile-cover">
+          {resolvedCover ? (
+            <img className="profile-cover-img" src={resolvedCover} alt="" />
+          ) : (
+            <svg className="profile-cover-art" viewBox="0 0 960 140" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <defs>
+                <pattern id="ns-prof-grid" width="28" height="28" patternUnits="userSpaceOnUse">
+                  <path d="M 28 0 L 0 0 0 28" fill="none" stroke="currentColor" strokeOpacity="0.07" strokeWidth="1" />
+                </pattern>
+              </defs>
+              <rect width="960" height="140" fill="url(#ns-prof-grid)" />
+              {/* Bauhaus geometric composition (NextStep brand palette) */}
+              <rect x="260" y="18" width="54" height="54" rx="10" className="bh-mint" />
+              <circle cx="348" cy="45" r="27" className="bh-ink" />
+              <path d="M 386 18 L 440 18 A 54 54 0 0 1 386 72 Z" className="bh-green" />
+              <rect x="462" y="42" width="84" height="28" rx="14" className="bh-outline" />
+              <circle cx="584" cy="94" r="36" className="bh-mint-soft" />
+              <rect x="610" y="16" width="44" height="44" rx="6" transform="rotate(14 632 38)" className="bh-green-soft" />
+              <rect x="690" y="64" width="68" height="68" rx="12" className="bh-outline" />
+              <circle cx="724" cy="98" r="14" className="bh-green" />
+              <path d="M 792 140 A 56 56 0 0 1 904 140 Z" className="bh-mint" />
+              <rect x="164" y="86" width="38" height="38" rx="8" className="bh-outline" />
+              <circle cx="222" cy="105" r="10" className="bh-green" />
+            </svg>
+          )}
+          <span className="profile-cover-badge">
+            <span className="dot" style={{ background: 'var(--indic)' }}></span>
+            {role ? `${role}` : 'Profil NextStep'}
+          </span>
+        </div>
+        <div className="profile-banner-body">
+          <div className="profile-banner-head">
+            <span className="profile-banner-avatar">
+              <Avatar name={name || username || '?'} size={100} avatarUrl={avatarUrl} />
+            </span>
+          </div>
+
+          <div className="profile-banner-identity">
+            <h2 className="profile-banner-name">{name || username || 'Użytkownik'}</h2>
+            <div className="profile-banner-sub">
+              {role && <strong>{role}</strong>}
+              {experience && <span className="chip-off">{LEVEL_SHORT[experience] || experience}</span>}
+              {username && <span className="profile-banner-handle">@{username}</span>}
+            </div>
+          </div>
+
+          <p className="profile-banner-bio">
+            {bio || (isMe
+              ? 'Dodaj krótkie bio w edycji profilu — opisz czym się zajmujesz, jakie technologie lubisz i jakich wyzwań szukasz.'
+              : 'Ten użytkownik nie dodał jeszcze opisu „O mnie”.')}
+          </p>
+        </div>
+      </section>
+
+      <section className="profile-stats-grid" aria-label="Podsumowanie profilu">
+        <div className="profile-stat-tile">
+          <span className="profile-stat-label">Poziom</span>
+          <span className="profile-stat-val">{experience ? (LEVEL_SHORT[experience] || experience) : '—'}</span>
+        </div>
+        <div className="profile-stat-tile">
+          <span className="profile-stat-label">Umiejętności</span>
+          <span className="profile-stat-val">{skills.length}</span>
+        </div>
+        <div className="profile-stat-tile">
+          <span className="profile-stat-label">Tryb pracy</span>
+          <span className="profile-stat-val" title={formatText}>{formatText}</span>
+        </div>
+        <div className="profile-stat-tile" style={{ cursor: onToggleFeed ? 'pointer' : 'default' }} onClick={onToggleFeed}>
+          <span className="profile-stat-label">Wpisy</span>
+          <span className="profile-stat-val">{postsCount}</span>
+        </div>
+      </section>
+
+      <section className="profile-section-card" aria-label="Umiejętności i preferencje">
+        <div className="sec-head" style={{ marginBottom: 0 }}>
+          <h3 className="h2-lg">Stack technologiczny i umiejętności</h3>
+          <span className="hint" style={{ fontSize: 13 }}>{skills.length} {plural(skills.length, 'umiejętność', 'umiejętności', 'umiejętności')}</span>
+        </div>
+        {skills.length > 0 ? (
+          <div className="profile-skill-grid">
+            {skills.map(s => <span key={s} className="profile-skill-pill">{s}</span>)}
+          </div>
+        ) : (
+          <p className="hint" style={{ margin: 0 }}>Brak dodanych umiejętności.</p>
+        )}
+        {(formats.length > 0 || salary > 0) && (
+          <div className="row gap-8" style={{ flexWrap: 'wrap', paddingTop: 10, borderTop: '1px solid var(--hair)' }}>
+            {formats.map(f => <span key={f} className="profile-format-pill">{FORMAT_SHORT[f] || f}</span>)}
+            {isMe && salary > 0 && <span className="profile-format-pill">Oczekiwania: od {formatPln(salary)}</span>}
+          </div>
+        )}
+      </section>
+
+      <section className="profile-section-card" aria-label="CV i doświadczenie">
+        <div className="sec-head" style={{ marginBottom: 0 }}>
+          <h3 className="h2-lg" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Icon.FileText width={17} height={17} /> CV i doświadczenie
+          </h3>
+          {cvText && <span className="hint" style={{ fontSize: 12.5 }}>{wordCount} słów</span>}
+        </div>
+        {cvText ? (
+          <pre className="profile-cv-doc">{cvText}</pre>
+        ) : (
+          <div className="profile-cv-doc" style={{ color: 'var(--muted)', minHeight: 96 }}>
+            {isMe
+              ? 'Nie dodałeś jeszcze treści CV. Kliknij „Edytuj profil”, aby wkleić doświadczenie zawodowe, projekty i linki (GitHub, LinkedIn).'
+              : 'Użytkownik nie dodał jeszcze treści CV.'}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function ProfilePage({ user, profile, jobs = [], onSave, onUserPatch, fetchWithAuth, onToast }) {
   const [data, setData] = useStateH(null);
+  const [editing, setEditing] = useStateH(false);
   const [saveState, setSaveState] = useStateH('saved'); // saved | saving | error
   const [skillInput, setSkillInput] = useStateH('');
+  const [avatarUrl, setAvatarUrl] = useStateH(user.avatar_url || null);
+  const [avatarBusy, setAvatarBusy] = useStateH(false);
+  const [coverUrl, setCoverUrl] = useStateH(user.cover_url || null);
+  const [coverBusy, setCoverBusy] = useStateH(false);
+  const [cvText, setCvText] = useStateH('');
+  const [cvLoaded, setCvLoaded] = useStateH(false);
+  const [cvSaving, setCvSaving] = useStateH(false);
+  const [posts, setPosts] = useStateH([]);
+  const [postsLoading, setPostsLoading] = useStateH(true);
+  const [publishingPost, setPublishingPost] = useStateH(false);
+  const [feedVisible, setFeedVisible] = useStateH(true);
+  const fileRef = useRefH(null);
+  const coverFileRef = useRefH(null);
   const pending = useRefH({});
   const timer = useRefH(null);
 
+  useEffectH(() => { setAvatarUrl(user.avatar_url || null); }, [user.avatar_url]);
+  useEffectH(() => { setCoverUrl(user.cover_url || null); }, [user.cover_url]);
+
   useEffectH(() => {
-    if (user.isDevMock) { setData(profile); return; }
+    if (user.isDevMock) {
+      setData({ bio: '', ...profile });
+      setCvLoaded(true);
+      setPostsLoading(false);
+      return;
+    }
     fetchWithAuth(`${window.API_BASE}/api/users/onboarding/`)
       .then(res => res.ok ? res.json() : Promise.reject())
       .then(setData)
-      .catch(() => setData(profile));
+      .catch(() => setData({ bio: user.bio || '', ...profile }));
+
+    fetchWithAuth(`${window.API_BASE}/api/users/my-cv/`)
+      .then(res => res.ok ? res.json() : Promise.reject())
+      .then(d => { setCvText(d.cv_text || ''); setCvLoaded(true); })
+      .catch(() => setCvLoaded(true));
+
+    fetchWithAuth(`${window.API_BASE}/api/users/posts/`)
+      .then(res => res.ok ? res.json() : Promise.reject())
+      .then(d => { setPosts(Array.isArray(d) ? d : (d.results || [])); setPostsLoading(false); })
+      .catch(() => setPostsLoading(false));
   }, []);
 
   const flush = async () => {
@@ -659,6 +900,7 @@ function ProfilePage({ user, profile, jobs = [], onSave, fetchWithAuth, onToast 
       const res = await fetchWithAuth(`${window.API_BASE}/api/users/onboarding/`, { method: 'PATCH', body: JSON.stringify(body) });
       if (!res.ok) throw new Error('save failed');
       onSave(body);
+      if (body.bio !== undefined && onUserPatch) onUserPatch({ bio: body.bio });
       setSaveState(Object.keys(pending.current).length ? 'saving' : 'saved');
     } catch (err) {
       setSaveState('error');
@@ -674,6 +916,167 @@ function ProfilePage({ user, profile, jobs = [], onSave, fetchWithAuth, onToast 
     setSaveState('saving');
     clearTimeout(timer.current);
     timer.current = setTimeout(flush, 600);
+  };
+
+  const handleAvatarPick = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 3 * 1024 * 1024) {
+      onToast('Plik jest za duży (maksymalnie 3 MB).');
+      return;
+    }
+    if (user.isDevMock) {
+      const url = URL.createObjectURL(file);
+      setAvatarUrl(url);
+      if (onUserPatch) onUserPatch({ avatar_url: url });
+      return;
+    }
+    setAvatarBusy(true);
+    try {
+      const form = new FormData();
+      form.append('avatar', file);
+      const res = await fetchWithAuth(`${window.API_BASE}/api/users/avatar/`, { method: 'POST', body: form });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = (Array.isArray(body.avatar) && body.avatar[0]) || body.detail || 'Nie udało się zapisać zdjęcia.';
+        throw new Error(msg);
+      }
+      setAvatarUrl(body.avatar_url || null);
+      if (onUserPatch) onUserPatch({ avatar_url: body.avatar_url || null });
+      onToast('Zdjęcie profilowe zostało zaktualizowane.');
+    } catch (err) {
+      onToast(err.message || 'Nie udało się zapisać zdjęcia.');
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
+
+  const handleAvatarRemove = async () => {
+    if (user.isDevMock) {
+      setAvatarUrl(null);
+      if (onUserPatch) onUserPatch({ avatar_url: null });
+      return;
+    }
+    setAvatarBusy(true);
+    try {
+      const res = await fetchWithAuth(`${window.API_BASE}/api/users/avatar/`, { method: 'DELETE' });
+      if (!res.ok) throw new Error();
+      setAvatarUrl(null);
+      if (onUserPatch) onUserPatch({ avatar_url: null });
+      onToast('Usunięto zdjęcie profilowe.');
+    } catch {
+      onToast('Nie udało się usunąć zdjęcia.');
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
+
+  const handleCoverPick = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      onToast('Plik jest za duży (maksymalnie 5 MB).');
+      return;
+    }
+    if (user.isDevMock) {
+      const url = URL.createObjectURL(file);
+      setCoverUrl(url);
+      if (onUserPatch) onUserPatch({ cover_url: url });
+      return;
+    }
+    setCoverBusy(true);
+    try {
+      const form = new FormData();
+      form.append('cover', file);
+      const res = await fetchWithAuth(`${window.API_BASE}/api/users/cover/`, { method: 'POST', body: form });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = (Array.isArray(body.cover) && body.cover[0]) || body.detail || 'Nie udało się zapisać tła.';
+        throw new Error(msg);
+      }
+      setCoverUrl(body.cover_url || null);
+      if (onUserPatch) onUserPatch({ cover_url: body.cover_url || null });
+      onToast('Tło profilu zostało zaktualizowane.');
+    } catch (err) {
+      onToast(err.message || 'Nie udało się zapisać tła.');
+    } finally {
+      setCoverBusy(false);
+    }
+  };
+
+  const handleCoverRemove = async () => {
+    if (user.isDevMock) {
+      setCoverUrl(null);
+      if (onUserPatch) onUserPatch({ cover_url: null });
+      return;
+    }
+    setCoverBusy(true);
+    try {
+      const res = await fetchWithAuth(`${window.API_BASE}/api/users/cover/`, { method: 'DELETE' });
+      if (!res.ok) throw new Error();
+      setCoverUrl(null);
+      if (onUserPatch) onUserPatch({ cover_url: null });
+      onToast('Przywrócono domyślne tło profilu.');
+    } catch {
+      onToast('Nie udało się usunąć tła.');
+    } finally {
+      setCoverBusy(false);
+    }
+  };
+
+  const handleSaveCV = async () => {
+    if (user.isDevMock) { onToast('Zapisano CV.'); return; }
+    setCvSaving(true);
+    try {
+      const res = await fetchWithAuth(`${window.API_BASE}/api/users/my-cv/`, {
+        method: 'PATCH',
+        body: JSON.stringify({ cv_text: cvText })
+      });
+      if (!res.ok) throw new Error();
+      onToast('CV zostało zapisane.');
+    } catch {
+      onToast('Nie udało się zapisać CV.');
+    } finally {
+      setCvSaving(false);
+    }
+  };
+
+  const handlePublishPost = async (content) => {
+    if (user.isDevMock) {
+      setPosts(prev => [{ id: Date.now(), author_id: user.id, author_name: user.name || user.username, author_avatar_url: avatarUrl, content, created_at: new Date().toISOString(), is_owner: true }, ...prev]);
+      return true;
+    }
+    setPublishingPost(true);
+    try {
+      const res = await fetchWithAuth(`${window.API_BASE}/api/users/posts/`, {
+        method: 'POST',
+        body: JSON.stringify({ content })
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error((Array.isArray(body.content) && body.content[0]) || body.detail || 'Nie udało się opublikować wpisu.');
+      setPosts(prev => [body, ...prev]);
+      onToast('Wpis został opublikowany.');
+      return true;
+    } catch (err) {
+      onToast(err.message || 'Nie udało się opublikować wpisu.');
+      return false;
+    } finally {
+      setPublishingPost(false);
+    }
+  };
+
+  const handleDeletePost = async (postId) => {
+    if (user.isDevMock) { setPosts(prev => prev.filter(p => p.id !== postId)); return; }
+    try {
+      const res = await fetchWithAuth(`${window.API_BASE}/api/users/posts/${postId}/`, { method: 'DELETE' });
+      if (!res.ok) throw new Error();
+      setPosts(prev => prev.filter(p => p.id !== postId));
+      onToast('Wpis został usunięty.');
+    } catch {
+      onToast('Nie udało się usunąć wpisu.');
+    }
   };
 
   const p = data || profile;
@@ -709,7 +1112,7 @@ function ProfilePage({ user, profile, jobs = [], onSave, fetchWithAuth, onToast 
 
   const goTo = (id) => {
     const el = document.getElementById(id);
-    if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); const f = el.querySelector('input, button'); if (f) f.focus({ preventScroll: true }); }
+    if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); const f = el.querySelector('input, button, textarea'); if (f) f.focus({ preventScroll: true }); }
   };
 
   if (!data) return <Loader text="Wczytywanie profilu..." />;
@@ -717,102 +1120,372 @@ function ProfilePage({ user, profile, jobs = [], onSave, fetchWithAuth, onToast 
   const saveLabel = saveState === 'saving' ? 'Zapisuję…' : saveState === 'error' ? 'Błąd zapisu' : 'Zapisano';
   const saveColor = saveState === 'saved' ? 'var(--indic)' : saveState === 'error' ? 'var(--st-rejected)' : 'var(--st-interview)';
 
+  if (!editing) {
+    return (
+      <>
+        <PageHead title="Profil"
+          right={(
+            <div className="row gap-8" style={{ alignItems: 'center' }}>
+              <button type="button" className="btn btn-primary" style={{ height: 34 }} onClick={() => setEditing(true)}>
+                <Icon.Edit width={13} height={13} /> Edytuj profil
+              </button>
+              <button type="button" className={`dd ${feedVisible ? 'on' : ''}`} style={{ height: 34 }}
+                onClick={() => setFeedVisible(v => !v)}>
+                <Icon.Chat width={13} height={13} /> Wpisy ({posts.length})
+              </button>
+            </div>
+          )}>
+          <span className="muted">Tak widzą Twój profil inni uczestnicy platformy.</span>
+        </PageHead>
+
+        <div className={`profile-layout ${feedVisible ? '' : 'no-aside'}`}>
+          <PublicProfileContent
+            name={user.name || user.username}
+            username={user.username}
+            role={p.role}
+            experience={p.experience}
+            bio={p.bio}
+            avatarUrl={avatarUrl}
+            coverUrl={coverUrl}
+            skills={skills}
+            formats={formats}
+            salary={p.salary ? salary : 0}
+            cvText={cvText}
+            postsCount={posts.length}
+            isMe={true}
+            onEdit={() => setEditing(true)}
+            onToggleFeed={() => setFeedVisible(v => !v)}
+          />
+
+          {feedVisible && (
+            <ProfilePostsPanel
+              posts={posts}
+              loading={postsLoading}
+              canPost={true}
+              publishing={publishingPost}
+              onPublish={handlePublishPost}
+              onDelete={handleDeletePost}
+              onClose={() => setFeedVisible(false)}
+            />
+          )}
+        </div>
+      </>
+    );
+  }
+
   return (
     <>
-      <PageHead title="Profil"
-        right={<span className="st" style={{ color: 'var(--muted)' }} role="status"><span className="dot" style={{ background: saveColor }}></span>{saveLabel}</span>}>
-        <span className="muted">Na tej podstawie liczymy dopasowanie. Zmiany zapisują się od razu.</span>
+      <PageHead title="Edycja profilu"
+        right={(
+          <div className="row gap-8" style={{ alignItems: 'center' }}>
+            <span className="st" style={{ color: 'var(--muted)' }} role="status"><span className="dot" style={{ background: saveColor }}></span>{saveLabel}</span>
+            <button type="button" className="btn btn-primary" style={{ height: 34 }} onClick={() => { flush(); setEditing(false); }}>
+              <Icon.Check width={13} height={13} /> Gotowe
+            </button>
+            <button type="button" className={`dd ${feedVisible ? 'on' : ''}`} style={{ height: 34 }}
+              onClick={() => setFeedVisible(v => !v)}>
+              <Icon.Chat width={13} height={13} /> Wpisy ({posts.length})
+            </button>
+          </div>
+        )}>
+        <span className="muted">Zmiany zapisują się automatycznie i od razu są widoczne na Twoim profilu.</span>
       </PageHead>
 
-      <section className="card" aria-labelledby="h-comp">
-        <div className="sec-head">
-          <h2 id="h-comp" className="h2-lg">Profil uzupełniony w {completeness}%</h2>
-          <span className="hint" style={{ fontSize: 13 }}>Pełny profil = trafniejsze oferty i więcej zaproszeń</span>
-        </div>
-        <span className="bar bar-full" style={{ height: 8 }}><span className="bar-in" style={{ width: `${completeness}%` }}></span></span>
-        <div className="checklist-grid">
-          {checklist.map(c => (
-            <div key={c.target} className={`checklist-item ${c.done ? 'is-done' : ''}`}>
-              {c.done ? <span className="okm"><Icon.Check width={12} height={12} strokeWidth={3} /></span> : <span className="nom"></span>}
-              <span>{c.label}</span>
-              {!c.done && <button type="button" className="dd" style={{ height: 30, marginLeft: 'auto' }} onClick={() => goTo(c.target)}>{c.cta}</button>}
+      <div className={`profile-layout ${feedVisible ? '' : 'no-aside'}`}>
+        <div className="profile-main">
+          <section className="profile-banner-card" aria-label="Tło profilu">
+            <input ref={coverFileRef} type="file" accept="image/png,image/jpeg,image/webp" className="sr" onChange={handleCoverPick} />
+            <div className="profile-cover profile-edit-cover">
+              {coverUrl ? (
+                <img className="profile-cover-img" src={resolveMediaUrl(coverUrl)} alt="" />
+              ) : (
+                <svg className="profile-cover-art" viewBox="0 0 960 140" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                  <defs>
+                    <pattern id="ns-prof-grid-ed" width="28" height="28" patternUnits="userSpaceOnUse">
+                      <path d="M 28 0 L 0 0 0 28" fill="none" stroke="currentColor" strokeOpacity="0.07" strokeWidth="1" />
+                    </pattern>
+                  </defs>
+                  <rect width="960" height="140" fill="url(#ns-prof-grid-ed)" />
+                  <rect x="260" y="18" width="54" height="54" rx="10" className="bh-mint" />
+                  <circle cx="348" cy="45" r="27" className="bh-ink" />
+                  <path d="M 386 18 L 440 18 A 54 54 0 0 1 386 72 Z" className="bh-green" />
+                  <rect x="462" y="42" width="84" height="28" rx="14" className="bh-outline" />
+                  <circle cx="584" cy="94" r="36" className="bh-mint-soft" />
+                  <rect x="690" y="64" width="68" height="68" rx="12" className="bh-outline" />
+                  <path d="M 792 140 A 56 56 0 0 1 904 140 Z" className="bh-mint" />
+                </svg>
+              )}
+              <div className="profile-cover-actions">
+                <button type="button" className="dd" style={{ height: 32, background: 'var(--panel)' }} disabled={coverBusy}
+                  onClick={() => coverFileRef.current && coverFileRef.current.click()}>
+                  <Icon.Camera width={13} height={13} /> {coverBusy ? 'Zapisuję…' : 'Zmień tło'}
+                </button>
+                {coverUrl && (
+                  <button type="button" className="dd" style={{ height: 32, background: 'var(--panel)' }} disabled={coverBusy}
+                    onClick={handleCoverRemove}>
+                    Przywróć domyślne
+                  </button>
+                )}
+              </div>
             </div>
-          ))}
-        </div>
-      </section>
+          </section>
 
-      <section className="panel" aria-label="Dane profilu">
-        <div className="frow" id="pf-role">
-          <div className="frow-label"><span className="flabel">Stanowisko</span><span className="hint">Czego szukasz</span></div>
-          <div className="frow-body">
-            <label htmlFor="role" className="sr">Stanowisko</label>
-            <input id="role" className="input" style={{ maxWidth: 420 }} value={p.role || ''} placeholder="np. Frontend Developer"
-              onChange={e => update({ role: e.target.value })} />
-          </div>
-        </div>
-        <div className="frow" id="pf-level">
-          <div className="frow-label"><span className="flabel">Poziom</span><span className="hint">Twoje doświadczenie</span></div>
-          <div className="frow-body">
-            <div className="seg" role="group" aria-label="Poziom" style={{ alignSelf: 'flex-start' }}>
-              {EXP_LEVELS.map(l => (
-                <button key={l.id} type="button" className={p.experience === l.id ? 'on' : ''} aria-pressed={p.experience === l.id}
-                  onClick={() => update({ experience: l.id })}>{LEVEL_SHORT[l.id]}</button>
-              ))}
+          <section className="profile-hero" aria-label="Wizytówka profilu">
+            <div className="profile-avatar-wrap">
+              <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="sr" onChange={handleAvatarPick} />
+              <button type="button" className="profile-avatar-btn" disabled={avatarBusy}
+                aria-label="Zmień zdjęcie profilowe" onClick={() => fileRef.current && fileRef.current.click()}>
+                <Avatar name={user.name || user.username || user.email} size={80} avatarUrl={avatarUrl} />
+                <span className="profile-avatar-overlay">
+                  <Icon.Camera width={16} height={16} />
+                  <span>{avatarBusy ? '…' : 'Zmień'}</span>
+                </span>
+              </button>
+              {avatarUrl && (
+                <button type="button" className="profile-avatar-remove" disabled={avatarBusy} onClick={handleAvatarRemove}>
+                  Usuń zdjęcie
+                </button>
+              )}
             </div>
-          </div>
-        </div>
-        <div className="frow" id="pf-skills">
-          <div className="frow-label"><span className="flabel">Umiejętności</span><span className="hint">{skills.length} dodanych · min. 3</span></div>
-          <div className="frow-body">
-            <div className="row gap-6" style={{ flexWrap: 'wrap' }}>
-              {skills.map(s => (
-                <button key={s} type="button" className="chip-on" aria-label={`Usuń ${s}`} onClick={() => toggleSkill(s)}>{s}<Icon.X width={12} height={12} /></button>
-              ))}
-              {skills.length === 0 && <span className="hint">Dodaj pierwszą umiejętność.</span>}
-            </div>
-            <div className="skill-add">
-              <Icon.Plus style={{ color: 'var(--muted)' }} />
-              <label htmlFor="skill-new" className="sr">Dodaj umiejętność</label>
-              <input id="skill-new" placeholder="Dodaj umiejętność i naciśnij Enter" value={skillInput}
-                onChange={e => setSkillInput(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addTyped(); } }} />
-            </div>
-            {suggestions.length > 0 && (
-              <>
-                <span className="hint">Często w Twoich ofertach:</span>
-                <div className="row gap-6" style={{ flexWrap: 'wrap' }}>
-                  {suggestions.map(s => <button key={s} type="button" className="chip-off" onClick={() => toggleSkill(s)}>+ {s}</button>)}
+
+            <div className="profile-hero-body">
+              <div className="profile-hero-top">
+                <div>
+                  <h2 className="profile-name">{user.name || user.username || 'Użytkownik'}</h2>
+                  <span className="hint">
+                    {[p.role || 'Brak stanowiska', p.experience ? LEVEL_SHORT[p.experience] : null].filter(Boolean).join(' · ')}
+                  </span>
                 </div>
-              </>
+              </div>
+              <label htmlFor="pf-bio" className="sr">O mnie</label>
+              <textarea
+                id="pf-bio"
+                className="profile-bio-input"
+                maxLength={600}
+                placeholder="Krótki opis o Tobie — czym się zajmujesz, jakie projekty lubisz, nad czym pracujesz…"
+                value={p.bio || ''}
+                onChange={e => update({ bio: e.target.value })}
+              />
+            </div>
+          </section>
+
+          <section className="card" aria-labelledby="h-comp">
+            <div className="sec-head">
+              <h2 id="h-comp" className="h2-lg">Profil uzupełniony w {completeness}%</h2>
+              <span className="hint" style={{ fontSize: 13 }}>Pełny profil = trafniejsze oferty i więcej zaproszeń</span>
+            </div>
+            <span className="bar bar-full" style={{ height: 8 }}><span className="bar-in" style={{ width: `${completeness}%` }}></span></span>
+            <div className="checklist-grid">
+              {checklist.map(c => (
+                <div key={c.target} className={`checklist-item ${c.done ? 'is-done' : ''}`}>
+                  {c.done ? <span className="okm"><Icon.Check width={12} height={12} strokeWidth={3} /></span> : <span className="nom"></span>}
+                  <span>{c.label}</span>
+                  {!c.done && <button type="button" className="dd" style={{ height: 30, marginLeft: 'auto' }} onClick={() => goTo(c.target)}>{c.cta}</button>}
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="panel" aria-label="Dane profilu">
+            <div className="frow" id="pf-role">
+              <div className="frow-label"><span className="flabel">Stanowisko</span><span className="hint">Czego szukasz</span></div>
+              <div className="frow-body">
+                <label htmlFor="role" className="sr">Stanowisko</label>
+                <input id="role" className="input" style={{ maxWidth: 420 }} value={p.role || ''} placeholder="np. Frontend Developer"
+                  onChange={e => update({ role: e.target.value })} />
+              </div>
+            </div>
+            <div className="frow" id="pf-level">
+              <div className="frow-label"><span className="flabel">Poziom</span><span className="hint">Twoje doświadczenie</span></div>
+              <div className="frow-body">
+                <div className="seg" role="group" aria-label="Poziom" style={{ alignSelf: 'flex-start' }}>
+                  {EXP_LEVELS.map(l => (
+                    <button key={l.id} type="button" className={p.experience === l.id ? 'on' : ''} aria-pressed={p.experience === l.id}
+                      onClick={() => update({ experience: l.id })}>{LEVEL_SHORT[l.id]}</button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="frow" id="pf-skills">
+              <div className="frow-label"><span className="flabel">Umiejętności</span><span className="hint">{skills.length} dodanych · min. 3</span></div>
+              <div className="frow-body">
+                <div className="row gap-6" style={{ flexWrap: 'wrap' }}>
+                  {skills.map(s => (
+                    <button key={s} type="button" className="chip-on" aria-label={`Usuń ${s}`} onClick={() => toggleSkill(s)}>{s}<Icon.X width={12} height={12} /></button>
+                  ))}
+                  {skills.length === 0 && <span className="hint">Dodaj pierwszą umiejętność.</span>}
+                </div>
+                <div className="skill-add">
+                  <Icon.Plus style={{ color: 'var(--muted)' }} />
+                  <label htmlFor="skill-new" className="sr">Dodaj umiejętność</label>
+                  <input id="skill-new" placeholder="Dodaj umiejętność i naciśnij Enter" value={skillInput}
+                    onChange={e => setSkillInput(e.target.value)}
+                    onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addTyped(); } }} />
+                </div>
+                {suggestions.length > 0 && (
+                  <>
+                    <span className="hint">Często w Twoich ofertach:</span>
+                    <div className="row gap-6" style={{ flexWrap: 'wrap' }}>
+                      {suggestions.map(s => <button key={s} type="button" className="chip-off" onClick={() => toggleSkill(s)}>+ {s}</button>)}
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+            <div className="frow" id="pf-format">
+              <div className="frow-label"><span className="flabel">Format pracy</span><span className="hint">Można wybrać kilka</span></div>
+              <div className="frow-body">
+                <div className="row gap-6" style={{ flexWrap: 'wrap' }}>
+                  {FORMAT_OPTS.map(f => (
+                    <button key={f.id} type="button" className={`dd ${formats.includes(f.id) ? 'on' : ''}`} aria-pressed={formats.includes(f.id)}
+                      onClick={() => update({ formats: formats.includes(f.id) ? formats.filter(x => x !== f.id) : [...formats, f.id] })}>
+                      {formats.includes(f.id) && <Icon.Check />}{FORMAT_SHORT[f.id]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="frow" id="pf-salary">
+              <div className="frow-label"><span className="flabel">Wynagrodzenie</span><span className="hint">Minimum brutto / mies.</span></div>
+              <div className="frow-body">
+                <div className="row gap-16" style={{ maxWidth: 520 }}>
+                  <label htmlFor="sal" className="sr">Wynagrodzenie od</label>
+                  <input id="sal" type="range" min={5000} max={40000} step={1000} value={salary} style={{ flex: 1 }}
+                    onChange={e => update({ salary: +e.target.value })} />
+                  <strong style={{ whiteSpace: 'nowrap', fontSize: 15 }}>od {formatPln(salary)}</strong>
+                </div>
+                <span className="hint">Oferty z widełkami poniżej tej kwoty nie pojawią się na liście Oferty.</span>
+              </div>
+            </div>
+          </section>
+
+          <section className="card" id="pf-cv" aria-labelledby="h-cv">
+            <div className="sec-head">
+              <h2 id="h-cv" className="h2-lg" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Icon.FileText width={16} height={16} /> CV i doświadczenie
+              </h2>
+              <span className="hint" style={{ fontSize: 13 }}>{cvText.length} znaków</span>
+            </div>
+            <p className="hint" style={{ margin: '0 0 10px' }}>
+              Wklej treść swojego CV lub opisz doświadczenie zawodowe — będzie to główny element Twojego profilu.
+            </p>
+            <textarea
+              className="profile-cv-box"
+              disabled={!cvLoaded}
+              placeholder="Doświadczenie zawodowe, zrealizowane projekty, wykształcenie, linki (GitHub, LinkedIn)…"
+              value={cvText}
+              onChange={e => setCvText(e.target.value)}
+            />
+            <div className="row gap-8" style={{ marginTop: 10, justifyContent: 'flex-end' }}>
+              <button type="button" className="btn btn-primary" style={{ height: 36 }} disabled={cvSaving || !cvLoaded} onClick={handleSaveCV}>
+                {cvSaving ? 'Zapisuję…' : 'Zapisz CV'}
+              </button>
+            </div>
+          </section>
+        </div>
+
+        {feedVisible && (
+          <ProfilePostsPanel
+            posts={posts}
+            loading={postsLoading}
+            canPost={true}
+            publishing={publishingPost}
+            onPublish={handlePublishPost}
+            onDelete={handleDeletePost}
+            onClose={() => setFeedVisible(false)}
+          />
+        )}
+      </div>
+    </>
+  );
+}
+
+function PublicProfilePage({ userId, onBack, onEditOwn, fetchWithAuth, onToast }) {
+  const [data, setData] = useStateH(null);
+  const [loading, setLoading] = useStateH(true);
+  const [notFound, setNotFound] = useStateH(false);
+  const [feedVisible, setFeedVisible] = useStateH(true);
+
+  useEffectH(() => {
+    setLoading(true);
+    setNotFound(false);
+    fetchWithAuth(`${window.API_BASE}/api/users/profiles/${userId}/`)
+      .then(async res => {
+        if (res.status === 404) { setNotFound(true); setLoading(false); return; }
+        if (!res.ok) throw new Error();
+        setData(await res.json());
+        setLoading(false);
+      })
+      .catch(() => {
+        setLoading(false);
+        onToast && onToast('Nie udało się wczytać profilu.');
+      });
+  }, [userId]);
+
+  if (loading) return <Loader text="Wczytywanie profilu użytkownika..." />;
+  if (notFound || !data) {
+    return (
+      <section className="card" style={{ padding: 28 }}>
+        <h2 className="h2-lg">Nie znaleziono profilu</h2>
+        <p className="muted">Ten profil nie istnieje lub konto jest nieaktywne.</p>
+        {onBack && <button type="button" className="btn btn-primary" onClick={onBack}>Wróć</button>}
+      </section>
+    );
+  }
+
+  return (
+    <>
+      <PageHead
+        title={data.name || data.username}
+        right={(
+          <div className="row gap-8">
+            {data.is_me && onEditOwn && (
+              <button type="button" className="btn btn-primary" style={{ height: 34 }} onClick={onEditOwn}>
+                <Icon.Edit width={13} height={13} /> Edytuj profil
+              </button>
+            )}
+            <button type="button" className={`dd ${feedVisible ? 'on' : ''}`} style={{ height: 34 }}
+              onClick={() => setFeedVisible(v => !v)}>
+              <Icon.Chat width={13} height={13} /> Wpisy ({data.posts_count || 0})
+            </button>
+            {onBack && (
+              <button type="button" className="dd" style={{ height: 34 }} onClick={onBack}>
+                <Icon.ArrowLeft width={14} height={14} /> Wróć
+              </button>
             )}
           </div>
-        </div>
-        <div className="frow" id="pf-format">
-          <div className="frow-label"><span className="flabel">Format pracy</span><span className="hint">Można wybrać kilka</span></div>
-          <div className="frow-body">
-            <div className="row gap-6" style={{ flexWrap: 'wrap' }}>
-              {FORMAT_OPTS.map(f => (
-                <button key={f.id} type="button" className={`dd ${formats.includes(f.id) ? 'on' : ''}`} aria-pressed={formats.includes(f.id)}
-                  onClick={() => update({ formats: formats.includes(f.id) ? formats.filter(x => x !== f.id) : [...formats, f.id] })}>
-                  {formats.includes(f.id) && <Icon.Check />}{FORMAT_SHORT[f.id]}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-        <div className="frow" id="pf-salary">
-          <div className="frow-label"><span className="flabel">Wynagrodzenie</span><span className="hint">Minimum brutto / mies.</span></div>
-          <div className="frow-body">
-            <div className="row gap-16" style={{ maxWidth: 520 }}>
-              <label htmlFor="sal" className="sr">Wynagrodzenie od</label>
-              <input id="sal" type="range" min={5000} max={40000} step={1000} value={salary} style={{ flex: 1 }}
-                onChange={e => update({ salary: +e.target.value })} />
-              <strong style={{ whiteSpace: 'nowrap', fontSize: 15 }}>od {formatPln(salary)}</strong>
-            </div>
-            <span className="hint">Oferty z widełkami poniżej tej kwoty nie pojawią się na liście Oferty.</span>
-          </div>
-        </div>
-      </section>
+        )}>
+        <span className="muted">
+          {[data.role || 'Użytkownik NextStep', data.experience ? LEVEL_SHORT[data.experience] : null].filter(Boolean).join(' · ')}
+        </span>
+      </PageHead>
+
+      <div className={`profile-layout ${feedVisible ? '' : 'no-aside'}`}>
+        <PublicProfileContent
+          name={data.name || data.username}
+          username={data.username}
+          role={data.role}
+          experience={data.experience}
+          bio={data.bio}
+          avatarUrl={data.avatar_url}
+          coverUrl={data.cover_url}
+          skills={data.skills || []}
+          formats={data.formats || []}
+          cvText={data.cv_text || ''}
+          postsCount={data.posts_count || (data.posts || []).length}
+          isMe={!!data.is_me}
+          onEdit={data.is_me ? onEditOwn : undefined}
+          onToggleFeed={() => setFeedVisible(v => !v)}
+        />
+
+        {feedVisible && (
+          <ProfilePostsPanel
+            posts={data.posts || []}
+            canPost={false}
+            onClose={() => setFeedVisible(false)}
+          />
+        )}
+      </div>
     </>
   );
 }
@@ -1371,4 +2044,4 @@ function RecommendationsFeed({ jobs = [], mySkills = [], savedIds, onSave, onClo
   );
 }
 
-Object.assign(window, { HomePage, SearchPage, ProfilePage, SavedPage, SettingsPage, InvitationsPage, RecommendationsFeed, PageHead, Toggle, COLLECTIONS, APP_TABS, readLocal, writeLocal, useJobStatuses, useHiddenJobs, useViewedJobs });
+Object.assign(window, { HomePage, SearchPage, ProfilePage, PublicProfilePage, SavedPage, SettingsPage, InvitationsPage, RecommendationsFeed, PageHead, Toggle, COLLECTIONS, APP_TABS, readLocal, writeLocal, useJobStatuses, useHiddenJobs, useViewedJobs });

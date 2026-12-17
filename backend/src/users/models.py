@@ -39,6 +39,9 @@ class UserProfile(models.Model):
     ]
     
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
+    avatar = models.FileField(upload_to='avatars/', blank=True, null=True)
+    cover = models.FileField(upload_to='covers/', blank=True, null=True)
+    bio = models.TextField(max_length=600, blank=True, default='')
     cv_text = models.TextField(blank=True, null=True)
     
     role = models.CharField(max_length=255, blank=True, null=True, db_index=True)
@@ -146,3 +149,18 @@ class EmailCode(models.Model):
 
     def __str__(self):
         return f"{self.purpose} code for {self.user.email}"
+
+
+class ProfilePost(models.Model):
+    """Short status/thought post shown in the side feed of a user's profile."""
+
+    author = models.ForeignKey(User, on_delete=models.CASCADE, related_name='posts')
+    content = models.TextField(max_length=1000)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"Post #{self.pk} by {self.author.email}"

@@ -3,6 +3,7 @@
 from django.db import transaction
 
 from chat.services import get_or_open_conversation, post_message
+from users.serializers import resolve_avatar_url
 from recruiting.models import Application, Offer
 from recruiting.services.candidates import (
     applicant_ids, candidate_label, candidate_pool, revealed_candidate_ids,
@@ -72,7 +73,7 @@ def offer_payload(offer, viewer, revealed_ids=None):
         'created_at': offer.created_at.isoformat(),
         'candidate_name': candidate_label(offer.candidate, revealed),
         'candidate_is_anonymous': not revealed,
-        'candidate_avatar_url': None,
+        'candidate_avatar_url': resolve_avatar_url(offer.candidate) if revealed else None,
         'candidate_avatar_variant': None,
         'job_title': offer.job.title if offer.job_id else '',
         **recruiter_display(offer.recruiter),

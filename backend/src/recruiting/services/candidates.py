@@ -21,6 +21,7 @@ from jobs.services.skills import normalize_skills, skill_key
 from jobs.services.tag_matcher import fallback_tag_match
 from recruiting.models import Application
 from users.models import UserProfile
+from users.serializers import resolve_avatar_url
 
 logger = logging.getLogger(__name__)
 
@@ -147,8 +148,9 @@ def build_card(profile, result, *, applied, revealed, offer_meta=None):
         'name': name if revealed else None,
         'email': user.email if revealed else None,
         'cv_text': (profile.cv_text or '') if revealed else None,
+        'bio': (profile.bio or '') if revealed else '',
         'salary': profile.salary if revealed else None,
-        'avatar_url': None,
+        'avatar_url': resolve_avatar_url(user) if revealed else None,
         'avatar_variant': None,
         'role': profile.role or '',
         'experience': profile.experience or '',
