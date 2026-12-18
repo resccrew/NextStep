@@ -50,6 +50,9 @@ Details of how things work live in `CLAUDE.md`; the original cabinet plan is `re
 - [x] Checked in the browser (Playwright, `indie-recruiter@` + `candidate@`): live indicator on both, delivery in ~0.1 s, list previews update, a new offer adds the conversation without reload, backend restart -> polling -> live again in ~9 s. Mock mode still polls. Also checked by hand in the browser.
 - [x] Long conversations scroll inside the message pane; the composer stays visible; "Nowe wiadomości ↓" / "Na dół ↓" pills (checked at 1280×720 and 390×844).
 - [ ] Check under `docker-compose up` with the Redis channel layer.
+  - Why: the tests and the dev stand use the in-memory layer; the Redis layer (`CHANNELS_REDIS_URL=redis://redis:6379/1` in `docker-compose.yml`) has never run. With several processes a wrong layer doesn't fail loudly: the chat just drops to 4 s polling.
+  - Run: stop local `runserver` / `http.server` (ports 8000 and 5500), then `docker-compose up --build -d db redis api frontend` (`--build`: new packages channels, channels-redis, daphne), `docker-compose exec api python manage.py migrate` and `docker-compose exec api python manage.py seed_demo` (docker uses Postgres, so its own demo data).
+  - Pass: in another window `docker-compose exec redis redis-cli monitor`; chat as `indie-recruiter@` and `candidate@` (second one in an incognito window) on http://localhost:5500/app.html. Expect "Połączono na żywo", instant delivery and `asgi:` commands on db 1 in the monitor at each message. Nothing in the monitor + a ~4 s delay = polling: look at `docker-compose logs api`.
 
 ### Not verified yet
 - [ ] AI features with a real LLM (Gemini). So far only the fallback paths were tested live.
@@ -66,6 +69,7 @@ Details of how things work live in `CLAUDE.md`; the original cabinet plan is `re
 ### Backlog: needs a decision
 - [ ] Admin action to change an account's role, to fix wrong sign-ups (today one e-mail = one role).
 - [ ] Recruiter withdraws an offer.
+- [ ] Untrack the committed `__pycache__/*.pyc` files (e.g. `backend/src/base/__pycache__/urls.cpython-311.pyc`) and add `__pycache__/` to `.gitignore`; every run rewrites them.
 
 ### Backlog: legacy employers cabinet (also listed in `CLAUDE.md`)
 - [ ] Endpoint for the employer to withdraw an invitation (`withdrawn`).
