@@ -46,10 +46,9 @@ Details of how things work live in `CLAUDE.md`; the original cabinet plan is `re
 - [x] Backend: Django Channels + daphne (`runserver` serves WS), Redis channel layer in docker (`CHANNELS_REDIS_URL`), in-memory on the dev stand.
 - [x] `ws/chat/<id>/?token=` pushes `{type: "message.new", message}`; JWT at the handshake, participants only, origin = CORS list.
 - [x] `ws/chat/?token=` per-user stream: `{type: "conversation.updated", conversation: {id, last_message, last_message_at, unread_count}}` so the conversation list stays fresh in WS mode.
-- [x] Frontend WS client for one conversation is ready in `frontend/pages-chat.jsx` (falls back to polling).
-- [ ] Frontend (friend): set `window.CHAT_WS_URL = 'ws://localhost:8000/ws'` in `frontend/config.js`.
-- [ ] Frontend (friend): in WS mode the page no longer refreshes the conversation list. Open `${CHAT_WS_URL}/chat/?token=` on the chat page and on `conversation.updated` update the item's preview and `unread_count`; an unknown `id` means a new conversation, so call `loadConversations(true)`.
-- [ ] Check in the browser with two accounts (`indie-recruiter@`, `candidate@`), then under docker with Redis.
+- [x] Frontend: `CHAT_WS_URL` derived from `API_BASE` in `frontend/config.js`; `pages-chat.jsx` keeps both sockets (open conversation + user stream), opens them after a REST call (fresh JWT), polls only the part whose socket is down and reconnects every 15 s.
+- [x] Checked in the browser (Playwright, `indie-recruiter@` + `candidate@`): live indicator on both, delivery in ~0.1 s, list previews update, a new offer adds the conversation without reload, backend restart -> polling -> live again in ~9 s. Mock mode still polls.
+- [ ] Check under `docker-compose up` with the Redis channel layer.
 
 ### Not verified yet
 - [ ] AI features with a real LLM (Gemini). So far only the fallback paths were tested live.
