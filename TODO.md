@@ -36,18 +36,20 @@ Details of how things work live in `CLAUDE.md`; the original cabinet plan is `re
   - `seed_demo` no longer crashes when an `admin` username already exists.
   - `CLAUDE.md` brought up to date (PR #43).
 - [x] **Checks**
-  - 320 automated tests passing.
+  - 337 automated tests passing (incl. WebSocket tests).
   - Every phase smoke-tested live against `runserver`.
   - The cabinet tested by hand with the frontend.
 
 ## Left to do
 
-### Recruiter cabinet: phase 6, chat over WebSocket (backend)
-- [ ] Django Channels + channels-redis, ASGI server (daphne), service in `docker-compose.yml`.
-- [ ] JWT auth on connect (`?token=`), route `ws/chat/<id>/`, participants only.
-- [ ] Event `{type: "message.new", message}` sent from `chat/services.post_message`; REST polling stays as the fallback.
-- [x] Frontend WS client is ready in `frontend/pages-chat.jsx` (falls back to polling): it opens `${CHAT_WS_URL}/chat/<id>/?token=<access>` and handles `{type: "message.new", message}`. So the backend route is `ws/chat/<id>/`.
-- [ ] Frontend (friend): set `window.CHAT_WS_URL = 'ws://localhost:8000/ws'` in `frontend/config.js` once the backend is merged.
+### Recruiter cabinet: phase 6, chat over WebSocket
+- [x] Backend: Django Channels + daphne (`runserver` serves WS), Redis channel layer in docker (`CHANNELS_REDIS_URL`), in-memory on the dev stand.
+- [x] `ws/chat/<id>/?token=` pushes `{type: "message.new", message}`; JWT at the handshake, participants only, origin = CORS list.
+- [x] `ws/chat/?token=` per-user stream: `{type: "conversation.updated", conversation: {id, last_message, last_message_at, unread_count}}` so the conversation list stays fresh in WS mode.
+- [x] Frontend WS client for one conversation is ready in `frontend/pages-chat.jsx` (falls back to polling).
+- [ ] Frontend (friend): set `window.CHAT_WS_URL = 'ws://localhost:8000/ws'` in `frontend/config.js`.
+- [ ] Frontend (friend): in WS mode the page no longer refreshes the conversation list. Open `${CHAT_WS_URL}/chat/?token=` on the chat page and on `conversation.updated` update the item's preview and `unread_count`; an unknown `id` means a new conversation, so call `loadConversations(true)`.
+- [ ] Check in the browser with two accounts (`indie-recruiter@`, `candidate@`), then under docker with Redis.
 
 ### Not verified yet
 - [ ] AI features with a real LLM (Gemini). So far only the fallback paths were tested live.

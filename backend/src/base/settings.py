@@ -53,6 +53,8 @@ CELERY_BEAT_SCHEDULE = {
 }
 
 INSTALLED_APPS = [
+    # daphne first: `runserver` then serves the ASGI app, WebSockets included.
+    'daphne',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -61,6 +63,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'rest_framework',
     'corsheaders',
+    'channels',
     'users',
     'api',
     'jobs',
@@ -100,6 +103,15 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = 'base.wsgi.application'
+ASGI_APPLICATION = 'base.asgi.application'
+
+# Chat WebSocket push (chat.consumers). Redis when CHANNELS_REDIS_URL is set (docker, prod with
+# several processes); otherwise in-memory, enough for the single runserver process on the dev stand.
+if os.getenv('CHANNELS_REDIS_URL'):
+    CHANNEL_LAYERS = {'default': {'BACKEND': 'channels_redis.core.RedisChannelLayer',
+                                  'CONFIG': {'hosts': [os.getenv('CHANNELS_REDIS_URL')]}}}
+else:
+    CHANNEL_LAYERS = {'default': {'BACKEND': 'channels.layers.InMemoryChannelLayer'}}
 
 
 # Database
