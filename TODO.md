@@ -29,6 +29,9 @@ Details of how things work live in `CLAUDE.md`; the original cabinet plan is `re
   - One identity rule: a candidate's name, e-mail and CV are shown only after an application or an accepted offer.
   - `chat` app: conversations, polling with `?after=`, read receipts, 403 for outsiders.
   - Throttles on offers and messages; a demo offer in `seed_demo`.
+- [x] **User profiles** (PR #45, friend)
+  - Public profiles: avatar, cover, bio, CV and a posts feed.
+  - Real avatar URLs via `users.serializers.resolve_avatar_url` in candidate cards, offers (`candidate_avatar_url`) and chat (`peer_avatar_url`); shown only for revealed candidates.
 - [x] **Fixes along the way**
   - `seed_demo` no longer crashes when an `admin` username already exists.
   - `CLAUDE.md` brought up to date (PR #43).
@@ -43,7 +46,8 @@ Details of how things work live in `CLAUDE.md`; the original cabinet plan is `re
 - [ ] Django Channels + channels-redis, ASGI server (daphne), service in `docker-compose.yml`.
 - [ ] JWT auth on connect (`?token=`), route `ws/chat/<id>/`, participants only.
 - [ ] Event `{type: "message.new", message}` sent from `chat/services.post_message`; REST polling stays as the fallback.
-- [ ] Frontend (friend): set `window.CHAT_WS_URL` in `frontend/config.js`.
+- [x] Frontend WS client is ready in `frontend/pages-chat.jsx` (falls back to polling): it opens `${CHAT_WS_URL}/chat/<id>/?token=<access>` and handles `{type: "message.new", message}`. So the backend route is `ws/chat/<id>/`.
+- [ ] Frontend (friend): set `window.CHAT_WS_URL = 'ws://localhost:8000/ws'` in `frontend/config.js` once the backend is merged.
 
 ### Not verified yet
 - [ ] AI features with a real LLM (Gemini). So far only the fallback paths were tested live.
@@ -55,8 +59,7 @@ Details of how things work live in `CLAUDE.md`; the original cabinet plan is `re
 
 ### Frontend gaps (friend)
 - [ ] Toggle for `open_to_offers` in the candidate settings. Backend ready: `PATCH /api/users/settings/`. Without it recruiters see only candidates who applied.
-- [ ] Clearer role choice at sign-up, plus a "Dla rekruterów" entry on the landing (e.g. `app.html?signup=recruiter`).
-- [ ] Candidate avatars: `candidate_avatar_url` / `peer_avatar_url` are always `null` for now.
+- [ ] Clearer role choice at sign-up. The landing already has a "Dla rekruterów" page, but every button there ("Załóż konto rekrutera" too) goes to `app.html#/register` without a role (e.g. add `?signup=recruiter`).
 
 ### Backlog: needs a decision
 - [ ] Admin action to change an account's role, to fix wrong sign-ups (today one e-mail = one role).
