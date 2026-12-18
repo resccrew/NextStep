@@ -1,7 +1,62 @@
 /* global React, Icon, Loader, ErrorState, PageHead, Avatar, CandidateAvatar, relTime */
-const { useState: useStateC, useEffect: useEffectC, useRef: useRefC, useCallback: useCallbackC } = React;
+const { useState: useStateC, useEffect: useEffectC, useLayoutEffect: useLayoutEffectC, useRef: useRefC, useCallback: useCallbackC } = React;
 
 const CHAT_POLL_MS = 4000;
+const CHAT_RECONNECT_MS = 15000;
+const CHAT_NEAR_BOTTOM_PX = 120;
+
+// Smooth scroll to the end of a message pane; from far away jump close to the end first,
+// so the animation stays short even in a long history.
+function scrollPaneToEnd(el) {
+  const nearEnd = el.scrollHeight - el.clientHeight * 2;
+  if (el.scrollTop < nearEnd) el.scrollTop = nearEnd;
+  el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+}
+
+// Push socket `${CHAT_WS_URL}${path}?token=<access>` (backend: chat/consumers.py). Calls onUp when
+// live and onDown when it drops or is refused (the caller polls meanwhile), retrying every 15 s.
+// The handshake can't refresh the JWT: open it after a REST call on the page, which refreshes it.
+// Returns stop(), or null when WebSockets are off (no CHAT_WS_URL, mock mode).
+function liveSocket(path, { onEvent, onUp, onDown }) {
+  const base = window.CHAT_WS_URL;
+  if (!base || (window.NSApi && window.NSApi.isMock) || typeof WebSocket === 'undefined') return null;
+  let ws = null;
+  let timer = null;
+  let stopped = false;
+  const retry = () => {
+    if (!stopped && !timer) timer = setTimeout(() => { timer = null; connect(); }, CHAT_RECONNECT_MS);
+  };
+  const connect = () => {
+    const token = localStorage.getItem('access_token');
+    try {
+      if (!token) throw new Error('no token');
+      ws = new WebSocket(`${base}${path}?token=${encodeURIComponent(token)}`);
+    } catch (e) {
+      onDown();
+      retry();
+      return;
+    }
+    ws.onopen = () => { if (!stopped) onUp(); };
+    ws.onmessage = (ev) => {
+      try {
+        const payload = JSON.parse(ev.data);
+        if (payload && payload.type && !stopped) onEvent(payload);
+      } catch (e) {}
+    };
+    ws.onclose = () => { // also follows onerror
+      ws = null;
+      if (stopped) return;
+      onDown();
+      retry();
+    };
+  };
+  connect();
+  return () => {
+    stopped = true;
+    if (timer) clearTimeout(timer);
+    if (ws) { try { ws.close(); } catch (e) {} }
+  };
+}
 
 // ============ F19 / F20 / F21: Real-time chat (WS with automatic 4s REST polling fallback) ============
 function ChatPage({ user, initialConvId = null, onUnreadChange, onNav, onToast }) {
@@ -17,9 +72,12 @@ function ChatPage({ user, initialConvId = null, onUnreadChange, onNav, onToast }
   const [sending, setSending] = useStateC(false);
   const [transport, setTransport] = useStateC('poll'); // 'ws' | 'poll' | 'offline'
 
-  const endRef = useRefC(null);
+  const messagesRef = useRefC(null);
+  const nearBottomRef = useRefC(true);
+  const jumpInstantRef = useRefC(true); // next render with this conversation's messages: jump to the end
+  const lastShownIdRef = useRefC(0);
+  const [jump, setJump] = useStateC(null); // null | 'new' (unseen messages below) | 'down' (far from the end)
   const lastMsgIdRef = useRefC(0);
-  const wsRef = useRefC(null);
   const pollRef = useRefC(null);
   const mountedRef = useRefC(true);
 
@@ -28,7 +86,6 @@ function ChatPage({ user, initialConvId = null, onUnreadChange, onNav, onToast }
     return () => {
       mountedRef.current = false;
       if (pollRef.current) clearInterval(pollRef.current);
-      if (wsRef.current) { try { wsRef.current.close(); } catch (e) {} }
     };
   }, []);
 
@@ -57,6 +114,43 @@ function ChatPage({ user, initialConvId = null, onUnreadChange, onNav, onToast }
 
   useEffectC(() => { loadConversations(false); }, [user && user.id]);
 
+  // Latest values for the long-lived list socket below.
+  const loadConvRef = useRefC(loadConversations);
+  loadConvRef.current = loadConversations;
+  const convsRef = useRefC(conversations);
+  convsRef.current = conversations;
+
+  // Conversation list: per-user stream (preview, unread, new conversations) when live,
+  // otherwise refreshed every 4 s. Opened after the first list load (fresh token).
+  const listReady = !loading && !loadError;
+  useEffectC(() => {
+    if (!listReady) return undefined;
+    let listPoll = null;
+    const startListPolling = () => {
+      if (!listPoll) listPoll = setInterval(() => loadConvRef.current(true), CHAT_POLL_MS);
+    };
+    const stopListPolling = () => {
+      if (listPoll) { clearInterval(listPoll); listPoll = null; }
+    };
+    const stopSocket = liveSocket('/chat/', {
+      onUp: () => { stopListPolling(); loadConvRef.current(true); }, // catch up on the gap
+      onDown: startListPolling,
+      onEvent: (payload) => {
+        const upd = payload.type === 'conversation.updated' && payload.conversation;
+        if (!upd) return;
+        if (!convsRef.current.some((c) => c.id === upd.id)) { loadConvRef.current(true); return; } // new one
+        setConversations((prev) => prev
+          .map((c) => (c.id === upd.id ? { ...c, ...upd } : c))
+          .sort((a, b) => String(b.last_message_at || '').localeCompare(String(a.last_message_at || ''))));
+      }
+    });
+    if (!stopSocket) startListPolling();
+    return () => {
+      stopListPolling();
+      if (stopSocket) stopSocket();
+    };
+  }, [listReady]);
+
   useEffectC(() => {
     if (initialConvId) {
       setActiveId(initialConvId);
@@ -80,7 +174,7 @@ function ChatPage({ user, initialConvId = null, onUnreadChange, onNav, onToast }
       setTransport('offline');
       return;
     }
-    if (transport === 'offline') setTransport('poll');
+    setTransport((t) => (t === 'offline' ? 'poll' : t));
     const incoming = window.NSApi.listOf(res.data);
     if (afterId > 0) {
       if (incoming.length > 0) {
@@ -97,64 +191,100 @@ function ChatPage({ user, initialConvId = null, onUnreadChange, onNav, onToast }
       lastMsgIdRef.current = incoming.length ? incoming[incoming.length - 1].id : 0;
       markRead(convId);
     }
-  }, [markRead, transport]);
+  }, [markRead]);
 
-  // Load history + start WebSocket (if configured) or 4s REST polling fallback (F20)
+  // Load history, then the conversation socket (if configured) or 4s REST polling fallback (F20)
   useEffectC(() => {
     if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
-    if (wsRef.current) { try { wsRef.current.close(); } catch (e) {} wsRef.current = null; }
     if (!activeId) return undefined;
 
     let cancelled = false;
+    let stopSocket = null;
     lastMsgIdRef.current = 0;
     setMsgLoading(true);
-    fetchMessages(activeId, 0).finally(() => { if (!cancelled) setMsgLoading(false); });
 
+    const stopPolling = () => {
+      if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
+    };
     const startPolling = () => {
-      if (pollRef.current) clearInterval(pollRef.current);
-      setTransport('poll');
-      pollRef.current = setInterval(() => {
-        fetchMessages(activeId, lastMsgIdRef.current);
-        loadConversations(true);
-      }, CHAT_POLL_MS);
+      if (cancelled || pollRef.current) return;
+      setTransport((t) => (t === 'offline' ? t : 'poll'));
+      pollRef.current = setInterval(() => fetchMessages(activeId, lastMsgIdRef.current), CHAT_POLL_MS);
     };
 
-    const wsBase = window.CHAT_WS_URL;
-    const token = localStorage.getItem('access_token');
-    if (wsBase && token && !(window.NSApi && window.NSApi.isMock)) {
-      try {
-        const ws = new WebSocket(`${wsBase}/chat/${activeId}/?token=${encodeURIComponent(token)}`);
-        wsRef.current = ws;
-        ws.onopen = () => { if (!cancelled) setTransport('ws'); };
-        ws.onmessage = (ev) => {
-          try {
-            const payload = JSON.parse(ev.data);
-            if (payload && payload.type === 'message.new' && payload.message) {
-              setMessages((prev) => (prev.some((m) => m.id === payload.message.id) ? prev : [...prev, payload.message]));
-              lastMsgIdRef.current = payload.message.id;
-              markRead(activeId);
-            }
-          } catch (e) {}
-        };
-        ws.onerror = () => { if (!cancelled) startPolling(); };
-        ws.onclose = () => { if (!cancelled && !pollRef.current) startPolling(); };
-      } catch (e) {
-        startPolling();
-      }
-    } else {
-      startPolling();
-    }
+    // The history request refreshes an expired token, so the socket opens after it.
+    fetchMessages(activeId, 0).finally(() => {
+      if (cancelled) return;
+      setMsgLoading(false);
+      stopSocket = liveSocket(`/chat/${activeId}/`, {
+        onUp: () => {
+          stopPolling();
+          setTransport('ws');
+          fetchMessages(activeId, lastMsgIdRef.current); // catch up on the gap
+        },
+        onDown: startPolling,
+        onEvent: (payload) => {
+          if (payload.type !== 'message.new' || !payload.message) return;
+          const msg = payload.message;
+          setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
+          lastMsgIdRef.current = Math.max(lastMsgIdRef.current, msg.id);
+          if (msg.sender_id !== (user && user.id)) markRead(activeId);
+        }
+      });
+      if (!stopSocket) startPolling();
+    });
 
     return () => {
       cancelled = true;
-      if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
-      if (wsRef.current) { try { wsRef.current.close(); } catch (e) {} wsRef.current = null; }
+      stopPolling();
+      if (stopSocket) stopSocket();
     };
   }, [activeId]);
 
-  useEffectC(() => {
-    if (endRef.current) endRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [messages.length, activeId]);
+  // Scrolling: open a conversation at its end; follow new messages only when the reader is
+  // already near the end (or sent it), otherwise leave the view and offer "Nowe wiadomości".
+  // a layout effect declared first, so it runs before the scroll below in the same commit
+  useLayoutEffectC(() => {
+    jumpInstantRef.current = true;
+    nearBottomRef.current = true;
+    setJump(null);
+  }, [activeId, mobileOpen]);
+
+  useLayoutEffectC(() => {
+    const el = messagesRef.current;
+    if (!el || msgLoading) return;
+    const last = messages[messages.length - 1];
+    const lastId = last ? last.id : 0;
+    if (jumpInstantRef.current) {
+      el.scrollTop = el.scrollHeight;
+      if (!last || last.conversation_id === activeId) jumpInstantRef.current = false;
+    } else if (lastId > lastShownIdRef.current) {
+      if (nearBottomRef.current || (last && last.sender_id === (user && user.id))) {
+        scrollPaneToEnd(el);
+        nearBottomRef.current = true;
+        setJump(null);
+      } else {
+        setJump('new');
+      }
+    }
+    lastShownIdRef.current = lastId;
+  }, [messages, msgLoading, activeId, mobileOpen]);
+
+  const onMessagesScroll = () => {
+    const el = messagesRef.current;
+    if (!el) return;
+    const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
+    nearBottomRef.current = dist < CHAT_NEAR_BOTTOM_PX;
+    if (nearBottomRef.current) setJump(null);
+    else setJump((j) => (j === 'new' ? j : (dist > el.clientHeight ? 'down' : null)));
+  };
+
+  const scrollToEnd = () => {
+    const el = messagesRef.current;
+    if (el) scrollPaneToEnd(el);
+    nearBottomRef.current = true;
+    setJump(null);
+  };
 
   const sendMessage = async (e) => {
     if (e) e.preventDefault();
@@ -321,7 +451,8 @@ function ChatPage({ user, initialConvId = null, onUnreadChange, onNav, onToast }
                 </div>
               </header>
 
-              <div className="chat-messages" role="log" aria-live="polite">
+              <div className="chat-pane">
+              <div className="chat-messages" role="log" aria-live="polite" ref={messagesRef} onScroll={onMessagesScroll}>
                 {msgLoading ? (
                   <Loader text="Wczytywanie historii…" />
                 ) : messages.length === 0 ? (
@@ -340,7 +471,12 @@ function ChatPage({ user, initialConvId = null, onUnreadChange, onNav, onToast }
                     );
                   })
                 )}
-                <div ref={endRef} />
+              </div>
+              {jump && (
+                <button type="button" className="btn btn-sm chat-jump" onClick={scrollToEnd}>
+                  {jump === 'new' ? 'Nowe wiadomości ↓' : 'Na dół ↓'}
+                </button>
+              )}
               </div>
 
               <form className="chat-composer" onSubmit={sendMessage}>

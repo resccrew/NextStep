@@ -172,6 +172,7 @@ Standalone multi-page landing in `frontend/index.html` + `frontend/landing.css` 
 - Match % always comes with a reason ("Pokrywa się: …, Brakuje: …").
 - Primary action per screen is unique (mint or inverted button).
 - Minimum text contrast 4.5:1 in both themes.
+- Chat (`pages-chat.jsx`): the chat box has a fixed height (window minus the page header); only the conversation list and the message pane scroll, the conversation header and the composer always stay visible. A conversation opens at its latest message. A new message scrolls the pane only if the reader is already near the end (or sent it); otherwise the view stays and a pill **Nowe wiadomości ↓** appears at the bottom of the pane. Scrolled up more than one screen → pill **Na dół ↓**.
 
 ## 9. Mapping to the repo
 
