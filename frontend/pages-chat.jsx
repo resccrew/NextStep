@@ -1,8 +1,17 @@
 /* global React, Icon, Loader, ErrorState, PageHead, Avatar, CandidateAvatar, relTime */
-const { useState: useStateC, useEffect: useEffectC, useRef: useRefC, useCallback: useCallbackC } = React;
+const { useState: useStateC, useEffect: useEffectC, useLayoutEffect: useLayoutEffectC, useRef: useRefC, useCallback: useCallbackC } = React;
 
 const CHAT_POLL_MS = 4000;
 const CHAT_RECONNECT_MS = 15000;
+const CHAT_NEAR_BOTTOM_PX = 120;
+
+// Smooth scroll to the end of a message pane; from far away jump close to the end first,
+// so the animation stays short even in a long history.
+function scrollPaneToEnd(el) {
+  const nearEnd = el.scrollHeight - el.clientHeight * 2;
+  if (el.scrollTop < nearEnd) el.scrollTop = nearEnd;
+  el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+}
 
 // Push socket `${CHAT_WS_URL}${path}?token=<access>` (backend: chat/consumers.py). Calls onUp when
 // live and onDown when it drops or is refused (the caller polls meanwhile), retrying every 15 s.
@@ -63,7 +72,11 @@ function ChatPage({ user, initialConvId = null, onUnreadChange, onNav, onToast }
   const [sending, setSending] = useStateC(false);
   const [transport, setTransport] = useStateC('poll'); // 'ws' | 'poll' | 'offline'
 
-  const endRef = useRefC(null);
+  const messagesRef = useRefC(null);
+  const nearBottomRef = useRefC(true);
+  const jumpInstantRef = useRefC(true); // next render with this conversation's messages: jump to the end
+  const lastShownIdRef = useRefC(0);
+  const [jump, setJump] = useStateC(null); // null | 'new' (unseen messages below) | 'down' (far from the end)
   const lastMsgIdRef = useRefC(0);
   const pollRef = useRefC(null);
   const mountedRef = useRefC(true);
@@ -228,9 +241,50 @@ function ChatPage({ user, initialConvId = null, onUnreadChange, onNav, onToast }
     };
   }, [activeId]);
 
-  useEffectC(() => {
-    if (endRef.current) endRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [messages.length, activeId]);
+  // Scrolling: open a conversation at its end; follow new messages only when the reader is
+  // already near the end (or sent it), otherwise leave the view and offer "Nowe wiadomości".
+  // a layout effect declared first, so it runs before the scroll below in the same commit
+  useLayoutEffectC(() => {
+    jumpInstantRef.current = true;
+    nearBottomRef.current = true;
+    setJump(null);
+  }, [activeId, mobileOpen]);
+
+  useLayoutEffectC(() => {
+    const el = messagesRef.current;
+    if (!el || msgLoading) return;
+    const last = messages[messages.length - 1];
+    const lastId = last ? last.id : 0;
+    if (jumpInstantRef.current) {
+      el.scrollTop = el.scrollHeight;
+      if (!last || last.conversation_id === activeId) jumpInstantRef.current = false;
+    } else if (lastId > lastShownIdRef.current) {
+      if (nearBottomRef.current || (last && last.sender_id === (user && user.id))) {
+        scrollPaneToEnd(el);
+        nearBottomRef.current = true;
+        setJump(null);
+      } else {
+        setJump('new');
+      }
+    }
+    lastShownIdRef.current = lastId;
+  }, [messages, msgLoading, activeId, mobileOpen]);
+
+  const onMessagesScroll = () => {
+    const el = messagesRef.current;
+    if (!el) return;
+    const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
+    nearBottomRef.current = dist < CHAT_NEAR_BOTTOM_PX;
+    if (nearBottomRef.current) setJump(null);
+    else setJump((j) => (j === 'new' ? j : (dist > el.clientHeight ? 'down' : null)));
+  };
+
+  const scrollToEnd = () => {
+    const el = messagesRef.current;
+    if (el) scrollPaneToEnd(el);
+    nearBottomRef.current = true;
+    setJump(null);
+  };
 
   const sendMessage = async (e) => {
     if (e) e.preventDefault();
@@ -397,7 +451,8 @@ function ChatPage({ user, initialConvId = null, onUnreadChange, onNav, onToast }
                 </div>
               </header>
 
-              <div className="chat-messages" role="log" aria-live="polite">
+              <div className="chat-pane">
+              <div className="chat-messages" role="log" aria-live="polite" ref={messagesRef} onScroll={onMessagesScroll}>
                 {msgLoading ? (
                   <Loader text="Wczytywanie historii…" />
                 ) : messages.length === 0 ? (
@@ -416,7 +471,12 @@ function ChatPage({ user, initialConvId = null, onUnreadChange, onNav, onToast }
                     );
                   })
                 )}
-                <div ref={endRef} />
+              </div>
+              {jump && (
+                <button type="button" className="btn btn-sm chat-jump" onClick={scrollToEnd}>
+                  {jump === 'new' ? 'Nowe wiadomości ↓' : 'Na dół ↓'}
+                </button>
+              )}
               </div>
 
               <form className="chat-composer" onSubmit={sendMessage}>
