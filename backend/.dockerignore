@@ -1,0 +1,10 @@
+.venv
+**/__pycache__
+**/*.pyc
+**/*.pyo
+.pytest_cache
+.coverage
+src/.env
+src/db.sqlite3
+src/media
+src/celerybeat-schedule*

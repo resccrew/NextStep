@@ -49,7 +49,7 @@ Details of how things work live in `CLAUDE.md`; the original cabinet plan is `re
 - [x] Frontend: `CHAT_WS_URL` derived from `API_BASE` in `frontend/config.js`; `pages-chat.jsx` keeps both sockets (open conversation + user stream), opens them after a REST call (fresh JWT), polls only the part whose socket is down and reconnects every 15 s.
 - [x] Checked in the browser (Playwright, `indie-recruiter@` + `candidate@`): live indicator on both, delivery in ~0.1 s, list previews update, a new offer adds the conversation without reload, backend restart -> polling -> live again in ~9 s. Mock mode still polls. Also checked by hand in the browser.
 - [x] Long conversations scroll inside the message pane; the composer stays visible; "Nowe wiadomości ↓" / "Na dół ↓" pills (checked at 1280×720 and 390×844).
-- [ ] Check under `docker-compose up` with the Redis channel layer.
+- [x] Checked under `docker compose up` with the Redis channel layer: `message.new` and `conversation.updated` delivered via `channels_redis`.
 
 ### Not verified yet
 - [ ] AI features with a real LLM (Gemini). So far only the fallback paths were tested live.
