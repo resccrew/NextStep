@@ -18,7 +18,9 @@ Aplikacja webowa do wyszukiwania ofert pracy IT z personalizowanymi rekomendacja
   - [Krok 3 — Wykonaj migracje](#krok-3--wykonaj-migracje)
   - [Krok 4 — Utwórz superużytkownika (opcjonalnie)](#krok-4--utwórz-superużytkownika-opcjonalnie)
   - [Krok 5 — Uruchom testy (opcjonalnie)](#krok-5--uruchom-testy-opcjonalnie)
+  - [Krok 6 — Załaduj dane demo (opcjonalnie)](#krok-6--załaduj-dane-demo-opcjonalnie)
   - [Gotowe](#gotowe)
+  - [Uruchomienie bez Dockera (dev stand)](#uruchomienie-bez-dockera-dev-stand)
 - [Zrzuty ekranu / Screenshots](#zrzuty-ekranu--screenshots)
 - [Opis projektu](#opis-projektu)
   - [Czym jest NextStep](#czym-jest-nextstep)
@@ -27,6 +29,9 @@ Aplikacja webowa do wyszukiwania ofert pracy IT z personalizowanymi rekomendacja
   - [Jak działają scrapery](#jak-działają-scrapery)
   - [Integracja AI i LLM](#integracja-ai-i-llm)
   - [Jak działa autoryzacja przez Google](#jak-działa-autoryzacja-przez-google)
+  - [Kabinet rekrutera](#kabinet-rekrutera)
+  - [Czat w czasie rzeczywistym](#czat-w-czasie-rzeczywistym)
+  - [Prywatność i AI Act](#prywatność-i-ai-act)
   - [Stos technologiczny](#stos-technologiczny)
   - [Struktura projektu](#struktura-projektu)
 
@@ -43,10 +48,10 @@ Aplikacja webowa do wyszukiwania ofert pracy IT z personalizowanymi rekomendacja
 W katalogu `backend/src/` utwórz plik `.env` z wymaganymi zmiennymi:
 
 ```env
-# Baza danych
-DB_NAME=nextstep
-DB_USER=nextstep
-DB_PASSWORD=nextstep
+# Baza danych (wartości domyślne z docker-compose.yml)
+DB_NAME=nextstep_db
+DB_USER=postgres
+DB_PASSWORD=postgres
 DB_HOST=db
 DB_PORT=5432
 
@@ -56,14 +61,39 @@ OLLAMA_BASE_URL=http://ollama:11434
 OLLAMA_MODEL=llama3.2:3b
 GEMINI_API_KEY=
 GEMINI_MODEL=gemini-flash-latest
+ANTHROPIC_API_KEY=
+ANTHROPIC_MODEL=claude-haiku-5-5
 
 # Logowanie przez Google OAuth — patrz sekcja "Jak działa autoryzacja przez Google"
-GOOGLE_CLIENT_ID=
+CLIENT_ID=
+
+# E-mail przez SMTP (opcjonalnie). Bez tych zmiennych kody e-mail są wypisywane w konsoli serwera.
+EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+EMAIL_HOST=
+EMAIL_PORT=587
+EMAIL_HOST_USER=
+EMAIL_HOST_PASSWORD=
+EMAIL_USE_TLS=true
+DEFAULT_FROM_EMAIL=
+
+# Limity (opcjonalnie, podane są wartości domyślne)
+# rejestracja, reset hasła, kody e-mail
+EMAIL_CODES_THROTTLE=30/hour
+# wyszukiwanie kandydatów z AI
+TALENT_SEARCH_THROTTLE=60/hour
+# wysyłka ofert przez rekruterów
+OFFERS_THROTTLE=30/hour
+# wysyłanie wiadomości w czacie
+CHAT_MESSAGES_THROTTLE=120/minute
+# sekundy między ręcznymi odświeżeniami ofert firmy
+RECRUITER_REFRESH_COOLDOWN=300
 ```
 
 > Jeśli `LLM_PROVIDER` nie zostanie ustawiony, domyślnie używany jest `ollama`. Do korzystania z Anthropic/Gemini wymagany jest odpowiedni klucz API dostawcy.
 
-> **Skąd wziąć `GOOGLE_CLIENT_ID`:** wejdź na [Google Cloud Console](https://console.cloud.google.com/apis/credentials), utwórz (lub wybierz) projekt, następnie **Create Credentials → OAuth client ID** typu *Web application*. Jako *Authorized JavaScript origins* dodaj `http://localhost:5500`. Skopiowany Client ID wklej zarówno do `.env` backendu (`GOOGLE_CLIENT_ID`), jak i do konfiguracji frontendu (`GOOGLE_CLIENT_ID` w `frontend/data.js` lub odpowiednim pliku konfiguracyjnym), ponieważ ten sam identyfikator jest używany po obu stronach — patrz [Jak działa autoryzacja przez Google](#jak-działa-autoryzacja-przez-google).
+> `CELERY_BROKER_URL`, `CELERY_RESULT_BACKEND` i `CHANNELS_REDIS_URL` (warstwa kanałów WebSocket) ustawia już `docker-compose.yml`. Bez `CHANNELS_REDIS_URL` używana jest warstwa w pamięci (wystarcza dla jednego procesu, np. `runserver`).
+
+> **Skąd wziąć Client ID Google:** wejdź na [Google Cloud Console](https://console.cloud.google.com/apis/credentials), utwórz (lub wybierz) projekt, następnie **Create Credentials → OAuth client ID** typu *Web application*. Jako *Authorized JavaScript origins* dodaj `http://localhost:5500`. Skopiowany Client ID wklej zarówno do `.env` backendu (zmienna `CLIENT_ID`), jak i do frontendu (stała `GOOGLE_CLIENT_ID` w `frontend/pages-auth.jsx`), ponieważ ten sam identyfikator jest używany po obu stronach — patrz [Jak działa autoryzacja przez Google](#jak-działa-autoryzacja-przez-google).
 
 #### Krok 1 — Uruchom Docker Desktop
 
@@ -75,7 +105,9 @@ Upewnij się, że Docker Desktop jest uruchomiony (ikona wieloryba na pasku menu
 docker-compose up --build
 ```
 
-Poczekaj, aż wszystkie serwisy się uruchomią — zobaczysz logi od `db`, `redis`, `api`, `celery`, `frontend`.
+Poczekaj, aż wszystkie serwisy się uruchomią — zobaczysz logi od `db`, `redis`, `api`, `celery`, `celery-beat`, `ollama`, `frontend`.
+
+> Przy pierwszym uruchomieniu z `LLM_PROVIDER=ollama` pobierz model: `docker-compose exec ollama ollama pull llama3.2:3b`.
 
 #### Krok 3 — Wykonaj migracje
 
@@ -103,16 +135,73 @@ docker-compose exec api pytest
 
 Testy (`test_auth.py`, `test_google_oauth.py` i inne) korzystają z fabryk danych (`factories.py`) i konfiguracji z `pytest.ini`.
 
+Testy można też uruchomić lokalnie, bez Dockera i Postgresa (SQLite), z katalogu `backend/src`:
+
+```bash
+DB_ENGINE=sqlite python -m pytest -c ../pytest.ini
+```
+
+Testy obejmują m.in. autoryzację, kody e-mail, kabinet rekrutera, prywatność danych kandydatów, czat REST i WebSocket.
+
+#### Krok 6 — Załaduj dane demo (opcjonalnie)
+
+```bash
+docker-compose exec api python manage.py seed_demo
+```
+
+Komenda jest idempotentna (można ją uruchamiać wielokrotnie) i odmawia działania przy `DEBUG=False`. Tworzy konta demo (wspólne hasło to stała `DEMO_PASSWORD` w `backend/src/employers/management/commands/seed_demo.py`):
+
+| E-mail | Rola |
+|--------|------|
+| `admin@nextstep.local` | administrator (Django Admin) |
+| `candidate@nextstep.local` | kandydat z zaproszeniem i ofertą od rekrutera (otwarty czat) |
+| `cand01..cand11@nextstep.local` | dodatkowi kandydaci |
+| `recruiter@nextstep.local` | rekruter firmy (Acme Software, firma zatwierdzona) |
+| `indie-recruiter@nextstep.local` | niezależny rekruter |
+| `employer@nextstep.local` | pracodawca zweryfikowany (Acme Software, stary kabinet) |
+| `pending@nextstep.local` | pracodawca niezweryfikowany |
+
 #### Gotowe
 
 | Serwis | Adres |
 |--------|-------|
-| Frontend (strona) | http://localhost:5500 |
+| Frontend (landing) | http://localhost:5500 |
+| Aplikacja | http://localhost:5500/app.html |
 | Backend API | http://localhost:8000 |
+| Django Admin | http://localhost:8000/admin/ |
+| WebSocket czatu | ws://localhost:8000/ws/chat/ |
 | Baza danych | localhost:5432 |
 | Redis | localhost:6380 |
+| Ollama | localhost:11434 |
 
 > Migracje należy wykonać tylko raz (lub po pojawieniu się nowych). Przy kolejnych uruchomieniach wystarczy `docker-compose up`.
+
+#### Uruchomienie bez Dockera (dev stand)
+
+Do szybkiej pracy lokalnej nie są potrzebne Postgres, Celery ani Redis: backend działa na SQLite, zadania w tle wykonują się bez brokera (lub są pomijane), a czat używa warstwy kanałów w pamięci.
+
+```bash
+# Backend
+cd backend
+python -m venv .venv && source .venv/bin/activate    # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cd src
+export DB_ENGINE=sqlite                              # PowerShell: $env:DB_ENGINE='sqlite'
+python manage.py migrate
+python manage.py seed_demo
+python manage.py runserver 8000                      # HTTP + WebSocket (daphne)
+
+# Frontend (w drugim terminalu, z katalogu głównego projektu)
+cd frontend
+python -m http.server 5500
+```
+
+Następnie otwórz http://localhost:5500/app.html.
+
+- `DB_ENGINE=sqlite` musi być ustawione w tym samym terminalu, w którym działa `runserver`/`seed_demo` — inaczej Django użyje Postgresa z `backend/src/.env`.
+- Kody e-mail (weryfikacja rekrutera, reset hasła) są wypisywane w konsoli `runserver`.
+- Aby testować bez zużywania limitu LLM, wskaż nieistniejący serwer: `export LLM_PROVIDER=ollama OLLAMA_BASE_URL=http://127.0.0.1:9` — wszystkie funkcje AI przejdą na ścieżki zapasowe.
+- Adres API frontendu jest ustawiany wyłącznie w `frontend/config.js` (`window.API_BASE`).
 
 ---
 
@@ -166,6 +255,20 @@ https://github.com/user-attachments/assets/6d276c6a-6bd5-4d2f-b229-92320141d58d
 
 NextStep to SPA z Django REST API po stronie backendu. Użytkownik rejestruje się, wypełnia profil (rola, umiejętności, doświadczenie, format pracy, oczekiwane wynagrodzenie), a następnie system wyszukuje pasujące oferty pracy na polskich portalach IT i wyświetla je z procentem dopasowania.
 
+Platforma jest dwustronna — oprócz kandydatów obsługuje rekruterów:
+
+| Rola | Co może |
+|------|---------|
+| **Kandydat** | Wyszukiwanie i rekomendacje ofert, zapisane oferty i statusy aplikacji, „Aplikuj bezpośrednio” na oferty opublikowane w NextStep, publiczny profil (avatar, okładka, bio, CV, posty), przełącznik „otwarty na oferty”, odpowiadanie na oferty i zaproszenia, czat z rekruterem |
+| **Rekruter firmy** | Rejestracja z firmowym adresem e-mail i kodem weryfikacyjnym, własne oferty, automatyczne wyszukiwanie ofert firmy na portalach, kandydaci do ofert, wyszukiwanie talentów, oferty dla kandydatów, czat |
+| **Niezależny rekruter** | To samo co rekruter firmy, ale bez ofert firmy (rejestracja z publicznym adresem e-mail) |
+| **Pracodawca** (starszy kabinet) | Powiązywanie ofert firmy, anonimowe karty kandydatów z dopasowaniem, zaproszenia na test lub rozmowę |
+| **Administrator** | Django Admin: weryfikacja pracodawców, zatwierdzanie firm rekruterów |
+
+Rolę wybiera się przy rejestracji i nie można jej później zmienić (jeden e-mail = jedna rola). To, czy rekruter jest rekruterem firmy, czy niezależnym, decyduje domena adresu e-mail.
+
+Interfejs jest w języku polskim i ma motyw jasny oraz ciemny.
+
 ---
 
 #### Dlaczego React
@@ -178,6 +281,11 @@ React został wybrany do budowy SPA — użytkownik widzi jedną stronę, która
 
 React podłączony przez CDN bez bundlera (Webpack/Vite). JSX transpilowany bezpośrednio w przeglądarce przez Babel Standalone.
 
+- `index.html` — strona startowa (landing, w tym strona „Dla rekruterów”), `app.html` — aplikacja.
+- `config.js` — jedyne miejsce z adresem API (`window.API_BASE`) i adresem WebSocket czatu (`window.CHAT_WS_URL`).
+- `api.js` — klient API (JWT, odświeżanie tokenu); `mocks.js` — tryb mock i jednocześnie kontrakt API kabinetu rekrutera (kształty odpowiedzi, kody błędów).
+- Wygląd opisuje `DESIGN.md` (kolory, czcionki, komponenty, ekrany); ekrany referencyjne v5 leżą w `design/` (jasny `X.dc.html`, ciemny `X-ciemny.dc.html`).
+
 **Strony aplikacji:**
 
 | Strona | Opis |
@@ -189,6 +297,19 @@ React podłączony przez CDN bez bundlera (Webpack/Vite). JSX transpilowany bezp
 | SavedPage | Zapisane oferty pracy |
 | ProfilePage | Podgląd profilu i wgrywanie CV |
 | SettingsPage | Motyw (ciemny/jasny), wylogowanie |
+| RecommendationsFeed | Pełnoekranowy przegląd rekomendacji jedna po drugiej |
+| JobPage | Otwarta oferta: dopasowanie, wynagrodzenie, umiejętności, „Aplikuj bezpośrednio” |
+| PublicProfilePage | Publiczny profil: avatar, okładka, bio, CV, posty |
+| InvitationsPage | Zaproszenia od pracodawców (kandydat) |
+| CandidateOffersPage | Oferty od rekruterów: akceptacja lub odrzucenie (kandydat) |
+| ChatPage | Czat kandydata z rekruterem (WebSocket z zapasowym odpytywaniem) |
+| MyJobsPage | Własne oferty rekrutera: tworzenie, edycja, zamykanie |
+| RecruiterCompanyJobsPage | Oferty firmy znalezione na portalach do potwierdzenia |
+| JobCandidatesPage | Kandydaci do oferty (ranking klasyczny lub AI) |
+| CandidatesCatalogPage | Katalog kandydatów rekrutera |
+| TalentSearchPage | Wyszukiwanie talentów zapytaniem w języku naturalnym |
+| RecruiterOffersPage | Generowanie i wysyłanie ofert, ich statusy |
+| CompanyProfilePage, CompanyJobsPage, CandidatesPage | Starszy kabinet pracodawcy |
 
 ---
 
@@ -201,6 +322,18 @@ Django zostało wybrane jako framework backendowy dla REST API. W połączeniu z
 - **Serializatory DRF** — walidacja JSON i serializacja danych napisana deklaratywnie
 - **Integracja z Celery** — projekt Django stanowi podstawę dla workerów Celery, które uruchamiają scrapery w tle
 - **Django Admin** — gotowy panel do zarządzania danymi bez pisania UI
+- **Django Channels + daphne** — WebSocket dla czatu; `runserver` obsługuje HTTP i WebSocket jednocześnie
+
+**Aplikacje Django:**
+
+| Aplikacja | Odpowiada za |
+|-----------|--------------|
+| `users` | Konta, JWT i Google OAuth, profil i onboarding, CV, publiczne profile, kody e-mail, reset hasła, ustawienia |
+| `jobs` | Oferty pracy, scrapery, wyszukiwanie, dopasowanie, integracja LLM, słownik umiejętności, parsowanie wynagrodzeń |
+| `recruiting` | Kabinet rekrutera: własne oferty, aplikacje, oferty firmy, wyszukiwanie talentów, oferty dla kandydatów |
+| `chat` | Rozmowy i wiadomości (REST + WebSocket) |
+| `employers` | Starszy kabinet pracodawcy: matching kandydatów, zaproszenia, komenda `seed_demo` |
+| `base` | Ustawienia Django, Celery, ASGI (HTTP + WebSocket) |
 
 **Endpointy API:**
 
@@ -221,6 +354,53 @@ GET  /api/jobs/                           Lista ofert
 GET  /api/jobs/<id>/                      Szczegóły oferty
 GET  /api/jobs/search/?q=&work_mode=      Wyszukiwanie (uruchamia scraper jeśli brak cache)
 GET  /api/jobs/search/status/?q=          Status scrapowania
+```
+
+Pozostałe endpointy użytkownika:
+
+```
+GET        /api/users/me/                          Aktualne dane użytkownika (używane przy odświeżeniu strony)
+PATCH      /api/users/settings/                    Także widoczność i „otwarty na oferty”
+GET/PUT    /api/users/search-preference/           Preferowany tryb wyszukiwania
+POST/DEL   /api/users/avatar/, /api/users/cover/   Avatar i okładka profilu
+GET/POST   /api/users/posts/                       Posty w profilu (+ /posts/<id>/)
+GET        /api/users/profiles/<user_id>/          Publiczny profil
+POST       /api/users/password-reset/              Kod resetu hasła na e-mail
+POST       /api/users/password-reset/confirm/      Nowe hasło z kodem
+GET        /api/users/invitations/                 Zaproszenia od pracodawców
+POST       /api/users/invitations/<id>/respond/    Odpowiedź na zaproszenie
+```
+
+Kabinet rekrutera (`/api/recruiting/`):
+
+```
+POST       register/, verify-email/, resend-code/   Rejestracja rekrutera i kod weryfikacyjny
+GET/POST   my-jobs/        (+ my-jobs/<id>/)        Własne oferty (edycja PATCH, usunięcie DELETE)
+GET/POST   applications/                            Aplikacje („Aplikuj bezpośrednio” — kandydat)
+GET        jobs/<id>/candidates/?mode=classic|ai    Kandydaci do oferty
+GET        candidates/?job_id=&source=&mode=&q=     Katalog kandydatów
+GET        company-jobs/status/                     Status wyszukiwania ofert firmy
+POST       company-jobs/refresh/                    Ponowne wyszukiwanie (z cooldownem)
+GET        claims/?status=  (PATCH claims/<id>/)     Potwierdzanie znalezionych ofert firmy
+POST       talent-search/                           Wyszukiwanie talentów
+POST       offers/generate/                         Szkic oferty od AI
+GET/POST   offers/         (+ offers/<id>/)         Wysyłka ofert; kandydat zmienia status
+```
+
+Czat (`/api/chat/`) i starszy kabinet pracodawcy (`/api/employers/`):
+
+```
+GET        /api/chat/conversations/                       Lista rozmów
+GET/POST   /api/chat/conversations/<id>/messages/?after=  Wiadomości (odpytywanie) i wysyłka
+POST       /api/chat/conversations/<id>/read/             Oznacz jako przeczytane
+WS         /ws/chat/?token=<access>                       Strumień użytkownika (lista rozmów)
+WS         /ws/chat/<id>/?token=<access>                  Nowe wiadomości w rozmowie
+
+GET/POST   /api/employers/profile/                        Profil pracodawcy
+GET        /api/employers/jobs/                           Oferty firmy (POST jobs/<id>/link/, unlink/)
+GET        /api/employers/jobs/<id>/candidates/           Anonimowe karty kandydatów
+POST       /api/employers/jobs/<id>/candidates/<id>/invite/   Zaproszenie
+GET        /api/employers/jobs/<id>/candidates/<id>/profile/  Pełny profil (po akceptacji)
 ```
 
 ---
@@ -331,6 +511,14 @@ Bazowy algorytm (`jobs/services/tag_matcher.py`), który działa domyślnie w tr
 - Przyznaje +10 punktów bonusowych, jeśli format pracy oferty pokrywa się z preferencjami kandydata.
 - Koryguje ocenę na podstawie poziomu doświadczenia: +10 punktów za dokładne dopasowanie (np. middle == middle) lub -5 punktów za brak dopasowania.
 
+##### AI po stronie rekrutera
+
+- **Wyszukiwanie talentów** (`recruiting/services/query_parser.py`): LLM zamienia zapytanie rekrutera w języku naturalnym („senior Python, zdalnie, Django i AWS”) na kryteria — poziomy, formaty pracy, do 20 znormalizowanych umiejętności. Odpowiedź jest oczyszczana; przy błędzie lub braku umiejętności działa parsowanie słowami kluczowymi. Rekruter może poprawić kryteria w interfejsie.
+- **Ranking kandydatów** (`recruiting/services/candidates.py`): bazowy wynik liczy formuła dopasowania tagów, a w trybie AI LLM ponownie ocenia 20 najlepszych. Pierwsze wywołanie jest próbą — jeśli się nie powiedzie, pozostałe są pomijane; cała ocena AI ma budżet 20 s. Każdy błąd zostawia wynik z formuły.
+- **Szkice ofert** (`recruiting/services/offer_writer.py`): LLM pisze tytuł, warunki i treść oferty na podstawie oferty pracy lub kryteriów wyszukiwania; przy błędzie używany jest szablon (osobne sformułowania dla niezależnych rekruterów).
+- **Matching pracodawcy** (`employers/services/`): filtr twardy (poziom, format, wynagrodzenie, wspólne umiejętności) → wynik 0–100 z wag (wymagane umiejętności 45, mile widziane 15, poziom 15, wynagrodzenie 10, format 5, zweryfikowane umiejętności 10) → korekta AI dla top 20 (±5 punktów) z krótkim podsumowaniem po polsku.
+- **Słownik umiejętności i wynagrodzenia** (`jobs/services/skills.py`, `jobs/services/salary.py`): umiejętności z ofert i profili są normalizowane przy każdym zapisie, a widełki płacowe parsowane do `salary_min/max/currency`.
+
 ---
 
 #### Jak działa autoryzacja przez Google
@@ -401,6 +589,38 @@ localStorage.setItem('refresh_token', data.refresh);
 
 Od tej chwili wszystkie zapytania do API lecą z nagłówkiem `Authorization: Bearer <access_token>` — tak samo jak przy logowaniu przez email.
 
+> Po odświeżeniu strony frontend pobiera świeże dane użytkownika z `GET /api/users/me/` (motyw, preferencje wyszukiwania, zapisane oferty), a nie z kopii w `localStorage`.
+
+---
+
+#### Kabinet rekrutera
+
+Aplikacja `recruiting` obsługuje rekruterów — od rejestracji po rozmowę z kandydatem.
+
+1. **Rejestracja i role.** Rekruter rejestruje się przez `POST /api/recruiting/register/`. Domena e-mail decyduje o rodzaju konta: firmowa → rekruter firmy (musi potwierdzić 6-cyfrowy kod: ważny 15 min, 5 prób, ponowne wysłanie co 60 s), publiczna (gmail.com itp.) → niezależny rekruter. Kody są przechowywane wyłącznie jako HMAC.
+2. **Własne oferty i „Aplikuj bezpośrednio”.** Rekruter publikuje oferty w NextStep; kandydat aplikuje jednym kliknięciem (ponowna aplikacja jest odrzucana). Rekruter widzi listę kandydatów do oferty w rankingu klasycznym lub AI.
+3. **Oferty firmy.** Po weryfikacji e-maila zadanie Celery uruchamia oba scrapery z nazwą firmy i dopasowuje znalezione oferty (z normalizacją nazw, form prawnych i cudzysłowów). Rekruter potwierdza lub odrzuca każdą z nich. Ponieważ nazwa firmy jest deklarowana samodzielnie, potwierdzone oferty liczą się dopiero po zatwierdzeniu firmy przez administratora w Django Admin.
+4. **Wyszukiwanie talentów.** Zapytanie w języku naturalnym → kryteria (LLM lub słowa kluczowe) → ranking kandydatów. Pula kandydatów to osoby, które aplikowały na oferty rekrutera, oraz kandydaci z włączoną opcją „otwarty na oferty”.
+5. **Oferty dla kandydatów.** Szkic od AI (lub z szablonu), wysyłka do maks. 50 kandydatów naraz, jedna aktywna oferta na parę kandydat + oferta pracy. Wysłanie oferty otwiera rozmowę w czacie. Kandydat akceptuje lub odrzuca ofertę.
+
+Wywołania korzystające z LLM, kody e-mail, oferty i wiadomości mają osobne limity (DRF throttling, patrz Krok 0).
+
+#### Czat w czasie rzeczywistym
+
+Rozmowę otwiera wyłącznie oferta od rekrutera. Wiadomości wysyła się zawsze przez REST (`POST .../messages/`), a WebSocket (Django Channels) służy tylko do natychmiastowego dostarczania:
+
+- `ws/chat/<id>/?token=<access>` — nowe wiadomości w otwartej rozmowie (`message.new`), tylko dla uczestników;
+- `ws/chat/?token=<access>` — strumień użytkownika (`conversation.updated`): podgląd ostatniej wiadomości i liczba nieprzeczytanych na liście rozmów.
+
+Token JWT jest sprawdzany przy handshake, a origin musi być na liście `CORS_ALLOWED_ORIGINS`. Frontend otwiera gniazda dopiero po udanym zapytaniu REST (świeży token). Gdy gniazdo nie działa, odpytuje serwer co 4 s i próbuje połączyć się ponownie co 15 s. W Dockerze warstwą kanałów jest Redis (`CHANNELS_REDIS_URL`), lokalnie — pamięć procesu. Na produkcji: `daphne -b 0.0.0.0 -p 8000 base.asgi:application`.
+
+#### Prywatność i AI Act
+
+- Rekruter i pracodawca widzą tylko anonimowe karty kandydatów (`Kandydat #<id>`, poziom, umiejętności, dopasowanie). Imię, e-mail, CV i oczekiwania płacowe są widoczne dopiero, gdy kandydat zaaplikował na ofertę rekrutera lub zaakceptował jego ofertę (odrzucenie oferty ponownie je ukrywa). W starszym kabinecie pracodawcy — po akceptacji zaproszenia i tylko dopóki kandydat jest widoczny dla pracodawców.
+- Do LLM nigdy nie trafiają imię, e-mail, tekst CV ani identyfikatory użytkowników — tylko umiejętności, poziom, formaty i wynagrodzenie.
+- Każda odpowiedź AI zawiera `ai_disclaimer`: „AI tylko rekomenduje — decyzję podejmuje człowiek.” (EU AI Act).
+- Osoby spoza rozmowy dostają 403, a zapytanie o kandydatów do cudzej oferty — 404.
+
 ---
 
 #### Stos technologiczny
@@ -415,6 +635,10 @@ Od tej chwili wszystkie zapytania do API lecą z nagłówkiem `Authorization: Be
 | Scrapery | BeautifulSoup4 + requests | Pobieranie ofert ze stron |
 | Autentykacja | JWT + Google OAuth | Logowanie przez email i Google |
 | Infrastruktura | Docker Compose + Nginx | Lokalny deployment całego stosu |
+| WebSocket | Django Channels + daphne (+ Redis) | Czat w czasie rzeczywistym |
+| AI | Ollama / Anthropic / Gemini | Dopasowanie, wyszukiwanie talentów, szkice ofert |
+| Testy | pytest + factory_boy, Playwright | Testy backendu i scenariusze e2e (`frontend/e2e/`) |
+| Dev stand | SQLite | Praca lokalna bez Postgresa, Celery i Redisa |
 
 #### Struktura projektu
 
@@ -428,6 +652,7 @@ NextStep/
 │   ├── requirements.txt
 │   └── src/
 │       ├── manage.py
+│       ├── conftest.py          # Wspólne fixtury pytest
 │       ├── .env
 │       ├── celerybeat-schedule
 │       ├── celerybeat-schedule.bak
@@ -447,6 +672,29 @@ NextStep/
 │       │   ├── settings.py
 │       │   ├── urls.py
 │       │   └── wsgi.py
+│       ├── chat/               # Czat: rozmowy, wiadomości, WebSocket
+│       │   ├── tests/
+│       │   ├── consumers.py     # Konsumenci WebSocket
+│       │   ├── models.py
+│       │   ├── routing.py       # ws/chat/, ws/chat/<id>/
+│       │   ├── services.py      # Zapis wiadomości + push
+│       │   ├── urls.py
+│       │   ├── views.py
+│       │   └── ws_auth.py       # JWT przy handshake
+│       ├── employers/          # Starszy kabinet pracodawcy: matching, zaproszenia
+│       │   ├── management/commands/seed_demo.py   # Dane demo
+│       │   ├── services/
+│       │   │   ├── dispatch.py
+│       │   │   ├── matching.py
+│       │   │   ├── rerank.py          # Korekta AI top 20
+│       │   │   └── verified_skills.py # SkillProof (punkt podłączenia)
+│       │   ├── tests/
+│       │   ├── models.py
+│       │   ├── permissions.py
+│       │   ├── signals.py
+│       │   ├── tasks.py
+│       │   ├── urls.py
+│       │   └── views.py
 │       ├── jobs/               # Oferty pracy, scrapery, zadania Celery
 │       │   ├── migrations/
 │       │   ├── tests/
@@ -458,7 +706,10 @@ NextStep/
 │       │   │   ├── ai_matcher.py
 │       │   │   ├── matching.py
 │       │   │   ├── query_expander.py
+│       │   │   ├── salary.py      # Parsowanie wynagrodzeń
+│       │   │   ├── skills.py      # Słownik umiejętności
 │       │   │   └── tag_matcher.py
+│       │   ├── management/commands/backfill_company_logos.py
 │       │   ├── admin.py
 │       │   ├── apps.py
 │       │   ├── base_scraper.py
@@ -471,6 +722,22 @@ NextStep/
 │       │   ├── theprotocol_scraper.py
 │       │   ├── urls.py
 │       │   └── views.py
+│       ├── recruiting/         # Kabinet rekrutera
+│       │   ├── services/       # Kandydaci, oferty firmy, wyszukiwanie talentów, oferty
+│       │   │   ├── candidates.py
+│       │   │   ├── company.py
+│       │   │   ├── company_search.py
+│       │   │   ├── email_domains.py
+│       │   │   ├── jobs.py
+│       │   │   ├── offer_writer.py
+│       │   │   ├── offers.py
+│       │   │   └── query_parser.py
+│       │   ├── tests/
+│       │   ├── models.py
+│       │   ├── serializers.py
+│       │   ├── tasks.py
+│       │   ├── urls.py
+│       │   └── views.py
 │       └── users/              # Autentykacja, profile, zapisane oferty
 │           ├── migrations/
 │           ├── tests/
@@ -480,24 +747,44 @@ NextStep/
 │           ├── admin.py
 │           ├── apps.py
 │           ├── backends.py
+│           ├── code_responses.py
 │           ├── models.py
 │           ├── pagination.py
+│           ├── permissions.py   # IsCandidate, IsRecruiter, IsCompanyRecruiter
+│           ├── services/        # Konta, kody e-mail
 │           ├── serializers.py
+│           ├── tasks.py
 │           ├── urls.py
 │           └── views.py
+├── design/                    # Ekrany referencyjne v5 (jasne i ciemne)
+├── docs/screenshots/          # Zrzuty ekranu do README
 ├── frontend/
 │   ├── assets/
 │   │   ├── logo.png
 │   │   └── logo.svg
+│   ├── e2e/run_e2e.mjs      # Testy e2e (Playwright)
 │   ├── uploads/
+│   ├── api.js               # Klient API (JWT)
+│   ├── app.html             # Aplikacja
 │   ├── app.jsx              # Główny komponent
+│   ├── config.js            # API_BASE i CHAT_WS_URL
 │   ├── components.jsx       # Wielokrotnie używane komponenty
 │   ├── data.js
-│   ├── index.html
+│   ├── index.html           # Strona startowa
+│   ├── landing.css, landing.js, support.js
+│   ├── mocks.js             # Tryb mock = kontrakt API
 │   ├── NextStep.html        # Punkt wejścia
 │   ├── pages-app.jsx        # Strony aplikacji
+│   ├── pages-chat.jsx       # Czat
+│   ├── pages-employer.jsx   # Kabinet pracodawcy
+│   ├── pages-offers.jsx     # Oferty (kandydat i rekruter)
+│   ├── pages-vacancies.jsx  # Oferty rekrutera
 │   ├── pages-auth.jsx       # Strony autoryzacji
 │   └── styles.css           # Globalne style
+├── CLAUDE.md                  # Wskazówki dla agentów AI
+├── DESIGN.md                  # System designu
+├── TODO.md                    # Zrobione i do zrobienia
+├── recruiter-cabinet-plan.md  # Plan kabinetu rekrutera
 ├── docker-compose.yml
 ├── package.json
 └── README.md
@@ -519,7 +806,9 @@ A web application for searching IT job offers with personalized recommendations.
   - [Step 3 — Run migrations](#step-3--run-migrations)
   - [Step 4 — Create a superuser (optional)](#step-4--create-a-superuser-optional)
   - [Step 5 — Run the tests (optional)](#step-5--run-the-tests-optional)
+  - [Step 6 — Load demo data (optional)](#step-6--load-demo-data-optional)
   - [Done](#done)
+  - [Running without Docker (dev stand)](#running-without-docker-dev-stand)
 - [Screenshots](#screenshots)
 - [Project overview](#project-overview)
   - [What is NextStep](#what-is-nextstep)
@@ -528,6 +817,9 @@ A web application for searching IT job offers with personalized recommendations.
   - [How the scrapers work](#how-the-scrapers-work)
   - [AI & LLM Integration](#ai--llm-integration)
   - [How Google authorization works](#how-google-authorization-works)
+  - [Recruiter cabinet](#recruiter-cabinet)
+  - [Real-time chat](#real-time-chat)
+  - [Privacy and the AI Act](#privacy-and-the-ai-act)
   - [Tech stack](#tech-stack)
   - [Project structure](#project-structure)
 
@@ -544,10 +836,10 @@ A web application for searching IT job offers with personalized recommendations.
 In the `backend/src/` directory, create a `.env` file with the required variables:
 
 ```env
-# Database
-DB_NAME=nextstep
-DB_USER=nextstep
-DB_PASSWORD=nextstep
+# Database (defaults from docker-compose.yml)
+DB_NAME=nextstep_db
+DB_USER=postgres
+DB_PASSWORD=postgres
 DB_HOST=db
 DB_PORT=5432
 
@@ -557,14 +849,39 @@ OLLAMA_BASE_URL=http://ollama:11434
 OLLAMA_MODEL=llama3.2:3b
 GEMINI_API_KEY=
 GEMINI_MODEL=gemini-flash-latest
+ANTHROPIC_API_KEY=
+ANTHROPIC_MODEL=claude-haiku-5-5
 
 # Google OAuth login — see the "How Google authorization works" section
-GOOGLE_CLIENT_ID=
+CLIENT_ID=
+
+# E-mail over SMTP (optional). Without these variables e-mail codes are printed to the server console.
+EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+EMAIL_HOST=
+EMAIL_PORT=587
+EMAIL_HOST_USER=
+EMAIL_HOST_PASSWORD=
+EMAIL_USE_TLS=true
+DEFAULT_FROM_EMAIL=
+
+# Limits (optional, defaults shown)
+# sign-up, password reset, e-mail codes
+EMAIL_CODES_THROTTLE=30/hour
+# AI candidate search
+TALENT_SEARCH_THROTTLE=60/hour
+# offers sent by recruiters
+OFFERS_THROTTLE=30/hour
+# chat messages sent
+CHAT_MESSAGES_THROTTLE=120/minute
+# seconds between manual refreshes of company jobs
+RECRUITER_REFRESH_COOLDOWN=300
 ```
 
 > If `LLM_PROVIDER` is not set, `ollama` is used by default. Using Anthropic/Gemini requires the corresponding provider's API key.
 
-> **Where to get `GOOGLE_CLIENT_ID`:** go to the [Google Cloud Console](https://console.cloud.google.com/apis/credentials), create (or select) a project, then **Create Credentials → OAuth client ID** of type *Web application*. Add `http://localhost:5500` as an *Authorized JavaScript origin*. Paste the resulting Client ID into both the backend `.env` (`GOOGLE_CLIENT_ID`) and the frontend configuration (`GOOGLE_CLIENT_ID` in `frontend/data.js` or the relevant config file), since the same identifier is used on both sides — see [How Google authorization works](#how-google-authorization-works).
+> `CELERY_BROKER_URL`, `CELERY_RESULT_BACKEND` and `CHANNELS_REDIS_URL` (the WebSocket channel layer) are already set by `docker-compose.yml`. Without `CHANNELS_REDIS_URL` an in-memory layer is used (enough for a single process such as `runserver`).
+
+> **Where to get the Google Client ID:** go to the [Google Cloud Console](https://console.cloud.google.com/apis/credentials), create (or select) a project, then **Create Credentials → OAuth client ID** of type *Web application*. Add `http://localhost:5500` as an *Authorized JavaScript origin*. Paste the resulting Client ID into both the backend `.env` (the `CLIENT_ID` variable) and the frontend (the `GOOGLE_CLIENT_ID` constant in `frontend/pages-auth.jsx`), since the same identifier is used on both sides — see [How Google authorization works](#how-google-authorization-works).
 
 #### Step 1 — Start Docker Desktop
 
@@ -576,7 +893,9 @@ Make sure Docker Desktop is running (the whale icon in the menu bar).
 docker-compose up --build
 ```
 
-Wait until all services have started — you'll see logs from `db`, `redis`, `api`, `celery`, and `frontend`.
+Wait until all services have started — you'll see logs from `db`, `redis`, `api`, `celery`, `celery-beat`, `ollama`, and `frontend`.
+
+> On the first start with `LLM_PROVIDER=ollama`, pull the model: `docker-compose exec ollama ollama pull llama3.2:3b`.
 
 #### Step 3 — Run migrations
 
@@ -604,16 +923,73 @@ docker-compose exec api pytest
 
 The tests (`test_auth.py`, `test_google_oauth.py`, and others) use data factories (`factories.py`) and the configuration from `pytest.ini`.
 
+The tests can also run locally, without Docker or Postgres (SQLite), from `backend/src`:
+
+```bash
+DB_ENGINE=sqlite python -m pytest -c ../pytest.ini
+```
+
+They cover, among others, authentication, e-mail codes, the recruiter cabinet, candidate data privacy, and the REST and WebSocket chat.
+
+#### Step 6 — Load demo data (optional)
+
+```bash
+docker-compose exec api python manage.py seed_demo
+```
+
+The command is idempotent (safe to run repeatedly) and refuses to run when `DEBUG=False`. It creates demo accounts (the shared password is the `DEMO_PASSWORD` constant in `backend/src/employers/management/commands/seed_demo.py`):
+
+| E-mail | Role |
+|--------|------|
+| `admin@nextstep.local` | administrator (Django Admin) |
+| `candidate@nextstep.local` | candidate with an invitation and an offer from a recruiter (open chat) |
+| `cand01..cand11@nextstep.local` | additional candidates |
+| `recruiter@nextstep.local` | company recruiter (Acme Software, company approved) |
+| `indie-recruiter@nextstep.local` | independent recruiter |
+| `employer@nextstep.local` | verified employer (Acme Software, legacy cabinet) |
+| `pending@nextstep.local` | unverified employer |
+
 #### Done
 
 | Service | Address |
 |---------|---------|
-| Frontend (site) | http://localhost:5500 |
+| Frontend (landing) | http://localhost:5500 |
+| App | http://localhost:5500/app.html |
 | Backend API | http://localhost:8000 |
+| Django Admin | http://localhost:8000/admin/ |
+| Chat WebSocket | ws://localhost:8000/ws/chat/ |
 | Database | localhost:5432 |
 | Redis | localhost:6380 |
+| Ollama | localhost:11434 |
 
 > Migrations only need to be run once (or when new ones appear). On subsequent runs, `docker-compose up` is enough.
+
+#### Running without Docker (dev stand)
+
+Local work does not need Postgres, Celery or Redis: the backend runs on SQLite, background tasks run without a broker (or are skipped), and the chat uses an in-memory channel layer.
+
+```bash
+# Backend
+cd backend
+python -m venv .venv && source .venv/bin/activate    # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cd src
+export DB_ENGINE=sqlite                              # PowerShell: $env:DB_ENGINE='sqlite'
+python manage.py migrate
+python manage.py seed_demo
+python manage.py runserver 8000                      # HTTP + WebSocket (daphne)
+
+# Frontend (in a second terminal, from the project root)
+cd frontend
+python -m http.server 5500
+```
+
+Then open http://localhost:5500/app.html.
+
+- `DB_ENGINE=sqlite` must be set in the same terminal that runs `runserver`/`seed_demo` — otherwise Django uses Postgres from `backend/src/.env`.
+- E-mail codes (recruiter verification, password reset) are printed in the `runserver` console.
+- To test without spending the LLM quota, point it at a server that doesn't exist: `export LLM_PROVIDER=ollama OLLAMA_BASE_URL=http://127.0.0.1:9` — every AI feature then takes its fallback path.
+- The frontend's API address is set only in `frontend/config.js` (`window.API_BASE`).
 
 ---
 
@@ -667,6 +1043,20 @@ https://github.com/user-attachments/assets/6d276c6a-6bd5-4d2f-b229-92320141d58d
 
 NextStep is an SPA with a Django REST API backend. The user registers, fills out a profile (role, skills, experience, work format, expected salary), and the system then searches for matching IT job offers on Polish job boards and displays them with a match percentage.
 
+The platform is two-sided — besides candidates it serves recruiters:
+
+| Role | What they can do |
+|------|------------------|
+| **Candidate** | Job search and recommendations, saved jobs and application statuses, "Apply directly" to jobs published on NextStep, a public profile (avatar, cover, bio, CV, posts), an "open to offers" toggle, replying to offers and invitations, chat with a recruiter |
+| **Company recruiter** | Sign-up with a company e-mail and a verification code, own jobs, automatic search for the company's jobs on job boards, candidates for a job, talent search, offers to candidates, chat |
+| **Independent recruiter** | Same as a company recruiter, but without company jobs (signs up with a public e-mail address) |
+| **Employer** (legacy cabinet) | Linking company jobs, anonymous candidate cards with a match score, invitations to a test or an interview |
+| **Administrator** | Django Admin: employer verification, approving recruiters' companies |
+
+The role is chosen at sign-up and cannot be changed later (one e-mail = one role). Whether a recruiter is a company or an independent recruiter is decided by the e-mail domain.
+
+The interface is in Polish and has light and dark themes.
+
 ---
 
 #### Why React
@@ -679,6 +1069,11 @@ React was chosen to build the SPA — the user sees a single page that updates d
 
 React is loaded via CDN with no bundler (Webpack/Vite). JSX is transpiled directly in the browser by Babel Standalone.
 
+- `index.html` — the landing page (including the "Dla rekruterów" page for recruiters), `app.html` — the app.
+- `config.js` — the only place with the API address (`window.API_BASE`) and the chat WebSocket address (`window.CHAT_WS_URL`).
+- `api.js` — the API client (JWT, token refresh); `mocks.js` — mock mode and, at the same time, the recruiter cabinet API contract (response shapes, error codes).
+- The look is described in `DESIGN.md` (colors, fonts, components, screens); the v5 reference screens live in `design/` (light `X.dc.html`, dark `X-ciemny.dc.html`).
+
 **Application pages:**
 
 | Page | Description |
@@ -690,6 +1085,19 @@ React is loaded via CDN with no bundler (Webpack/Vite). JSX is transpiled direct
 | SavedPage | Saved job offers |
 | ProfilePage | Profile overview and CV upload |
 | SettingsPage | Theme (dark/light), logout |
+| RecommendationsFeed | Full-screen, one-by-one review of recommendations |
+| JobPage | Opened job: match, salary, skills, "Apply directly" |
+| PublicProfilePage | Public profile: avatar, cover, bio, CV, posts |
+| InvitationsPage | Invitations from employers (candidate) |
+| CandidateOffersPage | Offers from recruiters: accept or decline (candidate) |
+| ChatPage | Candidate–recruiter chat (WebSocket with polling fallback) |
+| MyJobsPage | The recruiter's own jobs: create, edit, close |
+| RecruiterCompanyJobsPage | Company jobs found on job boards, to confirm |
+| JobCandidatesPage | Candidates for a job (classic or AI ranking) |
+| CandidatesCatalogPage | The recruiter's candidate catalog |
+| TalentSearchPage | Talent search with a natural-language query |
+| RecruiterOffersPage | Generating and sending offers, their statuses |
+| CompanyProfilePage, CompanyJobsPage, CandidatesPage | Legacy employer cabinet |
 
 ---
 
@@ -702,6 +1110,18 @@ Django was chosen as the backend framework for the REST API. Combined with Djang
 - **DRF serializers** — JSON validation and data serialization written declaratively
 - **Celery integration** — the Django project is the foundation for Celery workers that run the scrapers in the background
 - **Django Admin** — a ready-made panel for managing data without writing a UI
+- **Django Channels + daphne** — WebSocket for the chat; `runserver` serves HTTP and WebSocket at the same time
+
+**Django apps:**
+
+| App | Responsible for |
+|-----|-----------------|
+| `users` | Accounts, JWT and Google OAuth, profile and onboarding, CV, public profiles, e-mail codes, password reset, settings |
+| `jobs` | Job offers, scrapers, search, matching, LLM integration, skill dictionary, salary parsing |
+| `recruiting` | Recruiter cabinet: own jobs, applications, company jobs, talent search, offers to candidates |
+| `chat` | Conversations and messages (REST + WebSocket) |
+| `employers` | Legacy employer cabinet: candidate matching, invitations, the `seed_demo` command |
+| `base` | Django settings, Celery, ASGI (HTTP + WebSocket) |
 
 **API endpoints:**
 
@@ -722,6 +1142,53 @@ GET  /api/jobs/                           List of offers
 GET  /api/jobs/<id>/                      Offer details
 GET  /api/jobs/search/?q=&work_mode=      Search (triggers a scraper if no cache)
 GET  /api/jobs/search/status/?q=          Scraping status
+```
+
+Other user endpoints:
+
+```
+GET        /api/users/me/                          Current user data (used on page reload)
+PATCH      /api/users/settings/                    Also visibility and "open to offers"
+GET/PUT    /api/users/search-preference/           Preferred search mode
+POST/DEL   /api/users/avatar/, /api/users/cover/   Profile avatar and cover
+GET/POST   /api/users/posts/                       Profile posts (+ /posts/<id>/)
+GET        /api/users/profiles/<user_id>/          Public profile
+POST       /api/users/password-reset/              Password reset code by e-mail
+POST       /api/users/password-reset/confirm/      New password with the code
+GET        /api/users/invitations/                 Invitations from employers
+POST       /api/users/invitations/<id>/respond/    Reply to an invitation
+```
+
+Recruiter cabinet (`/api/recruiting/`):
+
+```
+POST       register/, verify-email/, resend-code/   Recruiter sign-up and verification code
+GET/POST   my-jobs/        (+ my-jobs/<id>/)        Own jobs (edit with PATCH, delete with DELETE)
+GET/POST   applications/                            Applications ("Apply directly" — candidate)
+GET        jobs/<id>/candidates/?mode=classic|ai    Candidates for a job
+GET        candidates/?job_id=&source=&mode=&q=     Candidate catalog
+GET        company-jobs/status/                     Status of the company job search
+POST       company-jobs/refresh/                    Search again (with a cooldown)
+GET        claims/?status=  (PATCH claims/<id>/)     Confirming the company jobs found
+POST       talent-search/                           Talent search
+POST       offers/generate/                         AI offer draft
+GET/POST   offers/         (+ offers/<id>/)         Sending offers; the candidate changes the status
+```
+
+Chat (`/api/chat/`) and the legacy employer cabinet (`/api/employers/`):
+
+```
+GET        /api/chat/conversations/                       List of conversations
+GET/POST   /api/chat/conversations/<id>/messages/?after=  Messages (polling) and sending
+POST       /api/chat/conversations/<id>/read/             Mark as read
+WS         /ws/chat/?token=<access>                       User stream (conversation list)
+WS         /ws/chat/<id>/?token=<access>                  New messages in a conversation
+
+GET/POST   /api/employers/profile/                        Employer profile
+GET        /api/employers/jobs/                           Company jobs (POST jobs/<id>/link/, unlink/)
+GET        /api/employers/jobs/<id>/candidates/           Anonymous candidate cards
+POST       /api/employers/jobs/<id>/candidates/<id>/invite/   Invitation
+GET        /api/employers/jobs/<id>/candidates/<id>/profile/  Full profile (after acceptance)
 ```
 
 ---
@@ -832,6 +1299,14 @@ The base algorithm (`jobs/services/tag_matcher.py`), which runs by default in `m
 - Awards +10 bonus points if the offer's work format matches the candidate's preferences.
 - Adjusts the score based on experience level: +10 points for an exact match (e.g. middle == middle), or -5 points for a mismatch.
 
+##### AI on the recruiter side
+
+- **Talent search** (`recruiting/services/query_parser.py`): the LLM turns the recruiter's natural-language query ("senior Python, remote, Django and AWS") into criteria — levels, work formats, up to 20 normalized skills. The answer is sanitized; on an error or with no skills, keyword parsing takes over. The recruiter can edit the criteria in the UI.
+- **Candidate ranking** (`recruiting/services/candidates.py`): the base score comes from the tag-matching formula, and in AI mode the LLM re-scores the top 20. The first call is a probe — if it fails, the rest are skipped; the whole AI scoring has a 20 s budget. Any error keeps the formula score.
+- **Offer drafts** (`recruiting/services/offer_writer.py`): the LLM writes the offer title, terms and text from the job or the search criteria; on an error a template is used (with separate wording for independent recruiters).
+- **Employer matching** (`employers/services/`): a hard filter (level, format, salary, shared skills) → a 0–100 weighted score (required skills 45, nice-to-have 15, level 15, salary 10, format 5, verified skills 10) → an AI adjustment for the top 20 (±5 points) with a short summary in Polish.
+- **Skill dictionary and salaries** (`jobs/services/skills.py`, `jobs/services/salary.py`): skills from jobs and profiles are normalized on every save, and salary ranges are parsed into `salary_min/max/currency`.
+
 ---
 
 #### How Google authorization works
@@ -902,6 +1377,38 @@ localStorage.setItem('refresh_token', data.refresh);
 
 From this point on, all API requests go out with the `Authorization: Bearer <access_token>` header — just like with email login.
 
+> On a page reload the frontend fetches fresh user data from `GET /api/users/me/` (theme, search preference, saved jobs), not from the copy in `localStorage`.
+
+---
+
+#### Recruiter cabinet
+
+The `recruiting` app serves recruiters — from sign-up to a conversation with a candidate.
+
+1. **Sign-up and roles.** A recruiter signs up via `POST /api/recruiting/register/`. The e-mail domain decides the account kind: a company domain → company recruiter (must confirm a 6-digit code: valid 15 min, 5 attempts, resend every 60 s), a public one (gmail.com etc.) → independent recruiter. Codes are stored only as an HMAC.
+2. **Own jobs and "Apply directly".** The recruiter publishes jobs on NextStep; a candidate applies with one click (a repeat application is refused). The recruiter sees the candidates for a job in a classic or AI ranking.
+3. **Company jobs.** After e-mail verification a Celery task runs both scrapers with the company name and matches the jobs found (normalizing names, legal suffixes and quotes). The recruiter confirms or rejects each of them. Because the company name is self-declared, confirmed jobs count only after an administrator approves the company in Django Admin.
+4. **Talent search.** A natural-language query → criteria (LLM or keywords) → a candidate ranking. The candidate pool is the people who applied to the recruiter's jobs plus candidates with "open to offers" turned on.
+5. **Offers to candidates.** An AI (or template) draft, sending to up to 50 candidates at once, one active offer per candidate + job pair. Sending an offer opens a chat conversation. The candidate accepts or declines the offer.
+
+LLM-backed calls, e-mail codes, offers and messages have separate limits (DRF throttling, see Step 0).
+
+#### Real-time chat
+
+A conversation is opened only by an offer from a recruiter. Messages are always sent via REST (`POST .../messages/`); the WebSocket (Django Channels) is used only for instant delivery:
+
+- `ws/chat/<id>/?token=<access>` — new messages in the open conversation (`message.new`), participants only;
+- `ws/chat/?token=<access>` — the user stream (`conversation.updated`): last-message preview and unread count in the conversation list.
+
+The JWT is checked at the handshake, and the origin must be in `CORS_ALLOWED_ORIGINS`. The frontend opens the sockets only after a successful REST call (fresh token). While a socket is down, it polls the server every 4 s and tries to reconnect every 15 s. In Docker the channel layer is Redis (`CHANNELS_REDIS_URL`), locally the process memory. In production: `daphne -b 0.0.0.0 -p 8000 base.asgi:application`.
+
+#### Privacy and the AI Act
+
+- Recruiters and employers see only anonymous candidate cards (`Kandydat #<id>`, level, skills, match). Name, e-mail, CV and salary expectations become visible only once the candidate has applied to the recruiter's job or accepted their offer (declining the offer hides them again). In the legacy employer cabinet — after the candidate accepts an invitation, and only while they stay visible to employers.
+- The LLM never receives the name, e-mail, CV text or user ids — only skills, level, formats and salary.
+- Every AI answer carries `ai_disclaimer`: "AI tylko rekomenduje — decyzję podejmuje człowiek." ("AI only recommends — a human makes the decision", EU AI Act).
+- People outside a conversation get 403, and a request for the candidates of someone else's job gets 404.
+
 ---
 
 #### Tech stack
@@ -916,6 +1423,10 @@ From this point on, all API requests go out with the `Authorization: Bearer <acc
 | Scrapers | BeautifulSoup4 + requests | Fetching offers from websites |
 | Authentication | JWT + Google OAuth | Login via email and Google |
 | Infrastructure | Docker Compose + Nginx | Local deployment of the whole stack |
+| WebSocket | Django Channels + daphne (+ Redis) | Real-time chat |
+| AI | Ollama / Anthropic / Gemini | Matching, talent search, offer drafts |
+| Tests | pytest + factory_boy, Playwright | Backend tests and e2e scenarios (`frontend/e2e/`) |
+| Dev stand | SQLite | Local work without Postgres, Celery and Redis |
 
 #### Project structure
 
@@ -929,6 +1440,7 @@ NextStep/
 │   ├── requirements.txt
 │   └── src/
 │       ├── manage.py
+│       ├── conftest.py          # Shared pytest fixtures
 │       ├── .env
 │       ├── celerybeat-schedule
 │       ├── celerybeat-schedule.bak
@@ -948,6 +1460,29 @@ NextStep/
 │       │   ├── settings.py
 │       │   ├── urls.py
 │       │   └── wsgi.py
+│       ├── chat/               # Chat: conversations, messages, WebSocket
+│       │   ├── tests/
+│       │   ├── consumers.py     # WebSocket consumers
+│       │   ├── models.py
+│       │   ├── routing.py       # ws/chat/, ws/chat/<id>/
+│       │   ├── services.py      # Message writes + push
+│       │   ├── urls.py
+│       │   ├── views.py
+│       │   └── ws_auth.py       # JWT at the handshake
+│       ├── employers/          # Legacy employer cabinet: matching, invitations
+│       │   ├── management/commands/seed_demo.py   # Demo data
+│       │   ├── services/
+│       │   │   ├── dispatch.py
+│       │   │   ├── matching.py
+│       │   │   ├── rerank.py          # AI re-rank of the top 20
+│       │   │   └── verified_skills.py # SkillProof (hook)
+│       │   ├── tests/
+│       │   ├── models.py
+│       │   ├── permissions.py
+│       │   ├── signals.py
+│       │   ├── tasks.py
+│       │   ├── urls.py
+│       │   └── views.py
 │       ├── jobs/               # Job offers, scrapers, Celery tasks
 │       │   ├── migrations/
 │       │   ├── tests/
@@ -959,7 +1494,10 @@ NextStep/
 │       │   │   ├── ai_matcher.py
 │       │   │   ├── matching.py
 │       │   │   ├── query_expander.py
+│       │   │   ├── salary.py      # Salary parsing
+│       │   │   ├── skills.py      # Skill dictionary
 │       │   │   └── tag_matcher.py
+│       │   ├── management/commands/backfill_company_logos.py
 │       │   ├── admin.py
 │       │   ├── apps.py
 │       │   ├── base_scraper.py
@@ -972,6 +1510,22 @@ NextStep/
 │       │   ├── theprotocol_scraper.py
 │       │   ├── urls.py
 │       │   └── views.py
+│       ├── recruiting/         # Recruiter cabinet
+│       │   ├── services/       # Candidates, company jobs, talent search, offers
+│       │   │   ├── candidates.py
+│       │   │   ├── company.py
+│       │   │   ├── company_search.py
+│       │   │   ├── email_domains.py
+│       │   │   ├── jobs.py
+│       │   │   ├── offer_writer.py
+│       │   │   ├── offers.py
+│       │   │   └── query_parser.py
+│       │   ├── tests/
+│       │   ├── models.py
+│       │   ├── serializers.py
+│       │   ├── tasks.py
+│       │   ├── urls.py
+│       │   └── views.py
 │       └── users/              # Authentication, profiles, saved offers
 │           ├── migrations/
 │           ├── tests/
@@ -981,24 +1535,44 @@ NextStep/
 │           ├── admin.py
 │           ├── apps.py
 │           ├── backends.py
+│           ├── code_responses.py
 │           ├── models.py
 │           ├── pagination.py
+│           ├── permissions.py   # IsCandidate, IsRecruiter, IsCompanyRecruiter
+│           ├── services/        # Accounts, e-mail codes
 │           ├── serializers.py
+│           ├── tasks.py
 │           ├── urls.py
 │           └── views.py
+├── design/                    # v5 reference screens (light and dark)
+├── docs/screenshots/          # Screenshots for the README
 ├── frontend/
 │   ├── assets/
 │   │   ├── logo.png
 │   │   └── logo.svg
+│   ├── e2e/run_e2e.mjs      # E2E tests (Playwright)
 │   ├── uploads/
+│   ├── api.js               # API client (JWT)
+│   ├── app.html             # The app
 │   ├── app.jsx              # Main component
+│   ├── config.js            # API_BASE and CHAT_WS_URL
 │   ├── components.jsx       # Reusable components
 │   ├── data.js
-│   ├── index.html
+│   ├── index.html           # Landing page
+│   ├── landing.css, landing.js, support.js
+│   ├── mocks.js             # Mock mode = API contract
 │   ├── NextStep.html        # Entry point
 │   ├── pages-app.jsx        # Application pages
+│   ├── pages-chat.jsx       # Chat
+│   ├── pages-employer.jsx   # Employer cabinet
+│   ├── pages-offers.jsx     # Offers (candidate and recruiter)
+│   ├── pages-vacancies.jsx  # Recruiter jobs
 │   ├── pages-auth.jsx       # Authentication pages
 │   └── styles.css           # Global styles
+├── CLAUDE.md                  # Notes for AI agents
+├── DESIGN.md                  # Design system
+├── TODO.md                    # Done and left to do
+├── recruiter-cabinet-plan.md  # Recruiter cabinet plan
 ├── docker-compose.yml
 ├── package.json
 └── README.md
