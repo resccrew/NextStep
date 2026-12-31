@@ -17,6 +17,7 @@ AI job search for IT specialists in Poland. Django REST API (`backend/`) + stati
 - Never commit `.env` or secrets.
 
 ## Dev stand (demo data)
+Docker, one command: `docker compose up --build` (one-shot `migrate` service runs `migrate` + `seed_demo`, `SEED_DEMO=0` skips the seed; `backend/src/.env` is optional and loaded via `env_file`; Ollama only with `--profile ollama`, which also pulls the model). Without Docker:
 Backend (no Postgres, Celery or Redis needed; signals fail safely without a broker):
 ```
 cd backend/src; $env:DB_ENGINE='sqlite'; python manage.py migrate; python manage.py seed_demo; python manage.py runserver 8000

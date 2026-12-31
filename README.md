@@ -45,7 +45,7 @@ Aplikacja webowa do wyszukiwania ofert pracy IT z personalizowanymi rekomendacja
 
 #### Krok 0 — Skonfiguruj zmienne środowiskowe
 
-W katalogu `backend/src/` utwórz plik `.env` z wymaganymi zmiennymi:
+Ten krok jest **opcjonalny** — projekt uruchamia się bez pliku `.env` (z wartościami domyślnymi, funkcje AI przechodzą wtedy na ścieżki zapasowe). Aby podać klucze LLM, Google lub SMTP, w katalogu `backend/src/` utwórz plik `.env`; `docker-compose.yml` wczyta go automatycznie:
 
 ```env
 # Baza danych (wartości domyślne z docker-compose.yml)
@@ -105,13 +105,15 @@ Upewnij się, że Docker Desktop jest uruchomiony (ikona wieloryba na pasku menu
 docker-compose up --build
 ```
 
-Poczekaj, aż wszystkie serwisy się uruchomią — zobaczysz logi od `db`, `redis`, `api`, `celery`, `celery-beat`, `ollama`, `frontend`.
+To jedyna komenda potrzebna do uruchomienia całego projektu. Poczekaj, aż wszystkie serwisy się uruchomią — zobaczysz logi od `db`, `redis`, `migrate`, `api`, `celery`, `celery-beat`, `frontend`. Jednorazowy serwis `migrate` sam wykonuje migracje i ładuje dane demo, a dopiero po nim startują `api`, `celery` i `celery-beat`.
 
-> Przy pierwszym uruchomieniu z `LLM_PROVIDER=ollama` pobierz model: `docker-compose exec ollama ollama pull llama3.2:3b`.
+> Lokalny model LLM (Ollama) jest opcjonalny: `docker-compose --profile ollama up --build` uruchamia dodatkowo serwis `ollama` i przy pierwszym starcie pobiera model `llama3.2:3b` (kilka GB). W `.env` ustaw wtedy `LLM_PROVIDER=ollama`.
+
+> Aby uruchomić bez danych demo: `SEED_DEMO=0 docker-compose up --build`.
 
 #### Krok 3 — Wykonaj migracje
 
-W **nowym terminalu**, gdy kontenery działają:
+Migracje wykonują się **automatycznie** przy każdym `docker-compose up` (serwis `migrate`). Ręcznie, jeśli potrzeba — w nowym terminalu, gdy kontenery działają:
 
 ```bash
 docker-compose exec api python manage.py migrate
@@ -145,6 +147,8 @@ Testy obejmują m.in. autoryzację, kody e-mail, kabinet rekrutera, prywatność
 
 #### Krok 6 — Załaduj dane demo (opcjonalnie)
 
+Dane demo ładują się **automatycznie** przy `docker-compose up` (chyba że ustawiono `SEED_DEMO=0`). Ręcznie:
+
 ```bash
 docker-compose exec api python manage.py seed_demo
 ```
@@ -172,9 +176,9 @@ Komenda jest idempotentna (można ją uruchamiać wielokrotnie) i odmawia dział
 | WebSocket czatu | ws://localhost:8000/ws/chat/ |
 | Baza danych | localhost:5432 |
 | Redis | localhost:6380 |
-| Ollama | localhost:11434 |
+| Ollama (`--profile ollama`) | localhost:11434 |
 
-> Migracje należy wykonać tylko raz (lub po pojawieniu się nowych). Przy kolejnych uruchomieniach wystarczy `docker-compose up`.
+> Przy kolejnych uruchomieniach wystarczy `docker-compose up` — nowe migracje zostaną zastosowane automatycznie. `docker-compose down -v` usuwa także bazę danych.
 
 #### Uruchomienie bez Dockera (dev stand)
 
@@ -833,7 +837,7 @@ A web application for searching IT job offers with personalized recommendations.
 
 #### Step 0 — Configure environment variables
 
-In the `backend/src/` directory, create a `.env` file with the required variables:
+This step is **optional** — the project starts without a `.env` file (with defaults; AI features then take their fallback paths). To provide LLM, Google or SMTP keys, create a `.env` file in `backend/src/`; `docker-compose.yml` loads it automatically:
 
 ```env
 # Database (defaults from docker-compose.yml)
@@ -893,13 +897,15 @@ Make sure Docker Desktop is running (the whale icon in the menu bar).
 docker-compose up --build
 ```
 
-Wait until all services have started — you'll see logs from `db`, `redis`, `api`, `celery`, `celery-beat`, `ollama`, and `frontend`.
+This is the only command needed to run the whole project. Wait until all services have started — you'll see logs from `db`, `redis`, `migrate`, `api`, `celery`, `celery-beat`, and `frontend`. The one-shot `migrate` service runs the migrations and loads the demo data itself; `api`, `celery` and `celery-beat` start only after it.
 
-> On the first start with `LLM_PROVIDER=ollama`, pull the model: `docker-compose exec ollama ollama pull llama3.2:3b`.
+> A local LLM (Ollama) is optional: `docker-compose --profile ollama up --build` also starts the `ollama` service and pulls the `llama3.2:3b` model on the first start (several GB). Then set `LLM_PROVIDER=ollama` in `.env`.
+
+> To start without demo data: `SEED_DEMO=0 docker-compose up --build`.
 
 #### Step 3 — Run migrations
 
-In a **new terminal**, while the containers are running:
+Migrations run **automatically** on every `docker-compose up` (the `migrate` service). To run them by hand if needed — in a new terminal, while the containers are running:
 
 ```bash
 docker-compose exec api python manage.py migrate
@@ -933,6 +939,8 @@ They cover, among others, authentication, e-mail codes, the recruiter cabinet, c
 
 #### Step 6 — Load demo data (optional)
 
+Demo data is loaded **automatically** on `docker-compose up` (unless `SEED_DEMO=0` is set). By hand:
+
 ```bash
 docker-compose exec api python manage.py seed_demo
 ```
@@ -960,9 +968,9 @@ The command is idempotent (safe to run repeatedly) and refuses to run when `DEBU
 | Chat WebSocket | ws://localhost:8000/ws/chat/ |
 | Database | localhost:5432 |
 | Redis | localhost:6380 |
-| Ollama | localhost:11434 |
+| Ollama (`--profile ollama`) | localhost:11434 |
 
-> Migrations only need to be run once (or when new ones appear). On subsequent runs, `docker-compose up` is enough.
+> On subsequent runs `docker-compose up` is enough — new migrations are applied automatically. `docker-compose down -v` also deletes the database.
 
 #### Running without Docker (dev stand)
 
